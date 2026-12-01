@@ -2521,27 +2521,6 @@ body.chessMode #bc {
   }
 }
 
-#langs {
-  display: flex;
-  gap: 6px;
-  justify-content: center;
-  margin: -2px 0 10px
-}
-
-#langs button {
-  background: #fff;
-  border: 2px solid var(--ink);
-  border-radius: 6px;
-  padding: 3px 11px;
-  font-weight: 700;
-  font-size: 12px
-}
-
-#langs button.on {
-  background: var(--ink);
-  color: #fff
-}
-
 #captcha small:empty {
   display: none
 }

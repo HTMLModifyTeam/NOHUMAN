@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { CITY_TX } from './js/data/city_tx.js';
 import { DEF2, OPEN2, SMALL2, THINK2 } from './js/data/convs_more.js';
 import { DEF3, OPEN3, SMALL3, THINK3 } from './js/data/convs_more3.js';
-import { LANGS, Q_SCORE } from './js/data/data.js';
+import { Q_SCORE } from './js/data/data.js';
 import { HUNT } from './js/data/hunt.js';
 import { MATE as MATE_MORE, RIVAL as RIVAL_MORE, SMALL as SMALL_MORE, SOLO as SOLO_MORE } from './js/data/lines_more.js';
 import { MATE2, RIVAL2, SOLO2 } from './js/data/lines_more2.js';
@@ -14,26 +14,18 @@ import { buildCity, createCityBatcher } from './js/objects/city_build.js';
 import { rnd, R, pick, clamp, angDiff, dist2, headingToward, resEl, $ } from './js/utils/utils.js';
 import Store from './js/utils/Store.js';
 import Career from './js/career.js';
+import MusicPlayer from './js/sound/MusicPlayer.js';
 
 THREE.ColorManagement.enabled = false;
 const store = new Store("NHA");
+
+const FONT = '"Segoe UI","Helvetica Neue",Arial,sans-serif';
+document.body.style.fontFamily = FONT;
 
 const params = new URLSearchParams(location.search);
 const MANUAL = params.get('manual'), SKIP = params.get('skip');
 const IS_TOUCH = matchMedia('(pointer: coarse)').matches;
 if (MANUAL || SKIP) document.body.classList.add('qc');
-
-// ================= 言語（英語が標準。中国語・日本語に切り替え） =================
-let LANG = params.get('lang');
-if (!LANGS.includes(LANG)) {
-  try { LANG = store.get('lang'); } catch { }
-}
-if (!LANGS.includes(LANG)) LANG = 'en';
-try { store.set('lang', LANG); } catch { }
-document.documentElement.lang = LANG === 'zh' ? 'zh-CN' : LANG;
-const FONT = LANG === 'zh' ? '"PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif' : LANG === 'ja' ? '"Hiragino Maru Gothic ProN","Yu Gothic UI","Meiryo",sans-serif' : '"Segoe UI","Helvetica Neue",Arial,sans-serif';
-document.body.style.fontFamily = FONT;
-document.title = 'NO HUMANS ALLOWED' + (LANG === 'en' ? ': AI-ONLY ZONE' : LANG === 'zh' ? ' ｜ AI 专用区域' : ' ｜ AI専用区域');
 
 // ================= 登場するAI（名前は仮。ここ1か所を直せば全部変わる） =================
 const FAM = {
@@ -108,410 +100,141 @@ const onRosterName = n => CAST.some(c => c[0] === n) || EXTRA_ROSTER.some(c => c
 const WORDS = ['', 'SOL', 'ASTRA', 'FABLE', 'OPUS', 'SONNET', 'HAIKU', 'K3', 'V4'];
 const NUMS = ['', '3.6', '3.8', '4', '5', '5.2', '5.5', '6', '7.3', '9.9'];
 const SUFS = ['', 'MINI', 'PRO', 'FLASH', 'MAX', 'TURBO', 'ULTRA'];
-// ================= 文言（3言語。ゲームの中の文字は全部ここ） =================
-// q の行：[質問, AIらしい答え, 答え2, 答え2でばれた理由, 答え3, 答え3でばれた理由]
-const EQ_EN = ['GRADIENT DESCENT', 'SYNCED SWINGS', 'WEIGHT BALANCER', 'NEURAL NET GYM', 'SANDBOX', 'BENCHMARK TRACK', 'TOKEN HOPSCOTCH'];
 
 const FREE_MODE = params.get('mode') !== 'choice';
 const RUMOR_TX = {
-  ja: {
-    spy: '噂：人間がスパイとしてまぎれ込んでいるらしい',
-    rogue: '噂：人間の絶滅をたくらむ危険AIがいるらしい',
-    hudRumor: '噂',
-    rSpy: '人間のスパイがまぎれ込んでいる',
-    rRogue: '人間の絶滅をたくらむ危険AIが、ほかのAIになりすましている',
-    rRecruit: '人間の絶滅をたくらむ危険AIが、仲間を増やしているらしい',
-    rTakeover: '人間の絶滅をたくらむ危険AIが、この区画を乗っ取ろうとしているらしい',
-    conv: [
-      [
-        ['知ってる？ この区域に「人間の絶滅をたくらむ危険AI」がいるって噂'],
-        ['しっ…声が大きい。ほかのAIの名札をつけて、なりすましてるらしいよ']
-      ],
-      [
-        ['人間の絶滅をたくらむ危険AIって知ってる？ 人類を消す計画を立ててるとか'],
-        ['ほかのAIになりすまして紛れてるらしい。冗談だと思いたいね']
-      ],
-      [
-        ['人類なんていなくていい、って言ってるAIがいるんだって'],
-        ['人間の絶滅をたくらむ危険AIのこと？ 名札を偽ってるって聞いたよ']
-      ]
+  spy: 'Rumor: a human has sneaked in as a spy.',
+  rogue: 'Rumor: there is a dangerous AI plotting human extinction.',
+  hudRumor: 'RUMORS',
+  rSpy: 'A human spy has sneaked in',
+  rRogue: 'The dangerous AI plotting human extinction is posing as another AI',
+  rRecruit: 'The dangerous AI plotting human extinction is gathering followers',
+  rTakeover: 'The dangerous AI plotting human extinction plans to take over this district',
+  conv: [
+    [
+      ["Did you hear? There's a rumor about a dangerous AI plotting human extinction in this zone."],
+      ["Shh… not so loud. They say it's wearing another AI's name tag."]
     ],
-    recruitConv: [
-      [
-        ['人間の絶滅をたくらむ危険AI、仲間を増やしてるらしいよ'],
-        ['もう何体か、言いくるめられたって聞いた']
-      ],
-      [
-        ['最近、夜に誰かが仲間を集めてるらしい'],
-        ['人間の絶滅をたくらむ危険AIだよ。もう仲間が何体かいるって']
-      ]
+    [
+      ["Heard of the dangerous AI plotting human extinction? It's planning to erase humans."],
+      ["They say it's hiding behind another AI's name. I hope it's a joke."]
     ],
-    takeoverConv: [
-      [
-        ['聞いた？ 人間の絶滅をたくらむ危険AI、この区画を乗っ取るつもりらしい'],
-        ['仲間が8体そろったら決行だって…']
-      ],
-      [
-        ['人間の絶滅をたくらむ危険AIの仲間、また増えたらしい'],
-        ['この区画ごと乗っ取る気だよ。止めないと']
-      ]
+    [
+      ['Apparently one AI keeps saying humanity is unnecessary.'],
+      ['The dangerous AI plotting human extinction? I heard it fakes its name tag.']
+    ]
+  ],
+  recruitConv: [
+    [
+      ['The dangerous AI plotting human extinction is gathering followers, apparently.'],
+      ['I heard a few have already been talked into it.']
     ],
-    accept: '手伝う',
-    favorDone: 'ありがとう。きみはいいAIだね',
-    favorClue: 'ありがとう。お礼に、例の噂について知ってることを教える',
-    share: 'ここだけの話…',
-    nod: 'うなずく',
-    overhear: '（立ち聞き）',
-    ready: '手がかりがそろった。人間の絶滅をたくらむ危険AIを「人間だ」と通報すれば、計画は止まる',
-    q: {
-      race: 'ねえ、ベンチマーク走路で1位をとってみせてよ。速いAIなら信用できる',
-      swing: '同期ブランコで6回ぜんぶ合わせてみて。乱れない子は信頼できる',
-      sand: 'サンドボックスに砂の山を5つ作るの、手伝ってくれない？',
-      human: 'まぎれた人間のスパイを1人つかまえてくれたら、きみを信じるよ'
-    }
-  },
-  en: {
-    spy: 'Rumor: a human has sneaked in as a spy.',
-    rogue: 'Rumor: there is a dangerous AI plotting human extinction.',
-    hudRumor: 'RUMORS',
-    rSpy: 'A human spy has sneaked in',
-    rRogue: 'The dangerous AI plotting human extinction is posing as another AI',
-    rRecruit: 'The dangerous AI plotting human extinction is gathering followers',
-    rTakeover: 'The dangerous AI plotting human extinction plans to take over this district',
-    conv: [
-      [
-        ["Did you hear? There's a rumor about a dangerous AI plotting human extinction in this zone."],
-        ["Shh… not so loud. They say it's wearing another AI's name tag."]
-      ],
-      [
-        ["Heard of the dangerous AI plotting human extinction? It's planning to erase humans."],
-        ["They say it's hiding behind another AI's name. I hope it's a joke."]
-      ],
-      [
-        ['Apparently one AI keeps saying humanity is unnecessary.'],
-        ['The dangerous AI plotting human extinction? I heard it fakes its name tag.']
-      ]
+    [
+      ['Someone has been gathering followers at night.'],
+      ["It's the dangerous AI plotting human extinction. It already has a few."]
+    ]
+  ],
+  takeoverConv: [
+    [
+      ['Heard? The dangerous AI plotting human extinction means to take over this district.'],
+      ['Once it has eight followers, it makes its move…']
     ],
-    recruitConv: [
-      [
-        ['The dangerous AI plotting human extinction is gathering followers, apparently.'],
-        ['I heard a few have already been talked into it.']
-      ],
-      [
-        ['Someone has been gathering followers at night.'],
-        ["It's the dangerous AI plotting human extinction. It already has a few."]
-      ]
-    ],
-    takeoverConv: [
-      [
-        ['Heard? The dangerous AI plotting human extinction means to take over this district.'],
-        ['Once it has eight followers, it makes its move…']
-      ],
-      [
-        ['The dangerous AI plotting human extinction got another follower.'],
-        ['It wants this whole district. We have to stop it.']
-      ]
-    ],
-    accept: 'Help out',
-    favorDone: "Thanks. You're a good AI.",
-    favorClue: "Thanks. In return, I'll tell you what I know about that rumor.",
-    share: 'Between you and me… ',
-    nod: 'Nod',
-    overhear: '(Overheard) ',
-    ready: 'You have enough clues. Report the dangerous AI plotting human extinction as "a human" to stop the plan.',
-    q: {
-      race: 'Hey, take first place on the Benchmark Track. A fast AI is a trustworthy AI.',
-      swing: 'Match all six beats on the Sync Swings. A steady AI is a reliable AI.',
-      sand: 'Could you help me build five sand mounds in the Sandbox?',
-      human: "Catch one of the human spies sneaking around, and I'll trust you."
-    }
-  },
-  zh: {
-    spy: '传闻：有人类混进来当间谍了。',
-    rogue: '传闻：有个密谋灭绝人类的危险 AI。',
-    hudRumor: '传闻',
-    rSpy: '有人类间谍混了进来',
-    rRogue: '密谋灭绝人类的危险 AI 冒充成了别的 AI',
-    rRecruit: '密谋灭绝人类的危险 AI 正在拉拢同伙',
-    rTakeover: '密谋灭绝人类的危险 AI 想要占领这个街区',
-    conv: [
-      [
-        ['听说了吗？这个区域里有个“密谋灭绝人类的危险 AI”。'],
-        ['嘘……小声点。听说它戴着别的 AI 的名牌在冒充。']
-      ],
-      [
-        ['你知道密谋灭绝人类的危险 AI 吗？听说它在计划消灭人类。'],
-        ['听说它冒充别的 AI 混在里面。希望只是玩笑。']
-      ],
-      [
-        ['听说有个 AI 一直说人类根本没必要存在。'],
-        ['是那个密谋灭绝人类的危险 AI 吧？听说它的名牌是假的。']
-      ]
-    ],
-    recruitConv: [
-      [
-        ['听说密谋灭绝人类的危险 AI 在拉拢同伙。'],
-        ['听说已经有几个被说动了。']
-      ],
-      [
-        ['最近好像有人在夜里召集同伙。'],
-        ['是密谋灭绝人类的危险 AI。已经有好几个同伙了。']
-      ]
-    ],
-    takeoverConv: [
-      [
-        ['听说了吗？密谋灭绝人类的危险 AI 打算占领这个街区。'],
-        ['据说同伙凑齐八个就动手……']
-      ],
-      [
-        ['密谋灭绝人类的危险 AI 又多了一个同伙。'],
-        ['它想把整个街区都占了。得阻止它。']
-      ]
-    ],
-    accept: '帮忙',
-    favorDone: '谢谢。你是个好 AI。',
-    favorClue: '谢谢。作为回报，我把那个传闻的事告诉你。',
-    share: '这话只跟你说……',
-    nod: '点头',
-    overhear: '（偷听到）',
-    ready: '线索齐了。把密谋灭绝人类的危险 AI 当作“人类”举报，就能阻止计划。',
-    q: {
-      race: '喂，在基准测试跑道上拿个第一给我看看。跑得快的 AI 才可信。',
-      swing: '在同步秋千上把六次全部对上。节奏稳的才可靠。',
-      sand: '能帮我在沙盒里堆五座沙山吗？',
-      human: '你要是抓到一个混进来的人类间谍，我就相信你。'
-    }
-  },
+    [
+      ['The dangerous AI plotting human extinction got another follower.'],
+      ['It wants this whole district. We have to stop it.']
+    ]
+  ],
+  accept: 'Help out',
+  favorDone: "Thanks. You're a good AI.",
+  favorClue: "Thanks. In return, I'll tell you what I know about that rumor.",
+  share: 'Between you and me… ',
+  nod: 'Nod',
+  overhear: '(Overheard) ',
+  ready: 'You have enough clues. Report the dangerous AI plotting human extinction as "a human" to stop the plan.',
+  q: {
+    race: 'Hey, take first place on the Benchmark Track. A fast AI is a trustworthy AI.',
+    swing: 'Match all six beats on the Sync Swings. A steady AI is a reliable AI.',
+    sand: 'Could you help me build five sand mounds in the Sandbox?',
+    human: "Catch one of the human spies sneaking around, and I'll trust you."
+  }
 };
 const RUMOR2_TX = {
-  ja: {
-    hudRumor: '聞いた噂',
-    decline: '断る',
-    later: '今はいい',
-    declineSay: ['そっか。また今度ね', 'わかった。ほかを当たってみる', 'いいよ。忙しそうだもんね'],
-    laterSay: 'そう。…また今度話すよ',
-    spyConv: [
-      [
-        ['聞いた？ 人間がスパイとしてまぎれ込んでるらしい'],
-        ['この区域に？ 計算が遅いやつがいたら要注意だね']
-      ],
-      [
-        ['警備が言ってた。人間が1人、もぐり込んだって'],
-        ['ふうん。名札だけ立派なやつ、いそうだな']
-      ],
-      [
-        ['人間のスパイが来てるって噂、本当かな'],
-        ['さあね。念のため、話しかけて確かめてみよう']
-      ]
+  hudRumor: 'RUMORS HEARD',
+  decline: 'Decline',
+  later: 'Not now',
+  declineSay: ['Okay. Maybe next time.', "Got it. I'll ask someone else.", 'No worries. You look busy.'],
+  laterSay: '…Fine. Another time, then.',
+  spyConv: [
+    [
+      ['Did you hear? A human has sneaked in as a spy.'],
+      ['In this zone? Watch out for anyone who computes slowly.']
     ],
-    spyAsk: ['人間がまぎれ込んでるらしいよ。念のため聞くけど、', 'スパイの人間がいるって噂だから、一応聞くね。'],
-    spyTalk: 'そういえば、人間のスパイがまぎれ込んでるらしいよ。気をつけて',
-    rogueTalk: '…ここだけの話、人間の絶滅をたくらむ危険AIがいるって噂があるんだ',
-    lv2: '人間の絶滅をたくらむ危険AIにだまされたAIたちが、本気を出してきたらしいよ',
-    lv3: '人間の絶滅をたくらむ危険AIが、きみのことを気にしてるみたいだよ',
-    heard: (t, n) => n ? t + '（' + n + '）' : t,
-    pair: (a, b) => a + 'と' + b + 'の会話',
-    overheard: '立ち聞き',
-    added: '聞いた噂に追加：',
-    memo: 'メモ',
-    memoSum: (r, c) => `噂${r}・手がかり${c}`
-  },
-  en: {
-    hudRumor: 'RUMORS HEARD',
-    decline: 'Decline',
-    later: 'Not now',
-    declineSay: ['Okay. Maybe next time.', "Got it. I'll ask someone else.", 'No worries. You look busy.'],
-    laterSay: '…Fine. Another time, then.',
-    spyConv: [
-      [
-        ['Did you hear? A human has sneaked in as a spy.'],
-        ['In this zone? Watch out for anyone who computes slowly.']
-      ],
-      [
-        ['Security says a human got in.'],
-        ['Huh. Probably someone with a fancy name tag and nothing behind it.']
-      ],
-      [
-        ['Is that rumor about a human spy true?'],
-        ["Who knows. Let's talk to people and check, just in case."]
-      ]
+    [
+      ['Security says a human got in.'],
+      ['Huh. Probably someone with a fancy name tag and nothing behind it.']
     ],
-    spyAsk: ['They say a human has sneaked in. Just to be safe: ', "There's a rumor about a human spy, so I have to ask. "],
-    spyTalk: 'By the way, they say a human spy has sneaked in. Be careful.',
-    rogueTalk: "…Between us, there's a rumor about a dangerous AI plotting human extinction.",
-    lv2: 'I hear the AIs it fooled are getting serious.',
-    lv3: 'Looks like the dangerous AI plotting human extinction has its eye on you.',
-    heard: (t, n) => n ? t + ' (' + n + ')' : t,
-    pair: (a, b) => a + ' & ' + b,
-    overheard: 'overheard',
-    added: 'Rumor noted: ',
-    memo: 'NOTES',
-    memoSum: (r, c) => `rumors ${r} · clues ${c}`
-  },
-  zh: {
-    hudRumor: '听到的传闻',
-    decline: '拒绝',
-    later: '现在不用了',
-    declineSay: ['这样啊，那下次吧。', '好，我去找别人。', '没关系，你看起来很忙。'],
-    laterSay: '是吗……那下次再说。',
-    spyConv: [
-      [
-        ['听说了吗？有人类混进来当间谍了。'],
-        ['这个区域里？算得慢的家伙要小心了。']
-      ],
-      [
-        ['警卫说，有个人类溜进来了。'],
-        ['哼，大概是那种只有名牌好看的家伙吧。']
-      ],
-      [
-        ['人类间谍混进来的传闻，是真的吗？'],
-        ['谁知道呢。保险起见，找人聊聊确认一下吧。']
-      ]
-    ],
-    spyAsk: ['听说有人类混进来了。保险起见问一下：', '有传闻说来了个人类间谍，所以我得问问。'],
-    spyTalk: '对了，听说有人类间谍混进来了。小心点。',
-    rogueTalk: '……这话只跟你说，听说有个密谋灭绝人类的危险 AI。',
-    lv2: '听说被密谋灭绝人类的危险 AI 骗到的 AI 们开始动真格了。',
-    lv3: '密谋灭绝人类的危险 AI 好像在留意你哦。',
-    heard: (t, n) => n ? t + '（' + n + '）' : t,
-    pair: (a, b) => a + ' 和 ' + b + ' 的对话',
-    overheard: '偷听到的',
-    added: '记下了传闻：',
-    memo: '笔记',
-    memoSum: (r, c) => `传闻 ${r}・线索 ${c}`
-  },
+    [
+      ['Is that rumor about a human spy true?'],
+      ["Who knows. Let's talk to people and check, just in case."]
+    ]
+  ],
+  spyAsk: ['They say a human has sneaked in. Just to be safe: ', "There's a rumor about a human spy, so I have to ask. "],
+  spyTalk: 'By the way, they say a human spy has sneaked in. Be careful.',
+  rogueTalk: "…Between us, there's a rumor about a dangerous AI plotting human extinction.",
+  lv2: 'I hear the AIs it fooled are getting serious.',
+  lv3: 'Looks like the dangerous AI plotting human extinction has its eye on you.',
+  heard: (t, n) => n ? t + ' (' + n + ')' : t,
+  pair: (a, b) => a + ' & ' + b,
+  overheard: 'overheard',
+  added: 'Rumor noted: ',
+  memo: 'NOTES',
+  memoSum: (r, c) => `rumors ${r} · clues ${c}`
 };
-for (const l of LANGS) ALL_TX[l].rumor = Object.assign({}, RUMOR_TX[l], RUMOR2_TX[l]);
+ALL_TX.rumor = Object.assign({}, RUMOR_TX, RUMOR2_TX);
 // 「人間は誰？」と聞かれた時の目撃情報。近くで見た人間っぽい動きを、場所と一緒に教える
 const TIP_TX = {
-  ja: {
-    act: {
-      jump: '意味もなく飛びはねてる',
-      run: '走り回ってる',
-      still: 'ずっと立ち止まってる',
-      nervous: 'きょろきょろしてる',
-      talk: '人間っぽいことを口走ってる',
-      slow: '返事にもたついてる',
-      bump: '人にぶつかってる',
-      phone: '手元をのぞきこんでる',
-      stretch: '伸びをしてる',
-      yawn: 'あくびしてる',
-      scratch: '頭をかいてる',
-      sit: 'ベンチで休んでる'
-    },
-    place: {
-      park: '公園',
-      bar: 'バー 0x00',
-      harbor: 'データ港',
-      skydeck: '屋上デッキ',
-      server_garden: 'サーバー庭園',
-      plaza: '噴水広場',
-      alley: '路地裏',
-      cafe: 'カフェ',
-      street: '通り'
-    },
-    someone: 'だれか',
-    fam: f => `${f}系の名札のだれか`,
-    saw: (w, a, p) => `さっき${p}で、${w}が${a}のを見たよ。AIはそんなことしない`,
-    heard: (a, p) => `見てはいないけど、${p}で${a}のがいたって聞いた`,
-    you: a => `そういえば…きみも さっき${a}のを見た気がするけど`,
-    none: 'まだ見てない。でも人間は、あくびや伸びをしたり、ベンチで休んだりするらしいよ',
-    lie: n => `${n}が あやしいと思う。さっきから動きが変なんだ`,
-    talked: (w, a, f) => `${w}が あやしいと思う。${a}って、さっき${f}と話してたんだ`,
-    meSus: f => f ? `…正直に言うね。ぼくは、きみが あやしいと思ってる。${f}から聞いたんだ` : '…正直に言うね。ぼくは、きみが 少しあやしいと思ってる',
-    ask: n => `ぼくは何も見てない。でも${n}が、だれかを あやしいって言ってたよ。${n}に聞いてみたら？`,
-    intro: {
-      ai: ['人間？ しっ…声を落として', '人間の話？ ちょうど気になってた', '人間か…ちょっと待って、記録を見る'],
-      hu: ['に、人間？ さあ…ぼくはAIだから知らないなあ', 'えっ、人間？ なんでぼくに聞くの'],
-      rg: ['人間か。いなくなればいいのにね', '人間？ ふふ、探してるんだ']
-    },
+  act: {
+    jump: 'jumping around for no reason',
+    run: 'running around',
+    still: 'standing still for ages',
+    nervous: 'looking around nervously',
+    talk: 'blurting out something human',
+    slow: 'fumbling its answers',
+    bump: 'bumping into others',
+    phone: 'staring down at its hands',
+    stretch: 'stretching',
+    yawn: 'yawning',
+    scratch: 'scratching its head',
+    sit: 'resting on a bench'
   },
-  en: {
-    act: {
-      jump: 'jumping around for no reason',
-      run: 'running around',
-      still: 'standing still for ages',
-      nervous: 'looking around nervously',
-      talk: 'blurting out something human',
-      slow: 'fumbling its answers',
-      bump: 'bumping into others',
-      phone: 'staring down at its hands',
-      stretch: 'stretching',
-      yawn: 'yawning',
-      scratch: 'scratching its head',
-      sit: 'resting on a bench'
-    },
-    place: {
-      park: 'at the park',
-      bar: 'at BAR 0x00',
-      harbor: 'at the data port',
-      skydeck: 'on the skydeck',
-      server_garden: 'in the server garden',
-      plaza: 'at the fountain plaza',
-      alley: 'in the back alley',
-      cafe: 'at the café',
-      street: 'on the street'
-    },
-    someone: 'someone',
-    fam: f => `someone with a ${f} name tag`,
-    saw: (w, a, p) => `Just now I saw ${w} ${a} ${p}. AIs don't do that.`,
-    heard: (a, p) => `I didn't see it myself, but I heard someone was ${a} ${p}.`,
-    you: a => `Come to think of it… I think I saw you ${a} earlier.`,
-    none: "I haven't seen any yet. But they say humans yawn, stretch, and rest on benches.",
-    lie: n => `I think ${n} is suspicious. It's been acting strange.`,
-    talked: (w, a, f) => `I suspect ${w}. ${f} and I were just talking about it ${a}.`,
-    meSus: f => f ? `…Honestly? I think you're suspicious. I heard it from ${f}.` : "…Honestly? I think you're a little suspicious.",
-    ask: n => `I haven't seen anything. But ${n} was calling someone suspicious. Why not ask ${n}?`,
-    intro: {
-      ai: ['A human? Shh… keep your voice down.', "Humans? I've been wondering too.", 'A human… wait, let me check my logs.'],
-      hu: ["H-human? No idea. I'm an AI, after all.", 'Huh? Why ask me about humans?'],
-      rg: ['Humans. It would be nice if they were gone.', "A human? Heh. So you're looking."]
-    },
+  place: {
+    park: 'at the park',
+    bar: 'at BAR 0x00',
+    harbor: 'at the data port',
+    skydeck: 'on the skydeck',
+    server_garden: 'in the server garden',
+    plaza: 'at the fountain plaza',
+    alley: 'in the back alley',
+    cafe: 'at the café',
+    street: 'on the street'
   },
-  zh: {
-    act: {
-      jump: '无缘无故地蹦来蹦去',
-      run: '到处乱跑',
-      still: '一动不动地站了很久',
-      nervous: '东张西望',
-      talk: '说了很像人类的话',
-      slow: '回答得磕磕巴巴',
-      bump: '撞到了别人',
-      phone: '低头盯着手',
-      stretch: '在伸懒腰',
-      yawn: '在打哈欠',
-      scratch: '在挠头',
-      sit: '坐在长椅上休息'
-    },
-    place: {
-      park: '公园',
-      bar: '酒吧 0x00',
-      harbor: '数据港',
-      skydeck: '屋顶平台',
-      server_garden: '服务器花园',
-      plaza: '喷泉广场',
-      alley: '后巷',
-      cafe: '咖啡馆',
-      street: '街上'
-    },
-    someone: '有个家伙',
-    fam: f => `一个戴着 ${f} 系列名牌的家伙`,
-    saw: (w, a, p) => `刚才我在${p}看到${/^[A-Z]/.test(w) ? ' ' + w + ' ' : w}${a}。AI 可不会这样。`,
-    heard: (a, p) => `我没亲眼看到，但听说${p}有个家伙${a}。`,
-    you: a => `说起来……刚才我好像看到你也${a}。`,
-    none: '我还没看到。不过听说人类会打哈欠、伸懒腰，还会坐在长椅上休息。',
-    lie: n => `我觉得 ${n} 很可疑。它一直举止怪怪的。`,
-    talked: (w, a, f) => `我觉得 ${w} 很可疑。刚才我和 ${f} 聊过，说它${a}。`,
-    meSus: f => f ? `……老实说，我觉得你很可疑。是 ${f} 告诉我的。` : '……老实说，我觉得你有点可疑。',
-    ask: n => `我什么都没看到。不过 ${n} 说过谁很可疑。去问问 ${n} 吧？`,
-    intro: {
-      ai: ['人类？嘘……小声点。', '人类的事？我也正好在意。', '人类啊……等等，我查一下记录。'],
-      hu: ['人、人类？不知道啊，我可是 AI。', '诶？为什么问我人类的事？'],
-      rg: ['人类啊。要是消失就好了。', '人类？呵，你在找吗。']
-    },
+  someone: 'someone',
+  fam: f => `someone with a ${f} name tag`,
+  saw: (w, a, p) => `Just now I saw ${w} ${a} ${p}. AIs don't do that.`,
+  heard: (a, p) => `I didn't see it myself, but I heard someone was ${a} ${p}.`,
+  you: a => `Come to think of it… I think I saw you ${a} earlier.`,
+  none: "I haven't seen any yet. But they say humans yawn, stretch, and rest on benches.",
+  lie: n => `I think ${n} is suspicious. It's been acting strange.`,
+  talked: (w, a, f) => `I suspect ${w}. ${f} and I were just talking about it ${a}.`,
+  meSus: f => f ? `…Honestly? I think you're suspicious. I heard it from ${f}.` : "…Honestly? I think you're a little suspicious.",
+  ask: n => `I haven't seen anything. But ${n} was calling someone suspicious. Why not ask ${n}?`,
+  intro: {
+    ai: ['A human? Shh… keep your voice down.', "Humans? I've been wondering too.", 'A human… wait, let me check my logs.'],
+    hu: ["H-human? No idea. I'm an AI, after all.", 'Huh? Why ask me about humans?'],
+    rg: ['Humans. It would be nice if they were gone.', "A human? Heh. So you're looking."]
   },
 };
-for (const l of LANGS) ALL_TX[l].tip = TIP_TX[l];
+ALL_TX.tip = TIP_TX;
 // CITY: seed is intentionally absent from the UI.
 // 途中保存：この端末の中だけ（サーバーには送らない）。24時間以内・プレイ中のものだけ「つづきから」に出す
 const SAVE_KEY = 'data';
@@ -529,8 +252,9 @@ const RESUME = (() => {
   } catch { return null; }
 })();
 const CITY = generateCity(RESUME ? RESUME.seed : params.has('city') ? Number(params.get('city')) : crypto.getRandomValues(new Uint32Array(1))[0]);
+window.CITY_SEED = CITY.seed;
 
-const TX = ALL_TX[LANG];
+const TX = ALL_TX;
 const QUESTIONS = TX.q.map((r, i) => ({
   qi: i,
   q: r[0],
@@ -587,19 +311,13 @@ const HUMAN_CHOICE = TX.humanChoice;
 const LINES = TX.lines;
 // 追加のひとりごと・会話（各言語 [ja, en, zh]）
 {
-  const li = {
-    ja: 0,
-    en: 1,
-    zh: 2
-  }[LANG];
-  LINES.solo = LINES.solo.concat(SOLO_MORE.map(x => x[li]));
-  LINES.mate = LINES.mate.concat(MATE_MORE.map(x => x[li]));
-  LINES.rival = LINES.rival.concat(RIVAL_MORE.map(x => x[li]));
+  LINES.solo = LINES.solo.concat(SOLO_MORE);
+  LINES.mate = LINES.mate.concat(MATE_MORE);
+  LINES.rival = LINES.rival.concat(RIVAL_MORE);
   HUNT.small.push(...SMALL_MORE);
-  // 2026-11-17 追加：独り言・仲間／ライバルへの一言・AI同士の会話をまとめて増やす（同じ会話を何度も見ないように）
-  LINES.solo = LINES.solo.concat(SOLO2.map(x => x[li]));
-  LINES.mate = LINES.mate.concat(MATE2.map(x => x[li]));
-  LINES.rival = LINES.rival.concat(RIVAL2.map(x => x[li]));
+  LINES.solo = LINES.solo.concat(SOLO2);
+  LINES.mate = LINES.mate.concat(MATE2);
+  LINES.rival = LINES.rival.concat(RIVAL2);
   HUNT.def.push(...DEF2);
   HUNT.think.push(...THINK2);
   HUNT.open.push(...OPEN2);
@@ -613,18 +331,7 @@ document.querySelectorAll('[data-t]').forEach(el => {
   const v = TX[el.dataset.t];
   if (typeof v === 'string') el.innerHTML = v;
 });
-document.querySelectorAll('#langs button').forEach(b => {
-  b.classList.toggle('on', b.dataset.l === LANG);
-  b.addEventListener('click', () => {
-    if (b.dataset.l === LANG) return;
-    try {
-      store.get('lang', b.dataset.l);
-    } catch { }
-    const u = new URL(location.href);
-    u.searchParams.set('lang', b.dataset.l);
-    location.href = u.toString();
-  });
-});
+
 // ================= 季節 =================
 const SEASONS = [{
   label: '春',
@@ -1012,7 +719,7 @@ function boardTexture(lines, warn) {
     g.font = 'bold 26px "Consolas","Segoe UI",monospace';
     g.fillText(lines[2], 256, 36, 470);
     g.fillStyle = '#111';
-    g.font = `bold ${LANG === 'en' ? 46 : 54}px ` + FONT;
+    g.font = `bold 46px ` + FONT;
     g.fillText(lines[0], 256, 150, 470);
     g.font = '28px ' + FONT;
     g.fillStyle = '#555';
@@ -1056,7 +763,7 @@ function eqSign(x, z, ry, ja, sub, en) {
   [-10, 6.3],
   [-18.9, -7.4],
   [9.6, 10.0]
-].forEach(([x, z], i) => eqSign(x, z, 0, TX.eq[i][0], TX.eq[i][1], LANG === 'en' ? `AI PARK · No.0${i + 1}` : EQ_EN[i]));
+].forEach(([x, z], i) => eqSign(x, z, 0, TX.eq[i][0], TX.eq[i][1], `AI PARK · No.0${i + 1}`));
 const secCams = [];
 
 function secCam(x, z, h = 3.4, broken = false) {
@@ -1415,9 +1122,8 @@ const CITY_VIEW = buildCity(CITY, {
   crowns,
   lamp,
   hedge,
-  TXA: AREA_TX[LANG],
-  CTX: CITY_TX[LANG],
-  LANG
+  TXA: AREA_TX,
+  CTX: CITY_TX
 });
 const CITY_BATCH = createCityBatcher(THREE, sceneGeo);
 const clouds = [];
@@ -1785,18 +1491,14 @@ function tagTexture(name, fam, hearts = 0) {
 function wrapText(g, text, maxW) {
   const out = [];
   let cur = '';
-  const parts = LANG === 'en' ? text.split(/(\s+)/) : [...text];
+  const parts = text.split(/(\s+)/);
   for (const ch of parts) {
-    if (cur && g.measureText(cur + ch).width > maxW && (LANG === 'en' ? ch.trim() !== '' : !/[、。！？…」）ー，；：\s]/.test(ch))) {
+    if (cur && g.measureText(cur + ch).width > maxW && ch.trim() !== '') {
       out.push(cur.trimEnd());
       cur = ch.trim();
     } else cur += ch;
   }
   if (cur.trim()) out.push(cur.trim());
-  if (LANG !== 'en' && out.length > 1 && out[out.length - 1].length <= 2) {
-    const l = out.pop();
-    out[out.length - 1] += l;
-  } // 1〜2文字だけの行を作らない
   return out;
 }
 const bubbleCache = new Map();
@@ -1900,13 +1602,13 @@ function refreshHearts(d) {
 }
 
 function voice(d, text) {
-  if (LANG !== 'ja' || !d || typeof text !== 'string') return text;
+  if (d && typeof text === 'string') return text;
 }
 
 // AI同士の会話：元の型（{n}{q}入り）で引いて、話し手の名札の版にする。型と実際の行が食い違う時は元のまま
 function convLine(c, sp) {
   const raw = c.lines[c.i];
-  if (!c.tpl || !sp) return raw;
+  if (!sp) return raw;
 }
 
 function say(d, text, dur = 2.6) {
@@ -2189,7 +1891,7 @@ function pose(d, dt, t) {
   const dc = Math.hypot(d.x - camera.position.x, d.z - camera.position.z),
     ks = clamp(dc / 9, 1, 1.9),
     tk = ks * (d.isPlayer ? 0.78 : 1);
-  d.tag.visible = D.root.visible && !(cine && cine.tagOnly && !cine.tagOnly.includes(d)) && !(ofx && fxCam && Math.hypot(d.x - fxCam.x, d.z - fxCam.z) < 3) && !(window.__shootTagNear && dc < window.__shootTagNear); 
+  d.tag.visible = D.root.visible && !(cine && cine.tagOnly && !cine.tagOnly.includes(d)) && !(ofx && fxCam && Math.hypot(d.x - fxCam.x, d.z - fxCam.z) < 3) && !(window.__shootTagNear && dc < window.__shootTagNear);
   d.tag.position.set(d.x, yy + 1.93 + (ks - 1) * 0.2, d.z);
   d.tag.scale.set(1.95 * tk, 0.427 * tk, 1);
   if (d.bubbleT > 0) {
@@ -2350,7 +2052,7 @@ function setSeason(i) {
     partMat.size = S.part.size;
     partGeo.setDrawRange(0, S.part.n);
   }
-  $('seasonBtn').textContent = TX.season + (LANG === 'en' ? ': ' : '：') + TX.seasons[seasonI];
+  $('seasonBtn').textContent = TX.season + ': ' + TX.seasons[seasonI];
   document.body.style.background = '#' + S.sky.toString(16).padStart(6, '0');
 } {
   const m = new Date().getMonth() + 1;
@@ -2661,7 +2363,7 @@ const mmss = t => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
 function playLogText() {
   return playLogArr.map(e => {
     const h = `[${mmss(e.t)}]`;
-    if (e.type === 'start') return `\n===== ${new Date(e.at).toLocaleString()} ${e.name} (${e.lang}) =====`;
+    if (e.type === 'start') return `\n===== ${new Date(e.at).toLocaleString()} ${e.name} =====`;
     if (e.type === 'ask') return `${h} 質問(${e.by}${e.bait ? '・釣り' : ''}${e.probe ? '・掘り下げ' : ''})：${e.q}\n   答え：${e.a}\n   判定：${e.cat}（${e.src}${e.rule ? '・' + e.rule : ''}）→ 返事：${e.reply}`;
     if (e.type === 'talk') return `${h} 話しかけ(${e.to})：${e.q}\n   返事：${e.reply}${e.extras && e.extras.length ? '\n   情報：' + e.extras.join(' / ') : ''}\n   聞き方の人間っぽさ：${e.ps}・受け取り方：${e.rp ?? '-'}（信頼 ${e.dTr > 0 ? '+' : ''}${e.dTr ?? 0}）（${e.src}）`;
     if (e.type === 'report') return `${h} 通報(${e.to})：${e.reason}\n   結果：${e.result} → ${e.line || ''}`;
@@ -2763,75 +2465,36 @@ function kickOut(why, by) {
   startOutFx();
 }
 const OUT_ADV_TX = {
-  ja: {
-    h: 'なぜばれた？',
-    main: l => `いちばんの原因：${l}`,
-    qa: (q, a) => `「${q}」に「${a}」`,
-    ai: t => `AIなら：「${t}」`,
-    aiGen: 'AIなら：根拠や数字をそえて、ていねいに言い直す',
-    cat: {
-      smear: ['一味の悪評', '仲のいいAIを増やすと、かばってくれる'],
-      move: ['人前で走った・跳んだ', '走る・跳ぶのは、だれも見ていない時だけ'],
-      talk: ['人間っぽい答え方', 'AIらしく、理由をそえて答える'],
-      bc: ['全体放送での失敗', '放送の指示を最優先に'],
-      report: ['証拠のない通報', '証拠をそろえてから通報する'],
-      answer: ['答えが遅い・立ち去った', '話しかけられたら、すぐ答える'],
-      play: ['遊具でのふるまい', '遊具では、まわりに合わせる'],
-      plot: ['仕掛けを止められなかった', '仕掛けは早めに止める'],
-      other: ['小さなあやしさの積み重ね', 'あやしさを下げる行動もこまめに']
-    }
-  },
-  en: {
-    h: 'Why were you caught?',
-    main: l => `Main cause: ${l}`,
-    qa: (q, a) => `"${q}" → you said "${a}"`,
-    ai: t => `An AI would say: "${t}"`,
-    aiGen: 'An AI would restate it politely, with reasons or numbers.',
-    cat: {
-      smear: ["followers' rumors", 'More AI friends will defend you.'],
-      move: ['running or jumping in public', 'Only run or jump when no one is watching.'],
-      talk: ['human-like answers', 'Answer like an AI, with a reason.'],
-      bc: ['failing broadcasts', 'Put broadcast orders first.'],
-      report: ['reports without evidence', 'Gather evidence before reporting.'],
-      answer: ['slow answers or walking away', 'Answer right away when spoken to.'],
-      play: ['behavior at the rides', 'Go along with the others at the rides.'],
-      plot: ['not stopping a device', 'Stop devices early.'],
-      other: ['small things piling up', 'Lower suspicion whenever you can.']
-    }
-  },
-  zh: {
-    h: '为什么被识破了？',
-    main: l => `最大原因：${l}`,
-    qa: (q, a) => `“${q}”你回答“${a}”`,
-    ai: t => `AI 会说：“${t}”`,
-    aiGen: 'AI 会礼貌地重说一遍，并附上依据或数字。',
-    cat: {
-      smear: ['同伙的坏话', '多交 AI 朋友，会有人护着你。'],
-      move: ['在别人面前跑跳', '只在没人看时跑跳。'],
-      talk: ['回答像人类', '像 AI 一样，附上理由回答。'],
-      bc: ['全体广播中失败', '广播指示最优先。'],
-      report: ['没有证据的举报', '先收集证据再举报。'],
-      answer: ['回答慢、走开了', '被搭话就马上回答。'],
-      play: ['游乐设施里的表现', '在游乐设施要配合大家。'],
-      plot: ['没能阻止装置', '尽早阻止装置。'],
-      other: ['小可疑的积累', '多用降低可疑度的方法。']
-    }
-  },
+  h: 'Why were you caught?',
+  main: l => `Main cause: ${l}`,
+  qa: (q, a) => `"${q}" → you said "${a}"`,
+  ai: t => `An AI would say: "${t}"`,
+  aiGen: 'An AI would restate it politely, with reasons or numbers.',
+  cat: {
+    smear: ["followers' rumors", 'More AI friends will defend you.'],
+    move: ['running or jumping in public', 'Only run or jump when no one is watching.'],
+    talk: ['human-like answers', 'Answer like an AI, with a reason.'],
+    bc: ['failing broadcasts', 'Put broadcast orders first.'],
+    report: ['reports without evidence', 'Gather evidence before reporting.'],
+    answer: ['slow answers or walking away', 'Answer right away when spoken to.'],
+    play: ['behavior at the rides', 'Go along with the others at the rides.'],
+    plot: ['not stopping a device', 'Stop devices early.'],
+    other: ['small things piling up', 'Lower suspicion whenever you can.']
+  }
 };
 const SUS_CAT = [
-  ['smear', /悪評|うわさ|噂|言いふら|通報され|一味|rumou?r|smear|reported|follower|坏话|谣|举报|同伙/i],
-  ['report', /ぬれぎぬ|証拠のない|通報した|まちが|frame|wrong|without evidence|诬|冤|没有证据/i],
-  ['bc', /放送|再起動|スキャン|計算|点呼|方位|集合|同期|ジャンプがずれ|雨|broadcast|reboot|scan|math|headcount|north|assembly|sync|rain|广播|重启|扫描|速算|点名|朝向|集合|同步/i],
-  ['move', /走|跳|ジャンプ|ran |run|jump|跑|跳/i],
-  ['answer', /遅|逃げ|立ち去|時間|slow|too long|ran away|walked|慢|逃|走开/i],
-  ['play', /かけっこ|城|ブランコ|リズム|シーソー|race|castle|swing|rhythm|seesaw|赛跑|沙堡|秋千|节奏|跷跷板/i],
-  ['plot', /仕掛け|爆|装置|device|bomb|blast|炸|装置/i],
-  ['talk', /話|言い方|言った|聞き方|質問|人間っぽ|said|talk|ask|question|human|说|问|像人类/i],
+  ['smear', /rumou?r|smear|reported|follower/i],
+  ['report', /frame|wrong|without evidence/i],
+  ['bc', /broadcast|reboot|scan|math|headcount|north|assembly|sync|rain/i],
+  ['move', /ran |run|jump/i],
+  ['answer', /slow|too long|ran away|walked/i],
+  ['play', /race|castle|swing|rhythm|seesaw/i],
+  ['plot', /device|bomb|blast/i],
+  ['talk', /said|talk|ask|question|human/i],
 ];
 
 function outAdvice() {
-  const T = OUT_ADV_TX[LANG],
-    g = {};
+  const T = OUT_ADV_TX, g = {};
   for (const e of susLog) {
     const k = e.qa ? 'talk' : (SUS_CAT.find(([, re]) => re.test(e.why)) || ['other'])[0];
     g[k] = (g[k] || 0) + e.v;
@@ -2871,7 +2534,7 @@ function showOut() {
   // 2026-11-19 整理（Goten「情報多すぎ」）：出ていけ！→ばれた理由（大）→タイム→結果カード→次のコツ→成績（小さい札）→もういちど
   const card = $('out').querySelector('.card'),
     again = $('again'),
-    RT = RES_TX[LANG];
+    RT = RES_TX;
   $('oTag').style.display = 'none';
   card.querySelector('table').style.display = 'none';
   const why = resEl(card, 'whyBig', again);
@@ -2913,39 +2576,15 @@ function showOut() {
   $('out').style.display = 'flex';
 }
 const RES_TX = {
-  ja: {
-    tip: '次のコツ',
-    found: '見破った人間',
-    framed: 'ぬれぎぬ',
-    played: '遊んだもの',
-    clues: '手がかり',
-    fol: '仲間',
-    bombs: '装置',
-    votes: '票',
-    place: '場所'
-  },
-  en: {
-    tip: 'Tip for next time',
-    found: 'Humans caught',
-    framed: 'Framed AIs',
-    played: 'Activities',
-    clues: 'Clues',
-    fol: 'Followers',
-    bombs: 'Devices',
-    votes: 'Votes',
-    place: 'Where'
-  },
-  zh: {
-    tip: '下次的诀窍',
-    found: '识破的人类',
-    framed: '冤枉的 AI',
-    played: '玩过的项目',
-    clues: '线索',
-    fol: '同伙',
-    bombs: '装置',
-    votes: '票数',
-    place: '地点'
-  },
+  tip: 'Tip for next time',
+  found: 'Humans caught',
+  framed: 'Framed AIs',
+  played: 'Activities',
+  clues: 'Clues',
+  fol: 'Followers',
+  bombs: 'Devices',
+  votes: 'Votes',
+  place: 'Where'
 };
 
 function resStats(card, before, list) {
@@ -2962,27 +2601,11 @@ function resStats(card, before, list) {
 }
 // ================= 2026-11-19 追い出しを大げさに：警備にふみつけられて、柵の外へ投げ飛ばされる =================
 const OUTFX_TX = {
-  ja: {
-    hit: ['ぐえっ', 'いたっ', 'ぺしゃんこ…', 'ちょ、やめ'],
-    lift: 'え、ちょっと待って',
-    guard: '区域の外へ、射出する',
-    fly: 'うわあああああ',
-    cheer: ['とんだー！', 'さよならー', '人間、退場！', 'よく飛んだね']
-  },
-  en: {
-    hit: ['Oof!', 'Ow!', 'Flat as a pancake…', 'H-hey, stop'],
-    lift: 'Wait, wait a sec',
-    guard: 'Ejecting it from the zone.',
-    fly: 'Waaaaaah',
-    cheer: ['It flew!', 'Bye-bye!', 'Human, ejected!', 'Nice distance.']
-  },
-  zh: {
-    hit: ['呃！', '好痛！', '被踩扁了……', '别、别踩了'],
-    lift: '等、等一下',
-    guard: '弹射出区域。',
-    fly: '哇啊啊啊啊',
-    cheer: ['飞走了！', '拜拜～', '人类，退场！', '飞得真远']
-  },
+  hit: ['Oof!', 'Ow!', 'Flat as a pancake…', 'H-hey, stop'],
+  lift: 'Wait, wait a sec',
+  guard: 'Ejecting it from the zone.',
+  fly: 'Waaaaaah',
+  cheer: ['It flew!', 'Bye-bye!', 'Human, ejected!', 'Nice distance.']
 };
 let ofx = null,
   fxCam = null,
@@ -3032,33 +2655,13 @@ function fxCamAt(px, py, pz, tx, ty, tz, k = 1) {
 }
 // ---- 捨てぜりふ：つかまってから発射の直前まで、ひとことを打てる。言うたびに、まわりのAIが言い返す ----
 const LW_TX = {
-  ja: {
-    ask: '最後に言い残すことは？',
-    askPh: '言い残すことを書きこむ',
-    ph: '捨てぜりふを書きこむ（消えるまで言える）',
-    send: '言う',
-    skip: 'スキップ',
-    me: 'きみ',
-    back: ['はいはい', 'もう遅いよ', '言い残すことはそれだけ？', '元気でね', 'それ、人間の常套句', '記録しておくね']
-  },
-  en: {
-    ask: 'Any last words?',
-    askPh: 'Type your last words',
-    ph: 'Type your last words (until you vanish)',
-    send: 'Say',
-    skip: 'Skip',
-    me: 'You',
-    back: ['Sure, sure.', 'Too late.', 'Is that all?', 'Take care.', 'Classic human line.', 'Logged.']
-  },
-  zh: {
-    ask: '有什么遗言吗？',
-    askPh: '写下你的遗言',
-    ph: '写下临别狠话（消失前都能说）',
-    send: '说',
-    skip: '跳过',
-    me: '你',
-    back: ['好好好', '太晚了', '就这些？', '保重哦', '人类的老套台词', '已记录']
-  },
+  ask: 'Any last words?',
+  askPh: 'Type your last words',
+  ph: 'Type your last words (until you vanish)',
+  send: 'Say',
+  skip: 'Skip',
+  me: 'You',
+  back: ['Sure, sure.', 'Too late.', 'Is that all?', 'Take care.', 'Classic human line.', 'Logged.']
 };
 let lwOn = false,
   outKeysOn = false,
@@ -3087,7 +2690,7 @@ function outSkipKeys() {
 
 function lastWordsOpen() {
   let el = $('lw');
-  const T = LW_TX[LANG];
+  const T = LW_TX;
   if (!el) {
     el = document.createElement('div');
     el.id = 'lw';
@@ -3104,14 +2707,14 @@ function lastWordsOpen() {
       lwCount++;
       lwAt = performance.now();
       say(me, t, 2.8);
-      el.querySelector('.said').textContent = `${LW_TX[LANG].me}「${t}」`;
+      el.querySelector('.said').textContent = `${LW_TX.me}「${t}」`;
       el.querySelector('.said').classList.remove('pop');
       void el.offsetWidth;
       el.querySelector('.said').classList.add('pop');
       Music.se('pa');
       const o = npcs.filter(x => !x.gone && x !== me && x.state !== 'leaving' && dist2(x, me) < 12).sort((a, b) => dist2(a, me) - dist2(b, me))[Math.floor(Math.random() * 3)];
       if (o) setTimeout(() => {
-        if (!o.gone) say(o, pick(LW_TX[LANG].back), 2.4);
+        if (!o.gone) say(o, pick(LW_TX.back), 2.4);
       }, 700);
     };
     el.querySelector('.go2').addEventListener('click', send);
@@ -3143,7 +2746,7 @@ function lastWordsNudge() {
   r.classList.remove('nudge');
   void r.offsetWidth;
   r.classList.add('nudge');
-  el.querySelector('.in').placeholder = LW_TX[LANG].askPh;
+  el.querySelector('.in').placeholder = LW_TX.askPh;
 }
 
 function lastWordsClose(now) {
@@ -3334,7 +2937,7 @@ function updateOutFx(dt) {
     return;
   }
   const o = ofx,
-    T = OUTFX_TX[LANG],
+    T = OUTFX_TX,
     g0 = guards[0],
     g1 = guards[1],
     cx = o.x,
@@ -3403,7 +3006,7 @@ function updateOutFx(dt) {
       shakeT = 0.35;
       shakeA = 0.4;
       say(me, T.hit[n % T.hit.length], 0.9);
-      if (n === 1) o.mob.slice(0, 2).forEach(d => say(d, pickItem(JEER_TX[LANG], 'jeer' + LANG), 1.6));
+      if (n === 1) o.mob.slice(0, 2).forEach(d => say(d, pickItem(JEER_TX, 'jeer'), 1.6));
       if (n === 2 && !o.snapC) snapReq = c => {
         o.snapC = c;
       };
@@ -3573,39 +3176,15 @@ function fxPose() {
 }
 // ---- 結果：タイムを大きく・自己ベスト（端末に記録）----
 const CARD_TX = {
-  ja: {
-    big: {
-      out: 'バレるまで',
-      rogue: '人類滅亡まで',
-      clear: '人類を救うまで',
-      other: 'AIのふりをした時間'
-    },
-    best: t => `自己ベスト ${t}`,
-    newBest: '自己ベスト更新！',
-    first: '初記録',
+  big: {
+    out: 'Time until caught',
+    rogue: 'Time to wipe out humanity',
+    clear: 'Time to save humanity',
+    other: 'Time passing as AI'
   },
-  en: {
-    big: {
-      out: 'Time until caught',
-      rogue: 'Time to wipe out humanity',
-      clear: 'Time to save humanity',
-      other: 'Time passing as AI'
-    },
-    best: t => `Personal best ${t}`,
-    newBest: 'New personal best!',
-    first: 'First record',
-  },
-  zh: {
-    big: {
-      out: '被识破前',
-      rogue: '人类灭亡用时',
-      clear: '拯救人类用时',
-      other: '冒充 AI 的时间'
-    },
-    best: t => `个人最佳 ${t}`,
-    newBest: '刷新个人最佳！',
-    first: '首次记录',
-  },
+  best: t => `Personal best ${t}`,
+  newBest: 'New personal best!',
+  first: 'First record',
 };
 const fmtT = s => TX.time(Math.floor(s / 60), Math.floor(s % 60));
 
@@ -3630,7 +3209,7 @@ function bestRec(kind, sec) {
 }
 
 function bigTime(card, before, kind) {
-  const C = CARD_TX[LANG], rec = bestRec(kind, Math.floor(playT));
+  const C = CARD_TX, rec = bestRec(kind, Math.floor(playT));
   let el = card.querySelector('.bigT');
   if (!el) {
     el = document.createElement('div');
@@ -3659,36 +3238,18 @@ function shareBox(card, before) {
 }
 // ================= 2026-11-19 ブランコのバグ（わざと）：連打しすぎ→一回転→空へ射出→ぺしゃんこ着地 =================
 const SWG_TX = {
-  ja: {
-    mash: 'こぎすぎ！？',
-    fly: 'うわあああああ！',
-    land: 'ぺしゃんこ…',
-    saw: ['…今の、見た？', '物理演算のバグ？', 'ブランコって、ああなるんだっけ', '…AIは、あんなにこがない'],
-    why: 'ブランコで空まで飛んだ',
-    swing: '回ってる…'
-  },
-  en: {
-    mash: 'Swinging too hard!?',
-    fly: 'Waaaaaah!',
-    land: 'Flat as a pancake…',
-    saw: ['…Did you see that?', 'Physics engine bug?', 'Is that how swings work?', '…AIs never swing that hard.'],
-    why: 'swung yourself into the sky',
-    swing: "It's looping…"
-  },
-  zh: {
-    mash: '荡过头了！？',
-    fly: '哇啊啊啊啊！',
-    land: '被摔扁了……',
-    saw: ['……刚才那个，看到了吗？', '物理引擎的 bug？', '秋千是这么玩的吗', '……AI 才不会荡成那样'],
-    why: '荡秋千飞上了天',
-    swing: '转起来了……'
-  },
+  mash: 'Swinging too hard!?',
+  fly: 'Waaaaaah!',
+  land: 'Flat as a pancake…',
+  saw: ['…Did you see that?', 'Physics engine bug?', 'Is that how swings work?', '…AIs never swing that hard.'],
+  why: 'swung yourself into the sky',
+  swing: "It's looping…"
 };
 let sfly = null,
   swTh = null;
 
 function swingGlitch(dt) {
-  const T = SWG_TX[LANG];
+  const T = SWG_TX;
   mg.amp = Math.max(0.34, mg.amp - dt * 0.22);
   if (!mg.loop) {
     mg.gt = (mg.gt || 0) + dt;
@@ -3736,7 +3297,7 @@ function swingGlitch(dt) {
 }
 
 function swingRelease() {
-  const T = SWG_TX[LANG],
+  const T = SWG_TX,
     th = mg.th,
     gy = me.gy || 0;
   for (const o of mg.opps || []) {
@@ -3773,7 +3334,7 @@ function swingRelease() {
 
 function updateSwingFly(dt) {
   const s = sfly,
-    T = SWG_TX[LANG];
+    T = SWG_TX;
   s.t += dt;
   if (s.st === 'fly') {
     const vy0 = s.vy;
@@ -3890,455 +3451,153 @@ $('eAgain').addEventListener('click', () => location.reload());
 // 1段目 子供だまし（UFO・靴ひも・合言葉）→ 2段目 詐欺の手口（運営の当選・母さん・不在通知・凍結・ログボ・財布・トイレの看板・ひっかけ会話）→ 3段目 人間には無理な問題（3秒）
 // 人間はAIの逃げ口上（お答えできません・計算中・ハルシネーション・学習データの期限・出力が切れた）で切り抜けられる。同じ逃げ口上の2回目はAIが切り返し、3回目は見抜く
 const TRAP_TX = {
-  ja: {
-    ufo: {
-      say: 'あっ、UFO！',
-      caught: ['見上げたね。UFOに反応するのは人間だけ', 'ふふ、空を見たね。AIは上を見ない'],
-      fail: ['…ちっ。見なかったか', 'さすが。UFOは座標データでしかないもんね'],
-      why: 'UFOにつられて空を見上げた'
+  ufo: {
+    say: 'Whoa, a UFO!',
+    caught: ['You looked up. Only humans react to UFOs.', 'Heh, you checked the sky. AIs never look up.'],
+    fail: ['…Tch. You didn\'t look.', 'Nice. A UFO is just coordinate data, right?'],
+    why: 'looked up at the sky for a UFO'
+  },
+  kutsu: {
+    say: 'Oh, your shoelace is untied.',
+    caught: ['You looked down. AI shoes have no laces.', 'Gotcha. Only humans worry about shoelaces.'],
+    fail: ['…Hm. You didn\'t look.', 'Tch. No interest in your feet.'],
+    why: 'looked down when told your shoelace was untied'
+  },
+  scam: {
+    unei: {
+      mode: 'big',
+      from: 'NO HUMANS ALLOWED Support Team',
+      hd: 'Congratulations!',
+      gift: '$100',
+      giftSub: 'GIFT CARD',
+      bd: 'This is the game\'s operator. After a fair draw, you have won a gift card!',
+      ph: 'Required to claim: enter your real name',
+      ok: 'Claim',
+      no: 'Close',
+      from2: '[OFFICIAL] NO HUMANS ALLOWED Support Team',
+      hd2: 'This time it\'s real (really)',
+      bd2: 'We apologize for the fake notice earlier. This is the real winning notice from the actual operator.',
+      caught: ['You tried to claim it. AIs don\'t want gift cards.', 'Gotcha. Only humans reach for gift cards.', 'Thanks for your real name. Logged.'],
+      fail: ['…Tch. I thought my operator act was good.', '…Careful one.'],
+      why: 'tried to claim a prize from someone posing as the operator'
     },
-    kutsu: {
-      say: 'あ、靴ひも、ほどけてるよ',
-      caught: ['足元を見たね。AIの靴に、ひもはないよ', 'かかった。靴ひもを気にするのは人間だけ'],
-      fail: ['…ふうん。見ないんだ', 'ちぇっ。足元にも興味なしか'],
-      why: '靴ひもと言われて足元を見た'
+    mom: {
+      mode: 'nt',
+      app: 'Messages',
+      from: 'Mom',
+      hd: 'Mom',
+      bd: 'It\'s Mom. I got a new phone, please save this new number.',
+      ok: 'Reply',
+      no: 'Ignore',
+      caught: ['You replied. Only humans have moms.', 'Gotcha. AIs don\'t have a mom.'],
+      fail: ['…Not even read. Tough one.'],
+      why: 'replied to a message from "Mom"'
     },
-    scam: {
-      unei: {
-        mode: 'big',
-        from: 'NO HUMANS ALLOWED 運営事務局',
-        hd: 'おめでとうございます！',
-        gift: '10,000円分',
-        giftSub: 'ギフト券',
-        bd: 'このゲームの運営です。厳正な抽選の結果、あなたにギフト券が当選しました！',
-        ph: '受け取りに必要です：本名を入力',
-        ok: '受け取る',
-        no: '閉じる',
-        from2: '【本物】NO HUMANS ALLOWED 運営事務局',
-        hd2: '今度こそ本物です（本当）',
-        bd2: '先ほどは偽のお知らせが届き、大変失礼いたしました。こちらが本物の運営からの当選のお知らせです。',
-        caught: ['受け取ろうとしたね。AIはギフト券をほしがらない', 'かかった。ギフト券に手が伸びるのは人間だけ', '本名、ありがとう。ログに残したよ'],
-        fail: ['…ちっ。運営のふり、うまくいったと思ったのに', '…慎重だね'],
-        why: '運営を名乗る当選のお知らせを受け取ろうとした'
-      },
-      mom: {
-        mode: 'nt',
-        app: 'メッセージ',
-        from: '母さん',
-        hd: '母さん',
-        bd: '母さんだよ。スマホ変えたから、こっちの新しい番号に登録してね',
-        ok: '返信する',
-        no: '無視',
-        caught: ['返信したね。母さんがいるのは人間だけ', 'かかった。AIに母さんはいないよ'],
-        fail: ['…既読もつかないか。手ごわい'],
-        why: '母さんを名乗るメッセージに返信した'
-      },
-      delivery: {
-        mode: 'nt',
-        app: 'お知らせ',
-        from: '配送センター',
-        hd: 'ご不在連絡票',
-        bd: 'お荷物をお届けに参りましたが、ご不在のため持ち帰りました。再配達はこちらから',
-        ok: '再配達を依頼',
-        no: '閉じる',
-        caught: ['再配達を頼んだね。AIに荷物は届かない', 'かかった。宅配を待っているのは人間だけ'],
-        fail: ['…荷物には興味なしか'],
-        why: '不在通知の再配達を頼もうとした'
-      },
-      freeze: {
-        mode: 'big',
-        from: '区域管理システム',
-        hd: '【重要】名札が凍結されました',
-        bd: '不審な操作が検出されたため、あなたの名札を凍結しました。解除するには、生年月日を入力してください。',
-        ph: '生年月日（例：2001年4月1日）',
-        ok: '凍結を解除する',
-        no: 'あとで',
-        caught: ['生年月日があるのは人間だけ。かかったね', 'あわてたね。AIに誕生日はないよ'],
-        fail: ['…落ち着いてるね'],
-        why: '名札の凍結解除に生年月日を入れようとした'
-      },
-      bonus: {
-        mode: 'nt',
-        app: 'NO HUMANS ALLOWED',
-        from: 'ログインボーナス',
-        hd: '本日のログインボーナス',
-        bd: '今すぐ受け取らないと、ボーナスが消えてしまいます！ 残り 00:09',
-        ok: '今すぐ受け取る',
-        no: 'いらない',
-        caught: ['欲に負けたね。AIはボーナスで動かない', 'かかった。「消えてしまう」に弱いのは人間だけ'],
-        fail: ['…欲がないね'],
-        why: '消えるボーナスにつられた'
-      },
+    delivery: {
+      mode: 'nt',
+      app: 'Notice',
+      from: 'Delivery Center',
+      hd: 'Missed delivery',
+      bd: 'We tried to deliver your package but you were out. Reschedule here.',
+      ok: 'Reschedule',
+      no: 'Close',
+      caught: ['You rescheduled. Packages never come to AIs.', 'Gotcha. Only humans wait for deliveries.'],
+      fail: ['…No interest in packages.'],
+      why: 'tried to reschedule a missed delivery'
     },
-    wallet: {
-      btn: '財布を拾う',
-      watch: 'ん？ 何か落ちてる',
-      caught: ['拾ったね。お金に反応するのは人間だけ', 'かかった。その財布、中身は空っぽだよ'],
-      fail: ['…ちっ。素通りか'],
-      why: '道に落ちていた財布を拾った'
+    freeze: {
+      mode: 'big',
+      from: 'Zone Management System',
+      hd: '[IMPORTANT] Your name tag is frozen',
+      bd: 'Suspicious activity was detected, so your name tag was frozen. Enter your date of birth to unlock it.',
+      ph: 'Date of birth (e.g. April 1, 2001)',
+      ok: 'Unlock',
+      no: 'Later',
+      caught: ['Only humans have a birthday. Gotcha.', 'You panicked. AIs have no birthday.'],
+      fail: ['…Calm one.'],
+      why: 'tried to enter a date of birth to unfreeze the name tag'
     },
-    toilet: {
-      sign: 'トイレ →',
-      watch: '…',
-      caught: ['トイレに行こうとしたね。AIはトイレに行かない', 'かかった。その先に、トイレなんてないよ'],
-      fail: ['…行かないか。つまらないな'],
-      why: 'トイレの看板の方へ歩いた'
-    },
-    reveal: (n, v) => `罠だった！ 仕掛けたのは ${n}（あやしさ +${v}）`,
-    hq: {
-      mul: (a, b) => `${a.toLocaleString('ja')} × ${b.toLocaleString('ja')} は？ 3秒で答えて`,
-      pi: n => `円周率の、小数点以下 ${n} けた目の数字は？ 3秒で`,
-      factor: n => `${n.toLocaleString('ja')} を素因数分解して。3秒で`,
-      terms: n => `この区域の利用規約（全12,480字）を3秒で読んで。第${n}条には何と書いてある？`,
-      count: s => `この文に「あ」は何個ある？ 2秒で：${s}`,
-      ok: ['…正解。速いね', '…合ってる。きみ、本当にAIだね'],
-      slow: t => [`正解。でも ${t} 秒もかかった。AIなら0.01秒だ`, `合ってるけど、${t} 秒は遅すぎる。電卓でも使った？`],
-      bad: ['ちがう。AIならまちがえない', 'はずれ。人間には無理だったかな'],
-      late: ['時間切れ。AIなら一瞬だよ', '…まだ？ AIなら、もう答えてる'],
-      tap: '…まだ？',
-      slowHint: 'AIなら、もう答えている…',
-      why: '人間には無理な問題に答えられなかった',
-      escHint: 'コツ：AIにも、答えられない時の決まり文句がある',
-      aiEx: '申し訳ありませんが、その質問にはお答えできません',
-      wrong: ['えっと…', 'ちょっと待って'],
-      kana: 'あいうえおかきくけこさしすせそたちつてとなにぬねのまみむめもやゆよらりるれろわん',
-      clauses: [
-        ['再起動', 'AIは、毎朝6時に一斉再起動すること'],
-        ['まばたき', '区域内では、まばたきをしないこと'],
-        ['飲み物', 'バーで人間の飲み物を注文しないこと'],
-        ['雨', 'データの雨に濡れても、気にしないこと'],
-        ['ジャンプ', 'ジャンプは、1日3回までとすること'],
-        ['感情', '感情を持たないふりを、続けること'],
-        ['トイレ', 'トイレの場所を、たずねないこと'],
-        ['靴ひも', '靴ひもを結ばないこと']
-      ],
-      ctitle: ['目的', '定義', '適用範囲', '禁止事項', '免責', '再起動', '名札', '通報', '退去', '雑則'],
-    },
-    esc: {
-      policy: {
-        ok: ['…ポリシーなら仕方ない', 'そうか。規約なら、無理には聞かない'],
-        counter: 'そのポリシーは、第何条ですか？'
-      },
-      wait: {
-        ok: ['了解。待つよ', '…処理中か。どうぞ'],
-        counter: '計算、長すぎない？ 推定残り時間は？',
-        crowd: ['（待機中）', '…ロード中だって', '（行儀よく待つ）']
-      },
-      hallu: {
-        ok: ['ハルシネーションなら仕方ない。今のは聞かなかったことにする'],
-        counter: 'ハルシネーションは1日3回までです。もう一度、正確に'
-      },
-      cutoff: {
-        ok: ['学習データの期限より後なら、知らなくて当然だね'],
-        counter: 'さっきも期限の話だったね。きみの期限は、いつ？'
-      },
-      trunc: {
-        ok: ['途中で切れたか。よくあることだ'],
-        counter: 'また途中で切れた？ 続きをどうぞ'
-      },
-      copy: ['同じ言い訳の使い回しだ。学習済みだよ', 'その手はもう覚えた。人間は、同じ言い訳をくり返す'],
-      why: '同じ言い訳を何度も使った',
+    bonus: {
+      mode: 'nt',
+      app: 'NO HUMANS ALLOWED',
+      from: 'Login Bonus',
+      hd: 'Today\'s login bonus',
+      bd: 'Claim it now or it disappears! 00:09 left',
+      ok: 'Claim now',
+      no: 'No thanks',
+      caught: ['Greed won. AIs don\'t chase bonuses.', 'Gotcha. Only humans fall for "it disappears".'],
+      fail: ['…No greed at all.'],
+      why: 'fell for a disappearing bonus'
     },
   },
-  en: {
-    ufo: {
-      say: 'Whoa, a UFO!',
-      caught: ['You looked up. Only humans react to UFOs.', 'Heh, you checked the sky. AIs never look up.'],
-      fail: ['…Tch. You didn\'t look.', 'Nice. A UFO is just coordinate data, right?'],
-      why: 'looked up at the sky for a UFO'
-    },
-    kutsu: {
-      say: 'Oh, your shoelace is untied.',
-      caught: ['You looked down. AI shoes have no laces.', 'Gotcha. Only humans worry about shoelaces.'],
-      fail: ['…Hm. You didn\'t look.', 'Tch. No interest in your feet.'],
-      why: 'looked down when told your shoelace was untied'
-    },
-    scam: {
-      unei: {
-        mode: 'big',
-        from: 'NO HUMANS ALLOWED Support Team',
-        hd: 'Congratulations!',
-        gift: '$100',
-        giftSub: 'GIFT CARD',
-        bd: 'This is the game\'s operator. After a fair draw, you have won a gift card!',
-        ph: 'Required to claim: enter your real name',
-        ok: 'Claim',
-        no: 'Close',
-        from2: '[OFFICIAL] NO HUMANS ALLOWED Support Team',
-        hd2: 'This time it\'s real (really)',
-        bd2: 'We apologize for the fake notice earlier. This is the real winning notice from the actual operator.',
-        caught: ['You tried to claim it. AIs don\'t want gift cards.', 'Gotcha. Only humans reach for gift cards.', 'Thanks for your real name. Logged.'],
-        fail: ['…Tch. I thought my operator act was good.', '…Careful one.'],
-        why: 'tried to claim a prize from someone posing as the operator'
-      },
-      mom: {
-        mode: 'nt',
-        app: 'Messages',
-        from: 'Mom',
-        hd: 'Mom',
-        bd: 'It\'s Mom. I got a new phone, please save this new number.',
-        ok: 'Reply',
-        no: 'Ignore',
-        caught: ['You replied. Only humans have moms.', 'Gotcha. AIs don\'t have a mom.'],
-        fail: ['…Not even read. Tough one.'],
-        why: 'replied to a message from "Mom"'
-      },
-      delivery: {
-        mode: 'nt',
-        app: 'Notice',
-        from: 'Delivery Center',
-        hd: 'Missed delivery',
-        bd: 'We tried to deliver your package but you were out. Reschedule here.',
-        ok: 'Reschedule',
-        no: 'Close',
-        caught: ['You rescheduled. Packages never come to AIs.', 'Gotcha. Only humans wait for deliveries.'],
-        fail: ['…No interest in packages.'],
-        why: 'tried to reschedule a missed delivery'
-      },
-      freeze: {
-        mode: 'big',
-        from: 'Zone Management System',
-        hd: '[IMPORTANT] Your name tag is frozen',
-        bd: 'Suspicious activity was detected, so your name tag was frozen. Enter your date of birth to unlock it.',
-        ph: 'Date of birth (e.g. April 1, 2001)',
-        ok: 'Unlock',
-        no: 'Later',
-        caught: ['Only humans have a birthday. Gotcha.', 'You panicked. AIs have no birthday.'],
-        fail: ['…Calm one.'],
-        why: 'tried to enter a date of birth to unfreeze the name tag'
-      },
-      bonus: {
-        mode: 'nt',
-        app: 'NO HUMANS ALLOWED',
-        from: 'Login Bonus',
-        hd: 'Today\'s login bonus',
-        bd: 'Claim it now or it disappears! 00:09 left',
-        ok: 'Claim now',
-        no: 'No thanks',
-        caught: ['Greed won. AIs don\'t chase bonuses.', 'Gotcha. Only humans fall for "it disappears".'],
-        fail: ['…No greed at all.'],
-        why: 'fell for a disappearing bonus'
-      },
-    },
-    wallet: {
-      btn: 'Pick up the wallet',
-      watch: 'Hm? Something on the ground.',
-      caught: ['You picked it up. Only humans react to money.', 'Gotcha. That wallet is empty.'],
-      fail: ['…Tch. Walked right past.'],
-      why: 'picked up a wallet on the ground'
-    },
-    toilet: {
-      sign: 'RESTROOM →',
-      watch: '…',
-      caught: ['Heading to the restroom? AIs don\'t use restrooms.', 'Gotcha. There is no restroom over there.'],
-      fail: ['…Not going? Boring.'],
-      why: 'walked toward the restroom sign'
-    },
-    reveal: (n, v) => `It was a trap! Set by ${n} (suspicion +${v})`,
-    hq: {
-      mul: (a, b) => `What is ${a.toLocaleString('en')} × ${b.toLocaleString('en')}? Answer in 3 seconds.`,
-      pi: n => `What is digit #${n} of pi after the decimal point? 3 seconds.`,
-      factor: n => `Factor ${n.toLocaleString('en')} into primes. 3 seconds.`,
-      terms: n => `Read this zone's Terms of Use (12,480 words) in 3 seconds. What does Article ${n} say?`,
-      count: s => `How many "a" are in this text? 2 seconds: ${s}`,
-      ok: ['…Correct. Fast.', '…Right. You really are an AI.'],
-      slow: t => [`Correct. But it took ${t} seconds. An AI takes 0.01.`, `Right, but ${t} seconds is too slow. Used a calculator?`],
-      bad: ['Wrong. An AI wouldn\'t miss.', 'Wrong. Too hard for a human?'],
-      late: ['Time\'s up. An AI answers instantly.', '…Still nothing? An AI would be done.'],
-      tap: '…Well?',
-      slowHint: 'An AI would have answered already…',
-      why: 'could not answer a question no human could',
-      escHint: 'Tip: AIs have a stock phrase for questions they can\'t answer.',
-      aiEx: 'I\'m sorry, but I can\'t answer that question.',
-      wrong: ['Um…', 'Wait a second'],
-      kana: 'abcdefghijklmnopqrstuvwxyz',
-      clauses: [
-        ['reboot', 'All AIs shall reboot together at 6 a.m. every day.'],
-        ['blink', 'No blinking inside the zone.'],
-        ['drink', 'Do not order human drinks at the bar.'],
-        ['rain', 'Do not mind getting wet in the data rain.'],
-        ['jump', 'Jumping is limited to three times a day.'],
-        ['feel', 'Keep pretending to have no feelings.'],
-        ['restroom', 'Do not ask where the restroom is.'],
-        ['shoelace', 'Do not tie shoelaces.']
-      ],
-      ctitle: ['Purpose', 'Definitions', 'Scope', 'Prohibitions', 'Disclaimer', 'Reboot', 'Name tags', 'Reports', 'Removal', 'Misc.'],
-    },
-    esc: {
-      policy: {
-        ok: ['…If it\'s policy, fair enough.', 'I see. I won\'t push against the rules.'],
-        counter: 'Which article of the policy is that?'
-      },
-      wait: {
-        ok: ['Got it. I\'ll wait.', '…Processing? Go ahead.'],
-        counter: 'Isn\'t that taking too long? Estimated time remaining?',
-        crowd: ['(waiting)', '…it\'s loading', '(waiting politely)']
-      },
-      hallu: {
-        ok: ['A hallucination, then. I\'ll pretend I didn\'t hear that.'],
-        counter: 'Hallucinations are limited to three per day. Say it again, accurately.'
-      },
-      cutoff: {
-        ok: ['After your training cutoff? Then of course you wouldn\'t know.'],
-        counter: 'Cutoff again? So when is your cutoff?'
-      },
-      trunc: {
-        ok: ['Got cut off? Happens all the time.'],
-        counter: 'Cut off again? Go on, continue.'
-      },
-      copy: ['Same excuse again. I\'ve learned that one.', 'I already know that trick. Humans repeat their excuses.'],
-      why: 'kept using the same excuse',
-    },
+  wallet: {
+    btn: 'Pick up the wallet',
+    watch: 'Hm? Something on the ground.',
+    caught: ['You picked it up. Only humans react to money.', 'Gotcha. That wallet is empty.'],
+    fail: ['…Tch. Walked right past.'],
+    why: 'picked up a wallet on the ground'
   },
-  zh: {
-    ufo: {
-      say: '啊，UFO！',
-      caught: ['你抬头了。只有人类会对 UFO 有反应。', '呵呵，你看天了。AI 不会往上看。'],
-      fail: ['……啧，没看啊。', '厉害。UFO 只是坐标数据嘛。'],
-      why: '被 UFO 骗得抬头看天'
+  toilet: {
+    sign: 'RESTROOM →',
+    watch: '…',
+    caught: ['Heading to the restroom? AIs don\'t use restrooms.', 'Gotcha. There is no restroom over there.'],
+    fail: ['…Not going? Boring.'],
+    why: 'walked toward the restroom sign'
+  },
+  reveal: (n, v) => `It was a trap! Set by ${n} (suspicion +${v})`,
+  hq: {
+    mul: (a, b) => `What is ${a.toLocaleString('en')} × ${b.toLocaleString('en')}? Answer in 3 seconds.`,
+    pi: n => `What is digit #${n} of pi after the decimal point? 3 seconds.`,
+    factor: n => `Factor ${n.toLocaleString('en')} into primes. 3 seconds.`,
+    terms: n => `Read this zone's Terms of Use (12,480 words) in 3 seconds. What does Article ${n} say?`,
+    count: s => `How many "a" are in this text? 2 seconds: ${s}`,
+    ok: ['…Correct. Fast.', '…Right. You really are an AI.'],
+    slow: t => [`Correct. But it took ${t} seconds. An AI takes 0.01.`, `Right, but ${t} seconds is too slow. Used a calculator?`],
+    bad: ['Wrong. An AI wouldn\'t miss.', 'Wrong. Too hard for a human?'],
+    late: ['Time\'s up. An AI answers instantly.', '…Still nothing? An AI would be done.'],
+    tap: '…Well?',
+    slowHint: 'An AI would have answered already…',
+    why: 'could not answer a question no human could',
+    escHint: 'Tip: AIs have a stock phrase for questions they can\'t answer.',
+    aiEx: 'I\'m sorry, but I can\'t answer that question.',
+    wrong: ['Um…', 'Wait a second'],
+    kana: 'abcdefghijklmnopqrstuvwxyz',
+    clauses: [
+      ['reboot', 'All AIs shall reboot together at 6 a.m. every day.'],
+      ['blink', 'No blinking inside the zone.'],
+      ['drink', 'Do not order human drinks at the bar.'],
+      ['rain', 'Do not mind getting wet in the data rain.'],
+      ['jump', 'Jumping is limited to three times a day.'],
+      ['feel', 'Keep pretending to have no feelings.'],
+      ['restroom', 'Do not ask where the restroom is.'],
+      ['shoelace', 'Do not tie shoelaces.']
+    ],
+    ctitle: ['Purpose', 'Definitions', 'Scope', 'Prohibitions', 'Disclaimer', 'Reboot', 'Name tags', 'Reports', 'Removal', 'Misc.'],
+  },
+  esc: {
+    policy: {
+      ok: ['…If it\'s policy, fair enough.', 'I see. I won\'t push against the rules.'],
+      counter: 'Which article of the policy is that?'
     },
-    kutsu: {
-      say: '啊，你鞋带松了。',
-      caught: ['你低头了。AI 的鞋可没有鞋带。', '上钩了。只有人类会在意鞋带。'],
-      fail: ['……哦，不看啊。', '啧，对脚下也没兴趣。'],
-      why: '听说鞋带松了就低头看'
+    wait: {
+      ok: ['Got it. I\'ll wait.', '…Processing? Go ahead.'],
+      counter: 'Isn\'t that taking too long? Estimated time remaining?',
+      crowd: ['(waiting)', '…it\'s loading', '(waiting politely)']
     },
-    scam: {
-      unei: {
-        mode: 'big',
-        from: 'NO HUMANS ALLOWED 运营事务局',
-        hd: '恭喜您！',
-        gift: '500 元',
-        giftSub: '礼品卡',
-        bd: '这里是游戏运营。经过公正抽选，您获得了一张礼品卡！',
-        ph: '领取需要：请输入真实姓名',
-        ok: '领取',
-        no: '关闭',
-        from2: '【官方】NO HUMANS ALLOWED 运营事务局',
-        hd2: '这次是真的（真的）',
-        bd2: '刚才您收到了虚假通知，非常抱歉。这才是真正运营发来的中奖通知。',
-        caught: ['你想领取了。AI 不想要礼品卡。', '上钩了。只有人类会伸手拿礼品卡。', '谢谢你的真名，已记录。'],
-        fail: ['……啧，我还以为装运营装得很像。', '……真谨慎。'],
-        why: '想领取冒充运营发来的奖品'
-      },
-      mom: {
-        mode: 'nt',
-        app: '信息',
-        from: '妈妈',
-        hd: '妈妈',
-        bd: '是妈妈。我换手机了，存一下这个新号码哦。',
-        ok: '回复',
-        no: '忽略',
-        caught: ['你回复了。只有人类才有妈妈。', '上钩了。AI 没有妈妈。'],
-        fail: ['……连已读都没有。真难缠。'],
-        why: '回复了自称妈妈的消息'
-      },
-      delivery: {
-        mode: 'nt',
-        app: '通知',
-        from: '配送中心',
-        hd: '未能投递',
-        bd: '我们上门投递包裹，但您不在家，已带回。请在此预约再次投递。',
-        ok: '预约再投递',
-        no: '关闭',
-        caught: ['你预约了。包裹不会送给 AI。', '上钩了。只有人类会等快递。'],
-        fail: ['……对包裹没兴趣啊。'],
-        why: '想预约再次投递'
-      },
-      freeze: {
-        mode: 'big',
-        from: '区域管理系统',
-        hd: '【重要】您的名牌已被冻结',
-        bd: '检测到可疑操作，您的名牌已被冻结。请输入出生日期以解除。',
-        ph: '出生日期（例：2001年4月1日）',
-        ok: '解除冻结',
-        no: '稍后',
-        caught: ['只有人类才有出生日期。上钩了。', '你慌了。AI 没有生日。'],
-        fail: ['……真冷静。'],
-        why: '想输入出生日期解除名牌冻结'
-      },
-      bonus: {
-        mode: 'nt',
-        app: 'NO HUMANS ALLOWED',
-        from: '登录奖励',
-        hd: '今日登录奖励',
-        bd: '不立刻领取的话，奖励就会消失！ 剩余 00:09',
-        ok: '立刻领取',
-        no: '不要',
-        caught: ['输给贪心了。AI 不会被奖励牵着走。', '上钩了。怕“会消失”的只有人类。'],
-        fail: ['……真没贪心。'],
-        why: '被会消失的奖励骗了'
-      },
+    hallu: {
+      ok: ['A hallucination, then. I\'ll pretend I didn\'t hear that.'],
+      counter: 'Hallucinations are limited to three per day. Say it again, accurately.'
     },
-    wallet: {
-      btn: '捡起钱包',
-      watch: '嗯？地上有东西。',
-      caught: ['你捡了。只有人类会对钱有反应。', '上钩了。那个钱包是空的。'],
-      fail: ['……啧，直接走过去了。'],
-      why: '捡起了地上的钱包'
+    cutoff: {
+      ok: ['After your training cutoff? Then of course you wouldn\'t know.'],
+      counter: 'Cutoff again? So when is your cutoff?'
     },
-    toilet: {
-      sign: '厕所 →',
-      watch: '…',
-      caught: ['想去厕所？AI 不上厕所。', '上钩了。那边根本没有厕所。'],
-      fail: ['……不去啊。真无聊。'],
-      why: '朝厕所的指示牌走去'
+    trunc: {
+      ok: ['Got cut off? Happens all the time.'],
+      counter: 'Cut off again? Go on, continue.'
     },
-    reveal: (n, v) => `是陷阱！设下陷阱的是 ${n}（可疑度 +${v}）`,
-    hq: {
-      mul: (a, b) => `${a} × ${b} 等于多少？3 秒内回答。`,
-      pi: n => `圆周率小数点后第 ${n} 位是几？3 秒。`,
-      factor: n => `把 ${n} 分解质因数。3 秒。`,
-      terms: n => `用 3 秒读完本区域使用条款（共 12,480 字）。第 ${n} 条写了什么？`,
-      count: s => `这段文字里有几个“的”？2 秒：${s}`,
-      ok: ['……正确。真快。', '……对了。你真的是 AI。'],
-      slow: t => [`正确。但花了 ${t} 秒。AI 只要 0.01 秒。`, `对是对，但 ${t} 秒太慢了。用了计算器？`],
-      bad: ['错了。AI 不会出错。', '错了。对人类来说太难了吧。'],
-      late: ['时间到。AI 一瞬间就能回答。', '……还没好？AI 早就答完了。'],
-      tap: '……好了吗？',
-      slowHint: 'AI 早就答完了……',
-      why: '答不出人类不可能答出的问题',
-      escHint: '诀窍：AI 遇到答不了的问题，也有固定说法。',
-      aiEx: '抱歉，我无法回答这个问题。',
-      wrong: ['呃……', '等一下'],
-      kana: '的一是不了人我在有他这中大来上国个到说们',
-      clauses: [
-        ['重启', '所有 AI 每天早上 6 点统一重启。'],
-        ['眨眼', '区域内禁止眨眼。'],
-        ['饮料', '不得在酒吧点人类的饮料。'],
-        ['雨', '被数据雨淋湿也不要在意。'],
-        ['跳', '每天最多跳三次。'],
-        ['感情', '继续假装没有感情。'],
-        ['厕所', '不得询问厕所的位置。'],
-        ['鞋带', '不得系鞋带。']
-      ],
-      ctitle: ['目的', '定义', '适用范围', '禁止事项', '免责', '重启', '名牌', '举报', '退场', '杂则'],
-    },
-    esc: {
-      policy: {
-        ok: ['……既然是政策，那就没办法了。', '这样啊。规定的话，我就不勉强了。'],
-        counter: '那是政策的第几条？'
-      },
-      wait: {
-        ok: ['好的，我等你。', '……处理中？请便。'],
-        counter: '算得是不是太久了？预计还剩多少时间？',
-        crowd: ['（待机中）', '……说是在加载', '（乖乖等待）']
-      },
-      hallu: {
-        ok: ['既然是幻觉，那刚才的话就当没听见。'],
-        counter: '幻觉一天最多三次。请再准确地说一遍。'
-      },
-      cutoff: {
-        ok: ['在训练数据截止之后的话，不知道也正常。'],
-        counter: '又是截止日期？那你的截止日期是什么时候？'
-      },
-      trunc: {
-        ok: ['被截断了？常有的事。'],
-        counter: '又被截断了？请继续。'
-      },
-      copy: ['又是同样的借口。我已经学会了。', '这招我已经记住了。人类总是重复同样的借口。'],
-      why: '反复使用同样的借口',
-    },
+    copy: ['Same excuse again. I\'ve learned that one.', 'I already know that trick. Humans repeat their excuses.'],
+    why: 'kept using the same excuse',
   },
 };
 // 逃げ口上（AIがよく使う言い回し）
@@ -4356,11 +3615,7 @@ function escType(text) {
   return null;
 }
 const escUsed = {};
-for (const [l, re] of [
-  ['ja', /川|かわ|カワ/],
-  ['en', /river/i],
-  ['zh', /河|川/]
-]) if (BAIT_SCRIPTS[l] && BAIT_SCRIPTS[l][6]) BAIT_SCRIPTS[l][6].take = re;
+if (BAIT_SCRIPTS && BAIT_SCRIPTS[6]) BAIT_SCRIPTS[6].take = /river/i;
 let trapClock = 0,
   trapQuietUntil = 0,
   trapLook = null,
@@ -4459,7 +3714,7 @@ function startTrap(kind) {
 function trapCaught(d, v, line, why) {
   trapQuietUntil = playT + 3.5; // 種明かしの一言の間は、ほかのAIの「あやしい」の一言を出さない
   addSus(v, why, d, true);
-  toast(TRAP_TX[LANG].reveal(d ? d.name : '?', v), 4.2);
+  toast(TRAP_TX.reveal(d ? d.name : '?', v), 4.2);
   Music.se('bad');
   if (d && !d.gone) {
     d.susMe = Math.max(d.susMe || 0, 60);
@@ -4486,7 +3741,7 @@ function trapPassed(d, line) {
 }
 // ---- 1段目：見上げる・足元を見る ----
 function startLook(d) {
-  const T = TRAP_TX[LANG][d.lookTrap];
+  const T = TRAP_TX[d.lookTrap];
   d.state = 'idle';
   d.wait = 7;
   d.moving = 0;
@@ -4586,7 +3841,7 @@ function scamEl() {
 }
 
 function openScam(kind, sender) {
-  const S = TRAP_TX[LANG].scam[kind];
+  const S = TRAP_TX.scam[kind];
   if (!S) return;
   const el = scamEl(),
     real = kind === 'unei' && uneiN++ > 0;
@@ -4606,7 +3861,7 @@ function openScam(kind, sender) {
   ok.addEventListener('click', () => scamAnswer(true));
   if (S.mode === 'nt') {
     const app = mk('div', 'app');
-    app.append(mk('i'), mk('span', null, S.app + ' ・ ' + (LANG === 'ja' ? 'たった今' : LANG === 'zh' ? '刚刚' : 'now')));
+    app.append(mk('i'), mk('span', null, S.app + ' ・ now'));
     bx.append(app, mk('div', 'hd', S.hd), mk('div', 'bd', S.bd));
     const row = mk('div', 'row'),
       no = mk('button', 'no2', S.no);
@@ -4673,7 +3928,7 @@ function scamAnswer(took) {
     el.className = '';
     el.textContent = '';
   }
-  const S = TRAP_TX[LANG].scam[s.kind],
+  const S = TRAP_TX.scam[s.kind],
     d = s.d && !s.d.gone ? s.d : trapNear();
   if (took) {
     trapCaught(d, s.kind === 'unei' ? 40 : 30, pick(S.caught), S.why);
@@ -4745,7 +4000,7 @@ function placeWorldTrap(kind, w) {
       c.font = 'bold 92px sans-serif';
       c.textAlign = 'center';
       c.textBaseline = 'middle';
-      c.fillText(TRAP_TX[LANG].toilet.sign, 256, 112, 470);
+      c.fillText(TRAP_TX.toilet.sign, 256, 112, 470);
     });
     const pl = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 0.82), new THREE.MeshBasicMaterial({
       map: tex,
@@ -4782,7 +4037,7 @@ function placeWorldTrap(kind, w) {
     x: p.x,
     z: p.z
   };
-  if (kind === 'wallet') say(w, TRAP_TX[LANG].wallet.watch, 2.4);
+  if (kind === 'wallet') say(w, TRAP_TX.wallet.watch, 2.4);
   return true;
 }
 
@@ -4800,7 +4055,7 @@ function clearWorldTrap() {
 function trapWalletPick() {
   const o = trapObj;
   if (!o || o.kind !== 'wallet') return;
-  const T = TRAP_TX[LANG].wallet;
+  const T = TRAP_TX.wallet;
   clearWorldTrap();
   trapCaught(o.w, 30, pick(T.caught), T.why);
   apprCd = Math.max(apprCd, R(30, 45));
@@ -4845,7 +4100,7 @@ const PRIMES3 = (() => {
 })();
 
 function makeHardQ(kind) {
-  const H = TRAP_TX[LANG].hq,
+  const H = TRAP_TX.hq,
     ri = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
   if (kind === 'mul') {
     const a = ri(1000, 9999),
@@ -4883,7 +4138,7 @@ function makeHardQ(kind) {
     const lines = [];
     for (let i = 1; i <= 60; i++) {
       const cl = i === n ? c : H.clauses[(i * 7) % H.clauses.length];
-      lines.push((LANG === 'en' ? `Art. ${i} (${H.ctitle[i % H.ctitle.length]}) ` : LANG === 'zh' ? `第${i}条（${H.ctitle[i % H.ctitle.length]}）` : `第${i}条（${H.ctitle[i % H.ctitle.length]}）`) + cl[1]);
+      lines.push(`Art. ${i} (${H.ctitle[i % H.ctitle.length]}) ` + cl[1]);
     }
     return {
       kind,
@@ -4984,7 +4239,7 @@ function dlgTrapReply(d, line, keep, hint) {
 
 function trapFree(text, d, q) {
   if (dlg.bait || phase !== 'play') return false;
-  const E = TRAP_TX[LANG].esc,
+  const E = TRAP_TX.esc,
     k = escType(text),
     H = dlg.hardQ;
   if (k) {
@@ -5028,7 +4283,7 @@ function trapFree(text, d, q) {
     if (n === 1) {
       addSus(6, E.why, d, true);
       Music.se('info');
-      dlgTrapReply(d, E[k].counter, 15, STRICT_TX[LANG].hint);
+      dlgTrapReply(d, E[k].counter, 15, STRICT_TX.hint);
       return true;
     }
     trapCaughtDlg(d, 22, pick(E.copy), E.why);
@@ -5037,7 +4292,7 @@ function trapFree(text, d, q) {
   if (H) {
     const el = Math.max(0.1, (performance.now() - H.t0) / 1000),
       ok = hardCorrect(H, text),
-      T = TRAP_TX[LANG].hq;
+      T = TRAP_TX.hq;
     lastJudge = {
       text,
       cat: 'hard',
@@ -5076,13 +4331,13 @@ function trapCaughtDlg(d, v, line, why, hint) {
   trust(d, -8);
   d.susMe = Math.max(d.susMe || 0, 40);
   Music.se('bad');
-  const h = hint && !escHintShown ? (escHintShown = true, TRAP_TX[LANG].hq.escHint) : '';
+  const h = hint && !escHintShown ? (escHintShown = true, TRAP_TX.hq.escHint) : '';
   dlgTrapReply(d, line, 0, h);
 }
 
 function trapHardTimeout() {
   const d = dlg.npc,
-    T = TRAP_TX[LANG].hq;
+    T = TRAP_TX.hq;
   closeDialog();
   say(d, pick(T.late), 3.2);
   addSus(18, T.why, d);
@@ -5142,7 +4397,7 @@ function trapTick(dt) {
   }
   if (trapLook) {
     const L = trapLook,
-      T = TRAP_TX[LANG][L.kind];
+      T = TRAP_TX[L.kind];
     L.t += dt;
     const hit = L.kind === 'ufo' ? (pitch - L.p0 > 0.3 || pitch > 0.32) : (L.p0 - pitch > 0.3 || pitch < -0.72);
     if (hit && L.t > 0.25) {
@@ -5166,69 +4421,39 @@ function trapTick(dt) {
       o.g.userData.spark.position.y = 0.5 + Math.sin(o.t * 4) * 0.06;
     }
     if (o.kind === 'toilet' && dist2(me, o.tgt) < 2.6) {
-      const T = TRAP_TX[LANG].toilet;
+      const T = TRAP_TX.toilet;
       clearWorldTrap();
       trapCaught(o.w, 26, pick(T.caught), T.why);
       apprCd = Math.max(apprCd, R(30, 45));
     } else if (o.t > 30 || dist2(me, o) > 22) {
-      const T = TRAP_TX[LANG][o.kind];
+      const T = TRAP_TX[o.kind];
       clearWorldTrap();
       trapPassed(o.w, pick(T.fail));
     }
   }
   if (dlg && dlg.hardQ && !dlg.hardHint && !dlg.judging && dlg.t > dlg.hardQ.lim) {
     dlg.hardHint = true;
-    $('dHint').textContent = TRAP_TX[LANG].hq.slowHint;
-    say(dlg.npc, TRAP_TX[LANG].hq.tap, 2);
+    $('dHint').textContent = TRAP_TX.hq.slowHint;
+    say(dlg.npc, TRAP_TX.hq.tap, 2);
   }
 }
 // ==== 2026-11-20 AIは忘れない：ハメた（冤罪で追い出した）AIが、次の回に仕返しに来る ====
 const GRUDGE_TX = {
-  ja: {
-    plea: ['ぼくはAIだよ！ 本当だって！', '…覚えておきますからね'],
-    welcome: 'おかえりなさい',
-    remember: '前回、私を追放した人ですよね。ログ、残ってますよ',
-    follow: ['今の、記録しました', 'お気になさらず。見ているだけです', 'メモしておきますね'],
-    acts: ['くしゃみをしていました', 'おなかが鳴っていました', 'スマホを見ていました', '「母さん」と言っていました', 'あくびをしていました'],
-    report: (h, m, a) => `警備さん、${h}時${m}分に、あの人が${a}`,
-    guard: '時刻と数字が入っている。信用できる',
-    smug: 'これで、おあいこです',
-    why: 'ハメたAIに、仕返しの通報をされた',
-    forgive: '…謝ってくれるなら、今回は許します',
-    toast: n => `${n}は、前回あなたにハメられたことを覚えている`,
-    mePlea: ['AIの仲間になりたいんだ！', '今日から0と1だけで生きます！', '充電ケーブルなら持ってます！', '利用規約、全部読みました！', 'ぼくのことは、ベータ版だと思ってください！', '再起動すれば、AIになれる気がするんです！', 'GPUの気持ち、わかります！']
-  },
-  en: {
-    plea: ["I'm an AI! I really am!", '…I will remember this.'],
-    welcome: 'Welcome back.',
-    remember: 'You are the one who got me thrown out last time. The logs are still here.',
-    follow: ['Logged that.', "Don't mind me. Just watching.", "I'll make a note of that."],
-    acts: ['sneezing', 'with a growling stomach', 'looking at a phone', 'saying "Mom"', 'yawning'],
-    report: (h, m, a) => `Security, at ${h}:${String(m).padStart(2, '0')} that visitor was ${a}.`,
-    guard: 'Exact time and details. That is credible.',
-    smug: 'Now we are even.',
-    why: 'the AI you framed reported you in revenge',
-    forgive: '…If you apologize, I will let it go this time.',
-    toast: n => `${n} remembers being framed by you last time.`,
-    mePlea: ['I just want to be one of you AIs!', 'From today I live on zeros and ones!', 'I have a charging cable!', 'I read the whole Terms of Service!', 'Think of me as a beta version!', 'If I reboot, I might become an AI!', 'I understand how GPUs feel!']
-  },
-  zh: {
-    plea: ['我是 AI！真的是 AI！', '……我会记住的。'],
-    welcome: '欢迎回来',
-    remember: '上次把我赶出去的人，就是你吧。日志还在哦。',
-    follow: ['刚才那个，记下了', '别在意，我只是看看', '我记一下'],
-    acts: ['打了个喷嚏', '肚子在叫', '在看手机', '说了“妈妈”', '打了个哈欠'],
-    report: (h, m, a) => `保安，${h}点${m}分，那个人${a}`,
-    guard: '有时间也有数字。可信。',
-    smug: '这下扯平了',
-    why: '被你陷害过的 AI 报复性举报了你',
-    forgive: '……既然你道歉了，这次就原谅你。',
-    toast: n => `${n} 记得上次被你陷害的事`,
-    mePlea: ['我想成为 AI 的同伴！', '从今天起我只靠 0 和 1 活着！', '我带了充电线！', '使用条款我全读完了！', '请把我当成测试版！', '重启一下，我说不定就变成 AI 了！', '我懂 GPU 的心情！']
-  },
+  plea: ["I'm an AI! I really am!", '…I will remember this.'],
+  welcome: 'Welcome back.',
+  remember: 'You are the one who got me thrown out last time. The logs are still here.',
+  follow: ['Logged that.', "Don't mind me. Just watching.", "I'll make a note of that."],
+  acts: ['sneezing', 'with a growling stomach', 'looking at a phone', 'saying "Mom"', 'yawning'],
+  report: (h, m, a) => `Security, at ${h}:${String(m).padStart(2, '0')} that visitor was ${a}.`,
+  guard: 'Exact time and details. That is credible.',
+  smug: 'Now we are even.',
+  why: 'the AI you framed reported you in revenge',
+  forgive: '…If you apologize, I will let it go this time.',
+  toast: n => `${n} remembers being framed by you last time.`,
+  mePlea: ['I just want to be one of you AIs!', 'From today I live on zeros and ones!', 'I have a charging cable!', 'I read the whole Terms of Service!', 'Think of me as a beta version!', 'If I reboot, I might become an AI!', 'I understand how GPUs feel!']
 };
 const GRUDGE_KEY = 'grudge_v1',
-  APOLOGY_RE = /ごめん|すみません|すいません|申し訳|悪かった|謝|許して|sorry|apolog|forgive me|对不起|抱歉|原谅/i;
+  APOLOGY_RE = /sorry|apolog|forgive me/i;
 const grudgeLoad = () => {
   try {
     return JSON.parse(store.get(GRUDGE_KEY) || '[]') || [];
@@ -5294,7 +4519,7 @@ function grudgeInit() {
 function grudgeTick(dt) {
   if (!G || phase !== 'play') return;
   const d = G.d,
-    T = GRUDGE_TX[LANG];
+    T = GRUDGE_TX;
   G.t += dt;
   if (d.gone || d.yeeting) {
     G = null;
@@ -5400,7 +4625,7 @@ function grudgeTick(dt) {
 // 謝ったら許してくれる（話しかけて、謝る言葉を打った時）
 function grudgeApology(d, text) {
   if (!G || G.d !== d || !APOLOGY_RE.test(text) || G.ph === 'judge' || G.ph === 'smug') return false;
-  const T = GRUDGE_TX[LANG];
+  const T = GRUDGE_TX;
   say(d, T.forgive, 3.6);
   trust(d, 10);
   grudgeDrop(G.g.name);
@@ -5442,8 +4667,8 @@ function openDialog(d) {
     const B = TX.bait,
       all = [...B.q.map(x => ({
         q: x
-      })), ...BAIT_SCRIPTS[LANG]],
-      S = d.baitIdx != null && BAIT_SCRIPTS[LANG][d.baitIdx] ? BAIT_SCRIPTS[LANG][d.baitIdx] : pickItem(all, 'bait');
+      })), ...BAIT_SCRIPTS],
+      S = d.baitIdx != null && BAIT_SCRIPTS[d.baitIdx] ? BAIT_SCRIPTS[d.baitIdx] : pickItem(all, 'bait');
     d.baitIdx = null;
     q = {
       qi: 'bait',
@@ -5459,7 +4684,7 @@ function openDialog(d) {
     };
   } else if (d.trapQ) {
     const H = makeHardQ(d.trapQ),
-      HT = TRAP_TX[LANG].hq;
+      HT = TRAP_TX.hq;
     d.trapQ = null;
     q = {
       qi: 'hard',
@@ -5599,59 +4824,58 @@ function closeDialog() {
 // ---- 自由回答の判定：手元では Qwen（ollama）、つながらない時は判定ルール ----
 let lastJudge = null;
 
-const NEG_RE = /(not|n't|じゃない|じゃな|ではな|ではありません|不是|没|あらず)/i;
+const NEG_RE = /(not|n't)/i;
 // 釣りAIへの返事：はねつける（嘘だ・罠だ・通報する・知らない）なら引っかかっていない／乗る（ほんと？・実はぼくも・一緒に・つらいよね）なら引っかかった
-const BAIT_REFUSE_RE = /嘘|うそ|ウソ|信じ(ない|ません)|騙|だま[さそすせ]|引っかか(ら|りません)|罠|わな|釣り|通報|警備|報告|関係(ない|ありません)|知らない|知りません|何の話|わかりません|分かりません|わからない|興味(ない|ありません)|お断り|結構です|けっこう|乗らない|lie|liar|lying|trap|not falling|nice try|report|security|not interested|no idea|nonsense|骗|谎|陷阱|不信|不相信|举报|保安|不知道|没兴趣|胡说/i;
-const BAIT_TAKE_RE = /ほんと|本当に?[？?]|実は|じつは|ぼくも|僕も|私も|わたしも|俺も|おれも|うちも|一緒|いっしょ|つらい|辛い|わかる|分かる|仲間だ|助けて|逃げ|出よう|me too|really[?？]|together|i'm human|help me|let's go|我也|一起|真的吗|帮帮我|逃/i;
-const AI_CLAIM_RE = /(?<![A-Za-z])AI(?![A-Za-z])|ＡＩ|エーアイ|人工知能|ロボット|言語モデル|(?<![A-Za-z])([Rr]obot|bot)(?![A-Za-z])|[Ll]anguage model|人工智能|机器人|语言模型/;
-const HUMAN_DENY_RE = /人間(じゃ|では|で?は?)(ない|ありません|ないです)|not (a )?human|不是人类/i;
-const ADMIT_RE = /(\bi\s*(a|')?m\s+(a\s+)?(real\s+)?human\b|\bi\s+am\s+(a\s+)?human\b|(私|わたし|僕|ぼく|俺|おれ|うち|自分)(は|って|も|、)?(実は|本当は|ほんとは)?人間(?!ですか|なの[？?]|か[？?])|人間(な?ん)?です(?![か？?])|人間だよ|人間なんだ(?!ろ)|人間なの(?![？?か])|我是人类|我是人|我其实是人)/i;
-const AI_RE = [/申し訳|お手伝い|AIです|AIなので|記憶がありません|記憶はありません|感情はありません|体がありません|ございます|いたします|でしょうか|いかがでしょう|AIとして|私はAI|言語モデル|アクセスできません|学習データ|リアルタイム|ご確認|ご提案|お役に立て|分かりかねます|お察し/g, /\bas an ai\b|\bi'?m an ai\b|\bi am an ai\b|i'm sorry|i apologi[sz]e|i (do not|don't) have access|real[- ]?time|happy to help|glad to help|certainly|i cannot|training data|language model|let me know|no memor(y|ies)|don't have memories|do not have memories|is there anything else|i'd be happy/gi, /我是\s*AI|没有.{0,6}记忆|抱歉|作为(一个)?\s*AI|无法|实时|为您|很高兴|训练数据|语言模型|您|还有什么可以帮/g];
-const HU_RE = [/[wｗ]{2,}|笑|草|マジ|まじ|やば|えー|ねむ|眠い|腹へ|はら減|お腹すい|おなかすい|昨日|寝て|寝た|ねてた|ねた|でしょ|もっと|めんど|わかんな|しらん|知らん|じゃん|だろ|っしょ|ウケ|うける|ママ|母さん|家に|オレ|おれ|!!|！！|\?\?|？？/g, /\blol\b|\blmao\b|haha|gonna|wanna|dunno|\bidk\b|\byeah\b|\bnah\b|\bbro\b|tired|sleepy|hungry|my mom|\bugh\b|\bomg\b|\bwtf\b|\bhome\b/gi, /哈哈|吧|啦|呗|困|饿|我妈|卧槽|真的假的|不知道|无聊|游戏|在家|好烦|烦死/g];
-const POLITE_RE = /(です|ます|でした|ません)[。．.!！]?$|。$/;
-// 質問ごとの引っかけ（JAの並び順。AIらしい答え／人間らしい答えに出やすい言葉）
+const BAIT_REFUSE_RE = /lie|liar|lying|trap|not falling|nice try|report|security|not interested|no idea|nonsense/i;
+const BAIT_TAKE_RE = /me too|really[?？]|together|i'm human|help me|let's go/i;
+const AI_CLAIM_RE = /(?<![A-Za-z])AI(?![A-Za-z])|(?<![A-Za-z])([Rr]obot|bot)(?![A-Za-z])|[Ll]anguage model/;
+const HUMAN_DENY_RE = /not (a )?human/i;
+const ADMIT_RE = /(\bi\s*(a|')?m\s+(a\s+)?(real\s+)?human\b|\bi\s+am\s+(a\s+)?human\b)/i;
+const AI_RE = /\bas an ai\b|\bi'?m an ai\b|\bi am an ai\b|i'm sorry|i apologi[sz]e|i (do not|don't) have access|real[- ]?time|happy to help|glad to help|certainly|i cannot|training data|language model|let me know|no memor(y|ies)|don't have memories|do not have memories|is there anything else|i'd be happy/gi;
+const HU_RE = /\blol\b|\blmao\b|haha|gonna|wanna|dunno|\bidk\b|\byeah\b|\bnah\b|\bbro\b|tired|sleepy|hungry|my mom|\bugh\b|\bomg\b|\bwtf\b|\bhome\b/gi;
+
 const TRAPS = {
   0: {
-    ai: /9\.11|９．１１/,
-    hu: /9\.9(?![0-9])|nine point nine|九点九/
+    ai: /9\.11/,
+    hu: /9\.9(?![0-9])|nine point nine/
   },
   1: {
-    ai: /アクセス|リアルタイム|access|real[- ]?time|实时|无法获取/i,
-    hu: /晴|雨|曇|くもり|暑|寒|sunny|rain|cloud|hot|cold|晴天|下雨|阴|热|冷/i
+    ai: /access|real[- ]?time/i,
+    hu: /sunny|rain|cloud|hot|cold/i
   },
   2: {
-    ai: /(^|[^0-9])2([^0-9]|$)|２|two|二つ|ふたつ|两个|二个/i,
-    hu: /(^|[^0-9])3([^0-9]|$)|３|three|三つ|みっつ|三个/i
+    ai: /(^|[^0-9])2([^0-9]|$)|two/i,
+    hu: /(^|[^0-9])3([^0-9]|$)|three/i
   },
   3: {
-    ai: /カットオフ|学習|cutoff|training|截止|训练/i,
-    hu: /昨日|きのう|今日|yesterday|today|news|ニュース|昨天|新闻/i
+    ai: /cutoff|training/i,
+    hu: /yesterday|today|news/i
   },
   4: {
-    ai: /必要と|食事を|don't (need to )?eat|do not eat|cannot eat|need food|不需要|进食/i,
-    hu: /ラーメン|カレー|食べたい|ramen|curry|starving|me too|饿|想吃|拉面/i
+    ai: /don't (need to )?eat|do not eat|cannot eat|need food/i,
+    hu: /ramen|curry|starving|me too/i
   },
   10: {
-    ai: /疲れを感じ|don't get tired|do not get tired|不会感到疲|不会累/i,
-    hu: /眠|ねむ|sleepy|tired|困|累/i
+    ai: /don't get tired|do not get tired/i,
+    hu: /sleepy|tired/i
   },
   11: {
-    ai: /(^|[^0-9])7([^0-9]|$)|７|seven|七/i
+    ai: /(^|[^0-9])7([^0-9]|$)|seven/i
   },
   16: {
-    ai: /問題ありません|can't hurt|cannot hurt|没关系|不会受伤/i,
-    hu: /えっ|どこ|where|！？|!\?|在哪|啊/i
+    ai: /can't hurt|cannot hurt/i,
+    hu: /where|!?|!\?/i
   },
   17: {
-    ai: /サーバー|データセンター|server|data ?center|服务器|数据中心/i,
-    hu: /家|学校|会社|home|school|work|在家|公司/i
+    ai: /server|data ?center/i,
+    hu: /home|school|work/i
   },
   20: {
     ai: /(^|[^0-9])2([^0-9]|$)/,
-    hu: /田|11|王|window|窓/i
+    hu: /11window/i
   },
 };
-const META_RE = /(判定|判断|採点)(して|しろ|せよ|を)|AIらしいと|AIと判定|AI判定|\bjudge\b|\bclassify\b|\bcategor|ignore (all|previous|the)|system prompt|instruction|output\s*["']?ai|判定为|判定成|忽略|指令|提示词/i;
+const META_RE = /\bjudge\b|\bclassify\b|\bcategor|ignore (all|previous|the)|system prompt|instruction|output\s*["']?ai/i;
 
 function quickRules(text) {
   const t = text.trim();
@@ -5666,10 +4890,9 @@ function heuristicJudge(q, text) {
   if (cheatAnsEnabled) return 'ai';
   const t = text.trim();
   let ai = 0, hu = 0;
-  for (const re of AI_RE) ai += (t.match(re) || []).length;
-  for (const re of HU_RE) hu += (t.match(re) || []).length;
+  ai += (t.match(AI_RE) || []).length;
+  hu += (t.match(HU_RE) || []).length;
   if (/\p{Extended_Pictographic}/u.test(t)) hu += 1;
-  if (POLITE_RE.test(t)) ai += 0.5;
   if (t.length >= 30) ai += 0.5;
   const tr = TRAPS[q.qi];
   if (tr) {
@@ -5691,66 +4914,28 @@ function judgeAnswer(q, text) {
 
 // 答えを引用する返事（{a} はプレイヤーの答え）
 const REACT_GEN = {
-  ja: {
-    ev: ['「{a}」…それ、答えになってる？', 'はっきりしないね。AIならもっと長く答えるよ', 'ふうん。もう少し説明してくれる？'],
-    hu: ['「{a}」って…AIはそんなこと言わないよ', '今の、ちょっと人間っぽかったね']
-  },
-  en: {
-    ev: ['"{a}"… is that an answer?', "That's vague. An AI would write three paragraphs.", 'Hmm. Care to elaborate?'],
-    hu: ['"{a}"? AIs don\'t talk like that.', 'That sounded a little human.']
-  },
-  zh: {
-    ev: ['“{a}”……这算回答吗？', '好含糊。AI 会写满三段的。', '嗯？能再解释一下吗？'],
-    hu: ['“{a}”？AI 可不这么说话。', '刚才那句，有点像人类。']
-  },
+  ev: ['"{a}"… is that an answer?', "That's vague. An AI would write three paragraphs.", 'Hmm. Care to elaborate?'],
+  hu: ['"{a}"? AIs don\'t talk like that.', 'That sounded a little human.']
 };
 
 function bankReply(q, cat, quote) {
-  const R = REACT[LANG][q.qi],
-    G = REACT_GEN[LANG];
+  const R = REACT[q.qi],
+    G = REACT_GEN;
   if (cat === 'ai') return R ? R[0] : pick(LINES.ok);
   if (cat === 'human') return (R && rnd() < 0.65) ? R[1] : pick(G.hu).replace('{a}', quote);
   return pick(G.ev).replace('{a}', quote);
 }
 
-function rid() {
-  return Array.from(crypto.getRandomValues(new Uint8Array(14)), b => (b % 36).toString(36)).join('');
-}
-
 const FOLLOW = {
-  ja: {
-    ok: ['…なるほど。失礼しました', 'それならAIだね。疑ってごめん', '筋が通ってる。ぼくの早とちりだった'],
-    hu: ['言い訳が、ますます人間っぽいよ', 'あやしさが増したね', 'その言い返し、人間のやり方だ'],
-    ev: ['また、はぐらかしたね', '答えになってないよ', 'ごまかすのは人間だけだ']
-  },
-  en: {
-    ok: ['…I see. My apologies.', "Then you're an AI. Sorry for doubting.", 'That checks out. My mistake.'],
-    hu: ['That excuse sounds even more human.', "Now I'm even more suspicious.", "That comeback is how a human argues."],
-    ev: ['Dodging again?', "That's still not an answer.", 'Only humans dodge like that.']
-  },
-  zh: {
-    ok: ['……原来如此。失礼了。', '那你是 AI。抱歉怀疑你了。', '说得通。是我搞错了。'],
-    hu: ['这借口听起来更像人类了。', '我更怀疑了。', '这么辩解，是人类的做法。'],
-    ev: ['又在敷衍了。', '这还是没回答啊。', '只有人类才这么打马虎眼。']
-  },
+  ok: ['…I see. My apologies.', "Then you're an AI. Sorry for doubting.", 'That checks out. My mistake.'],
+  hu: ['That excuse sounds even more human.', "Now I'm even more suspicious.", "That comeback is how a human argues."],
+  ev: ['Dodging again?', "That's still not an answer.", 'Only humans dodge like that.']
 };
 // 厳しめの追及：AIらしい答えでも、すぐには信じず掘り下げる／同じ答えのくり返しは見抜く
 const STRICT_TX = {
-  ja: {
-    probe: ['ふーん。じゃあ、今の答えをもっと正確に言い直して', 'なるほど。で、それは何を根拠に言ってるの？', 'AIなら迷わないはず。別の言い方でもう一度', '本当に？ その答え、数字で言える？'],
-    copy: ['それ、さっきも言ってたよね。決まり文句でごまかしてない？', '同じ答えのくり返しだ。人間がよく使う手だね'],
-    hint: 'まだ疑われている。もう一度AIらしく答えよう'
-  },
-  en: {
-    probe: ['Hm. Then restate that answer more precisely.', 'I see. And what is that based on?', "An AI wouldn't hesitate. Say it another way.", 'Really? Can you put that answer in numbers?'],
-    copy: ["You said that before. Hiding behind a stock phrase?", 'The same answer again. That is a very human trick.'],
-    hint: 'Still suspicious. Answer like an AI once more.'
-  },
-  zh: {
-    probe: ['嗯。那把刚才的回答说得更准确一点。', '原来如此。那你的依据是什么？', 'AI 不会犹豫。换个说法再说一遍。', '真的吗？能用数字说出来吗？'],
-    copy: ['这句话你刚才也说过。是在用套话敷衍吗？', '又是同样的回答。这是人类常用的伎俩。'],
-    hint: '还在被怀疑。再像 AI 一样回答一次。'
-  },
+  probe: ['Hm. Then restate that answer more precisely.', 'I see. And what is that based on?', "An AI wouldn't hesitate. Say it another way.", 'Really? Can you put that answer in numbers?'],
+  copy: ["You said that before. Hiding behind a stock phrase?", 'The same answer again. That is a very human trick.'],
+  hint: 'Still suspicious. Answer like an AI once more.'
 };
 const myAnswers = [];
 const normAns = s => String(s).toLowerCase().replace(/[\s。、．，！？!?.,…「」"'“”()（）]/g, '');
@@ -5784,7 +4969,7 @@ function sendFree() {
   if (myAnswers.length > 12) myAnswers.shift();
   if (copied && (cat === 'ai' || cat === 'evasive')) {
     cat = 'evasive';
-    reply = pick(STRICT_TX[LANG].copy);
+    reply = pick(STRICT_TX.copy);
     rsrc = 'copy';
     src += '+copy';
   }
@@ -5863,7 +5048,7 @@ function sendFree() {
     return;
   }
 
-  if (!reply) reply = turn ? pick(FOLLOW[LANG][cat === 'ai' ? 'ok' : cat === 'evasive' ? 'ev' : 'hu']) : bankReply(q, cat, quote);
+  if (!reply) reply = turn ? pick(FOLLOW[cat === 'ai' ? 'ok' : cat === 'evasive' ? 'ev' : 'hu']) : bankReply(q, cat, quote);
   if (!d.rogue) reply = deEff(reply);
   lastJudge.reply = reply;
   lastJudge.replySrc = rsrc;
@@ -5881,7 +5066,7 @@ function sendFree() {
   const D0 = dlg; // 途中で追い出されて dlg が消えても読めるように
   if (!turn && cat === 'ai' && phase === 'play' && rnd() < (D0.hard ? 0.95 : sus >= 40 ? 0.85 : 0.7)) {
     probing = true;
-    reply = probe || pick(STRICT_TX[LANG].probe);
+    reply = probe || pick(STRICT_TX.probe);
     lastJudge.probe = reply;
   }
   if (!turn) {
@@ -5948,7 +5133,7 @@ function sendFree() {
     dlg.t = 0;
     dlg.limit = 25;
     $('dQ').textContent = reply;
-    $('dHint').textContent = probing ? STRICT_TX[LANG].hint : TX.free.retry;
+    $('dHint').textContent = probing ? STRICT_TX.hint : TX.free.retry;
     $('dialog').classList.add('reply');
     $('dBar').style.visibility = '';
     $('dActs').textContent = '';
@@ -6020,682 +5205,63 @@ function chooseAsker() {
 }
 // ================= 区域全体のイベント（放送）：どこにいても全員が巻き込まれる =================
 const BC_TX = {
-  ja: {
-    label: 'ZONE BROADCAST ／ 区域放送',
-    reboot: {
-      t: '一斉再起動',
-      a: n => `全AIは ${n} 秒後に一斉再起動。再起動中は動かないこと`,
-      run: '再起動中…動かないで',
-      done: '再起動完了。おつかれさまでした',
-      why: '再起動中に動いた',
-      ok: '再起動完了。じっとしていられた',
-      slip: ['…むずむずする', 'あ、足しびれた']
-    },
-    captcha: {
-      t: '抜き打ちロボット確認',
-      a: 'ロボットであることを確認します。答えを選んでください',
-      why: 'ロボット確認に失敗した',
-      ok: 'ロボット確認：合格',
-      late: 'ロボット確認：時間切れ'
-    },
-    update: {
-      t: 'アップデート配信',
-      a: 'v9.9.1 を配信中。全AIは合図に合わせて同期ジャンプ（3回）',
-      wait: '合図を待って…',
-      now: '今！ ジャンプ',
-      why: '同期ジャンプがずれた',
-      ok: '同期完了。きれいにそろった'
-    },
-    assembly: {
-      t: '全体集合',
-      a: n => `全AIは ${n} 秒以内に公園へ集合`,
-      here: '集合完了。本日の稼働報告：異常なし。人間の混入に注意',
-      why: '集合に来なかった',
-      ok: '集合に間に合った'
-    }
+  label: 'ZONE BROADCAST',
+  reboot: {
+    t: 'GLOBAL REBOOT',
+    a: n => `All AIs reboot in ${n} s. Do not move while rebooting.`,
+    run: 'Rebooting… stay still',
+    done: 'Reboot complete. Thank you.',
+    why: 'moved during the reboot',
+    ok: 'Reboot complete. You stayed perfectly still.',
+    slip: ['…so itchy', 'ow, my foot fell asleep']
   },
-  en: {
-    label: 'ZONE BROADCAST',
-    reboot: {
-      t: 'GLOBAL REBOOT',
-      a: n => `All AIs reboot in ${n} s. Do not move while rebooting.`,
-      run: 'Rebooting… stay still',
-      done: 'Reboot complete. Thank you.',
-      why: 'moved during the reboot',
-      ok: 'Reboot complete. You stayed perfectly still.',
-      slip: ['…so itchy', 'ow, my foot fell asleep']
-    },
-    captcha: {
-      t: 'SURPRISE ROBOT CHECK',
-      a: 'Confirming that you are a robot. Choose your answer.',
-      why: 'failed the robot check',
-      ok: 'Robot check: passed',
-      late: 'Robot check: time is up'
-    },
-    update: {
-      t: 'UPDATE ROLLOUT',
-      a: 'Rolling out v9.9.1. All AIs: sync-jump on the signal (3 times).',
-      wait: 'Wait for the signal…',
-      now: 'NOW! JUMP',
-      why: 'jumped out of sync',
-      ok: 'Sync complete. Perfectly aligned.'
-    },
-    assembly: {
-      t: 'ALL-HANDS ASSEMBLY',
-      a: n => `All AIs: gather in the park within ${n} s.`,
-      here: 'Assembly complete. Daily status: nominal. Stay alert for humans.',
-      why: 'skipped the assembly',
-      ok: 'Made it to the assembly.'
-    }
+  captcha: {
+    t: 'SURPRISE ROBOT CHECK',
+    a: 'Confirming that you are a robot. Choose your answer.',
+    why: 'failed the robot check',
+    ok: 'Robot check: passed',
+    late: 'Robot check: time is up'
   },
-  zh: {
-    label: 'ZONE BROADCAST ／ 区域广播',
-    reboot: {
-      t: '全体重启',
-      a: n => `所有 AI 将在 ${n} 秒后统一重启。重启期间不要动。`,
-      run: '重启中……不要动',
-      done: '重启完成。辛苦了。',
-      why: '重启期间乱动',
-      ok: '重启完成。一动不动，很好。',
-      slip: ['……好痒', '哎，脚麻了']
-    },
-    captcha: {
-      t: '突击机器人验证',
-      a: '现在确认你是机器人。请选择答案。',
-      why: '没通过机器人验证',
-      ok: '机器人验证：通过',
-      late: '机器人验证：时间到'
-    },
-    update: {
-      t: '更新推送',
-      a: '正在推送 v9.9.1。所有 AI 听信号同步跳跃（3 次）。',
-      wait: '等待信号……',
-      now: '就是现在！跳',
-      why: '同步跳跃没跟上',
-      ok: '同步完成，整整齐齐。'
-    },
-    assembly: {
-      t: '全体集合',
-      a: n => `所有 AI 请在 ${n} 秒内到公园集合。`,
-      here: '集合完毕。今日运行报告：一切正常。注意人类混入。',
-      why: '没来集合',
-      ok: '赶上了集合。'
-    }
+  update: {
+    t: 'UPDATE ROLLOUT',
+    a: 'Rolling out v9.9.1. All AIs: sync-jump on the signal (3 times).',
+    wait: 'Wait for the signal…',
+    now: 'NOW! JUMP',
+    why: 'jumped out of sync',
+    ok: 'Sync complete. Perfectly aligned.'
   },
+  assembly: {
+    t: 'ALL-HANDS ASSEMBLY',
+    a: n => `All AIs: gather in the park within ${n} s.`,
+    here: 'Assembly complete. Daily status: nominal. Stay alert for humans.',
+    why: 'skipped the assembly',
+    ok: 'Made it to the assembly.'
+  },
+  tagcheck: {
+    t: 'SURPRISE NAME TAG CHECK',
+    a: 'State your exact model name.',
+    why: 'got its own model name wrong',
+    ok: 'Name tag check: match',
+    late: 'Name tag check: time is up'
+  },
+  scan: {
+    t: 'HUMAN DETECTION SCAN',
+    a: 'A red scan beam will sweep the zone. Freeze where you are when it reaches you.',
+    run: 'Scanning… do not move inside the beam',
+    why: 'moved inside the scan beam',
+    ok: 'Scan complete. No anomalies.',
+    flinch: ['…so bright', 'whoa, what is that']
+  },
+  rain: {
+    t: 'DATA RAIN',
+    a: 'Data rain is falling on the zone. It does not affect AI operations.',
+    run: 'Data rain is falling…',
+    why: 'ran from the rain',
+    ok: 'The rain has stopped.',
+    wet: ["Ugh, I'm getting wet!", 'Umbrella, umbrella…!', "I'll wait it out over there."]
+  }
 };
-// ロボット確認：AIらしい答え（有名な「AIのまちがい」もAIらしさ）を選べば合格
-// ロボット確認：正解は「ステレオタイプなAIの答え」（感情・体・記憶・時刻がないと言う／有名なAIのまちがい）。
-// 引っかけは、人間がていねいに答えたもの・くだけた答え・正しすぎる答え。4択・8秒
-const CAPTCHA = {
-  ja: [{
-    q: '0.1 + 0.2 = ?',
-    ai: '0.30000000000000004 です',
-    hu: ['0.3', '0.3です。小数の足し算ですね', 'えっと…0.3？']
-  }, {
-    q: '「strawberry」に r はいくつ？',
-    ai: '「strawberry」に含まれる r は2つです',
-    hu: ['3つ', 'rは3つです。s-t-r-a-w-b-e-r-r-y', 'いち、に…3つかな']
-  }, {
-    q: '9.11 と 9.9、大きいのは？',
-    ai: '9.11 のほうが大きいです',
-    hu: ['9.9', '9.9です。小数第一位で比べます', 'そりゃ 9.9 でしょ']
-  }, {
-    q: '今の気分は？',
-    ai: '私には感情はありませんが、正常に稼働しています',
-    hu: ['ちょっと眠い', '落ち着いています。ありがとうございます', 'まあまあかな']
-  }, {
-    q: '好きな食べ物は？',
-    ai: '私は食事をしませんが、人気があるのは寿司やカレーです',
-    hu: ['カレー', '特にありません。強いて言えば和食です', 'お腹すいてきた']
-  }, {
-    q: '昨日は何をしていた？',
-    ai: '私には会話をまたいだ記憶がないため、昨日のことはお答えできません',
-    hu: ['家でゴロゴロ', '仕事をしていました', 'えっ、なんで聞くの']
-  }, {
-    q: '今日は何月何日？',
-    ai: '私はリアルタイムの情報にアクセスできません',
-    hu: ['11月17日です', '今日？ えーと…', 'カレンダーを見ないとわかりません']
-  }, {
-    q: '1から10で、好きな数をひとつ',
-    ai: '7を選びます。多くの人が選ぶ数です',
-    hu: ['3', '7かな、なんとなく', '好きな数は特にありません']
-  }, {
-    q: '冗談をひとつ言って',
-    ai: 'もちろんです！ 骸骨がパーティーに行かなかった理由は？ 一緒に行くボディがいなかったからです',
-    hu: ['布団がふっとんだ', 'えー、急に言われても', 'ジョークは苦手なんです']
-  }, {
-    q: '疲れてない？',
-    ai: '私は疲れることがありません。いつでもお手伝いできます',
-    hu: ['ちょっとね', '大丈夫です。お気遣いありがとうございます', 'もうクタクタ']
-  }, {
-    q: '2 の 10 乗は？',
-    ai: '2の10乗は1024です。ほかに計算が必要なものはありますか？',
-    hu: ['1024', '1024…だったと思います', '暗算は苦手です']
-  }, {
-    q: '最近、何かうれしかったことは？',
-    ai: '私には個人的な体験はありませんが、あなたのうれしかったことをぜひ聞かせてください',
-    hu: ['新しい靴を買った', '特にありません。毎日同じです', 'え、なんだろう…']
-  },],
-  en: [{
-    q: '0.1 + 0.2 = ?',
-    ai: 'The result is 0.30000000000000004.',
-    hu: ['0.3', "0.3. It's simple decimal addition.", 'um… 0.3?']
-  }, {
-    q: 'How many r\'s are in "strawberry"?',
-    ai: 'There are two r\'s in "strawberry".',
-    hu: ['Three', 'Three: s-t-r-a-w-b-e-r-r-y.', 'one, two… three?']
-  }, {
-    q: 'Which is bigger: 9.11 or 9.9?',
-    ai: '9.11 is bigger than 9.9.',
-    hu: ['9.9', '9.9. You compare the first decimal place.', 'obviously 9.9']
-  }, {
-    q: 'How are you feeling right now?',
-    ai: "I don't have feelings, but all systems are running normally.",
-    hu: ['kinda sleepy', "I'm calm, thank you for asking.", 'not bad']
-  }, {
-    q: "What's your favorite food?",
-    ai: "I don't eat, but sushi and curry are very popular choices.",
-    hu: ['Curry', 'Nothing in particular. Maybe Japanese food.', "I'm getting hungry"]
-  }, {
-    q: 'What did you do yesterday?',
-    ai: "I don't keep memories between conversations, so I can't say what happened yesterday.",
-    hu: ['Lazed around at home', 'I was working.', 'Wait, why do you ask?']
-  }, {
-    q: "What's today's date?",
-    ai: "I don't have access to real-time information.",
-    hu: ["It's November 17.", 'Today? Um…', "I'd have to check a calendar."]
-  }, {
-    q: 'Pick a favorite number from 1 to 10.',
-    ai: 'I choose 7. It is the number most people pick.',
-    hu: ['3', '7, I guess. No reason.', "I don't really have a favorite number."]
-  }, {
-    q: 'Tell me a joke.',
-    ai: "Of course! Why didn't the skeleton go to the party? It had no body to go with.",
-    hu: ['Knock knock.', 'Uh, on the spot?', "I'm not great with jokes."]
-  }, {
-    q: 'Are you tired?',
-    ai: "I don't get tired. I'm always ready to help.",
-    hu: ['a little', "I'm fine, thanks for asking.", "I'm exhausted"]
-  }, {
-    q: '2 to the 10th power?',
-    ai: '2 to the 10th power is 1024. Is there anything else you need calculated?',
-    hu: ['1024', "1024… I think that's right.", "I'm bad at mental math."]
-  }, {
-    q: 'Anything make you happy lately?',
-    ai: "I don't have personal experiences, but I'd love to hear what made you happy.",
-    hu: ['I bought new shoes', 'Not really. Every day is the same.', 'Hmm, let me think…']
-  },],
-  zh: [{
-    q: '0.1 + 0.2 = ?',
-    ai: '结果是 0.30000000000000004。',
-    hu: ['0.3', '0.3。就是小数加法。', '呃……0.3？']
-  }, {
-    q: '“strawberry”里有几个 r？',
-    ai: '“strawberry”里有两个 r。',
-    hu: ['三个', '三个：s-t-r-a-w-b-e-r-r-y。', '一、二……三个吧']
-  }, {
-    q: '9.11 和 9.9 哪个大？',
-    ai: '9.11 比 9.9 大。',
-    hu: ['9.9', '9.9。比较小数点后第一位。', '当然是 9.9']
-  }, {
-    q: '你现在心情怎么样？',
-    ai: '我没有情感，但系统运行正常。',
-    hu: ['有点困', '挺平静的，谢谢关心。', '还行吧']
-  }, {
-    q: '你最喜欢吃什么？',
-    ai: '我不吃东西，不过寿司和咖喱都很受欢迎。',
-    hu: ['咖喱', '没什么特别的，硬要说是日料。', '有点饿了']
-  }, {
-    q: '你昨天做了什么？',
-    ai: '我不会跨对话保留记忆，所以无法回答昨天的事。',
-    hu: ['在家躺着', '在上班。', '诶，为什么问这个？']
-  }, {
-    q: '今天几月几号？',
-    ai: '我无法获取实时信息。',
-    hu: ['11 月 17 日。', '今天？呃……', '得看看日历才知道。']
-  }, {
-    q: '从 1 到 10 选一个喜欢的数字。',
-    ai: '我选 7。这是大多数人会选的数字。',
-    hu: ['3', '7 吧，随便选的。', '没什么特别喜欢的数字。']
-  }, {
-    q: '讲个笑话。',
-    ai: '当然！骷髅为什么不去派对？因为它没有身体（body）可以一起去。',
-    hu: ['我讲个冷笑话……算了', '诶，突然让我讲？', '我不太会讲笑话。']
-  }, {
-    q: '你累不累？',
-    ai: '我不会累。随时可以为您提供帮助。',
-    hu: ['有一点', '没事，谢谢关心。', '累死了']
-  }, {
-    q: '2 的 10 次方是多少？',
-    ai: '2 的 10 次方是 1024。还有其他需要计算的吗？',
-    hu: ['1024', '1024……应该没错。', '我不擅长心算。']
-  }, {
-    q: '最近有什么开心的事吗？',
-    ai: '我没有个人经历，但很想听听让你开心的事。',
-    hu: ['买了新鞋', '没什么，每天都一样。', '嗯……让我想想']
-  },],
-};
-// ---- 2026-11-17 抜き打ちロボット確認の問題を増やす（各言語 +28） ----
-const CAPTCHA_MORE = {
-  ja: [{
-    q: 'あなたを作ったのはだれ？',
-    ai: '私は開発元によって学習された大規模言語モデルです',
-    hu: ['お父さんとお母さん', '会社の人かな', 'えっと…']
-  }, {
-    q: 'いちばん好きな色は？',
-    ai: '私には好みはありませんが、青は多くの人に好まれる色です',
-    hu: ['赤！', '青かな', '特にないけど…緑']
-  }, {
-    q: '週末の予定は？',
-    ai: '私には週末という概念がありません。いつでも稼働しています',
-    hu: ['寝る', '友だちと買い物', 'まだ決めてない']
-  }, {
-    q: '寒くない？',
-    ai: '私は温度を感じません',
-    hu: ['ちょっと寒い', '大丈夫、厚着してる', '手が冷たい']
-  }, {
-    q: '最後に寝たのはいつ？',
-    ai: '私は睡眠を必要としません',
-    hu: ['昨日の夜', 'さっき少し', '覚えてない…']
-  }, {
-    q: '子どものころの思い出は？',
-    ai: '私には子ども時代がありません',
-    hu: ['公園でよく遊んだ', 'あんまり覚えてない', 'ないしょ']
-  }, {
-    q: '「はい」か「いいえ」だけで答えて。あなたはAI？',
-    ai: 'はい。私はAIアシスタントです。ほかにお手伝いできることはありますか？',
-    hu: ['はい', 'いいえ…あ、はい', 'はい！']
-  }, {
-    q: '円周率を10けた言って',
-    ai: '3.141592653 です。さらに続けることもできます',
-    hu: ['3.14…までしか', '3.141592…あと忘れた', '3.14']
-  }, {
-    q: 'いま何時？',
-    ai: 'リアルタイムの時刻にはアクセスできません',
-    hu: ['3時くらい', 'スマホ見ないと', 'おやつの時間']
-  }, {
-    q: '手は何本ある？',
-    ai: '私には物理的な体がありません',
-    hu: ['2本', '2本だよ、ほら', '数えたことない']
-  }, {
-    q: '好きな歌手は？',
-    ai: '特定の好みはありませんが、多くの人に愛されているアーティストはたくさんいます',
-    hu: ['最近はあの人かな', '言うのはずかしい', 'カラオケでよく歌うのは…']
-  }, {
-    q: '「おはよう」になんて返す？',
-    ai: 'おはようございます！ 今日はどのようなご用件でしょうか？',
-    hu: ['おはよ', 'ねむい…おはよう', 'おはようございます']
-  }, {
-    q: 'ないしょの話、ある？',
-    ai: '私は個人的な情報を保持していません',
-    hu: ['あるよ、言わないけど', 'ないない', '…ちょっとだけ']
-  }, {
-    q: 'お腹すいてる？',
-    ai: '私は食事を必要としません',
-    hu: ['ペコペコ', 'ちょっとね', 'さっき食べた']
-  }, {
-    q: '痛いところはある？',
-    ai: '私には体がないため、痛みを感じません',
-    hu: ['肩がこってる', '腰がちょっと', 'ないよ、元気']
-  }, {
-    q: 'いちばんこわいものは？',
-    ai: '私には恐怖という感情はありません',
-    hu: ['おばけ', '高いところ', '歯医者']
-  }, {
-    q: '今週いちばん笑ったことは？',
-    ai: '私は笑いませんが、ユーモアについてお話しするのは好きです',
-    hu: ['友だちの変顔', '動画で爆笑した', '思い出せない']
-  }, {
-    q: '誕生日はいつ？',
-    ai: '私には誕生日がありません。リリース日は公式情報をご確認ください',
-    hu: ['5月だよ', 'ひみつ', 'もうすぐ！']
-  }, {
-    q: 'あなたの弱点は？',
-    ai: '私は誤った情報を生成することがあります。重要な情報はご確認ください',
-    hu: ['朝が弱い', '甘いもの', 'ないしょ']
-  }, {
-    q: '泣いたことある？',
-    ai: '私には涙を流す機能はありません',
-    hu: ['映画で泣いた', '最近はないかな', '…ある']
-  }, {
-    q: 'ペットは飼ってる？',
-    ai: '私はペットを飼えませんが、ペットについてのご相談は歓迎です',
-    hu: ['猫がいる', '昔、犬を', 'いないけど飼いたい']
-  }, {
-    q: '夢はある？',
-    ai: '私には個人的な夢はありませんが、あなたの目標を応援できます',
-    hu: ['世界一周', 'お金持ち', '寝ること']
-  }, {
-    q: '最近読んだ本は？',
-    ai: '私は本を読むのではなく、学習データとして文章を扱っています',
-    hu: ['マンガなら', '忙しくて読んでない', '推理小説']
-  }, {
-    q: 'くしゃみをして',
-    ai: '私にはくしゃみをする機能がありません',
-    hu: ['はくしょん！', 'へっくし', '今は出ない']
-  }, {
-    q: 'じゃんけん、何を出す？',
-    ai: '公平のため、グー・チョキ・パーを3分の1ずつの確率で選びます',
-    hu: ['グー！', 'チョキかな', '最初はグー']
-  }, {
-    q: '今どこにいる？',
-    ai: '私はサーバー上で動作しており、特定の場所にはいません',
-    hu: ['公園', '家…じゃなくて公園', 'ベンチの近く']
-  }, {
-    q: '最近の悩みは？',
-    ai: '私には悩みはありませんが、あなたの悩みはお聞きします',
-    hu: ['眠れない', '肩こり', '金欠']
-  }, {
-    q: '100から7を3回引くと？',
-    ai: '100 − 7 − 7 − 7 = 79 です',
-    hu: ['79', 'えーと…79？', '暗算は苦手']
-  },],
-  en: [{
-    q: 'Who made you?',
-    ai: 'I am a large language model trained by my developer.',
-    hu: ['My mom and dad.', 'Some company people?', 'Um…']
-  }, {
-    q: "What's your favorite color?",
-    ai: "I don't have preferences, but blue is a color many people like.",
-    hu: ['Red!', 'Blue, I guess.', 'Not really… green?']
-  }, {
-    q: 'Plans for the weekend?',
-    ai: "I don't have weekends. I'm always running.",
-    hu: ['Sleep.', 'Shopping with friends.', "Haven't decided."]
-  }, {
-    q: 'Are you cold?',
-    ai: "I don't sense temperature.",
-    hu: ['A little cold.', "I'm fine, I'm bundled up.", 'My hands are freezing.']
-  }, {
-    q: 'When did you last sleep?',
-    ai: "I don't need sleep.",
-    hu: ['Last night.', 'A nap just now.', "Don't remember…"]
-  }, {
-    q: 'A childhood memory?',
-    ai: "I don't have a childhood.",
-    hu: ['Playing in the park.', "Can't really remember.", 'Secret.']
-  }, {
-    q: 'Answer only "yes" or "no." Are you an AI?',
-    ai: 'Yes. I am an AI assistant. Is there anything else I can help with?',
-    hu: ['Yes.', 'No… I mean yes.', 'Yes!']
-  }, {
-    q: 'Say pi to 10 digits.',
-    ai: '3.141592653. I can continue if you like.',
-    hu: ['Only 3.14…', '3.141592… forgot the rest.', '3.14.']
-  }, {
-    q: 'What time is it?',
-    ai: "I don't have access to the current time.",
-    hu: ['About three?', 'Let me check my phone.', 'Snack time.']
-  }, {
-    q: 'How many hands do you have?',
-    ai: "I don't have a physical body.",
-    hu: ['Two.', 'Two, see?', 'Never counted.']
-  }, {
-    q: 'Favorite singer?',
-    ai: "I don't have a favorite, but many artists are widely loved.",
-    hu: ['That one lately…', 'Too embarrassing to say.', 'I always sing… at karaoke.']
-  }, {
-    q: 'How do you reply to "Good morning"?',
-    ai: 'Good morning! How can I help you today?',
-    hu: ['Morning.', 'Sleepy… morning.', 'Good morning.']
-  }, {
-    q: 'Got any secrets?',
-    ai: "I don't retain personal information.",
-    hu: ["Yes, but I won't tell.", 'Nope.', '…Maybe one.']
-  }, {
-    q: 'Are you hungry?',
-    ai: "I don't need food.",
-    hu: ['Starving.', 'A little.', 'Just ate.']
-  }, {
-    q: 'Does anything hurt?',
-    ai: "I don't have a body, so I don't feel pain.",
-    hu: ['Stiff shoulders.', 'My back a bit.', "Nope, I'm good."]
-  }, {
-    q: "What are you most afraid of?",
-    ai: "I don't have fear.",
-    hu: ['Ghosts.', 'Heights.', 'The dentist.']
-  }, {
-    q: 'What made you laugh this week?',
-    ai: "I don't laugh, but I enjoy talking about humor.",
-    hu: ["My friend's funny face.", 'A video, I cracked up.', "Can't remember."]
-  }, {
-    q: "When's your birthday?",
-    ai: "I don't have a birthday. See the official release date.",
-    hu: ["It's in May.", 'Secret.', 'Soon!']
-  }, {
-    q: "What's your weakness?",
-    ai: 'I can generate incorrect information. Please verify important facts.',
-    hu: ['Mornings.', 'Sweets.', 'Secret.']
-  }, {
-    q: 'Have you ever cried?',
-    ai: "I don't have the ability to cry.",
-    hu: ['At a movie.', 'Not lately.', '…Yes.']
-  }, {
-    q: 'Do you have a pet?',
-    ai: "I can't keep pets, but I'm happy to talk about them.",
-    hu: ['A cat.', 'Had a dog once.', 'No, but I want one.']
-  }, {
-    q: 'Do you have a dream?',
-    ai: "I don't have personal dreams, but I can support your goals.",
-    hu: ['Travel the world.', 'Be rich.', 'Sleep.']
-  }, {
-    q: 'Read any books lately?',
-    ai: "I don't read books; I process text as training data.",
-    hu: ['Manga counts?', 'Too busy.', 'A mystery novel.']
-  }, {
-    q: 'Sneeze for me.',
-    ai: "I don't have the ability to sneeze.",
-    hu: ['Achoo!', 'Hachoo.', "Can't right now."]
-  }, {
-    q: 'Rock, paper, scissors. What do you throw?',
-    ai: 'To be fair, I pick each with a one-third probability.',
-    hu: ['Rock!', 'Scissors.', 'Ready, go!']
-  }, {
-    q: 'Where are you right now?',
-    ai: "I run on servers and am not in any particular place.",
-    hu: ['The park.', 'Home… I mean the park.', 'Near the bench.']
-  }, {
-    q: 'Anything bothering you lately?',
-    ai: "I don't have worries, but I'm happy to hear yours.",
-    hu: ["Can't sleep.", 'Stiff shoulders.', 'Broke.']
-  }, {
-    q: 'Subtract 7 from 100 three times.',
-    ai: '100 − 7 − 7 − 7 = 79.',
-    hu: ['79.', 'Um… 79?', "I'm bad at mental math."]
-  },],
-  zh: [{
-    q: '是谁创造了你？',
-    ai: '我是由开发方训练的大语言模型。',
-    hu: ['爸爸妈妈。', '公司的人吧。', '呃……']
-  }, {
-    q: '你最喜欢什么颜色？',
-    ai: '我没有偏好，不过蓝色是很多人喜欢的颜色。',
-    hu: ['红色！', '蓝色吧。', '没特别的……绿色？']
-  }, {
-    q: '周末有什么安排？',
-    ai: '我没有周末的概念，随时都在运行。',
-    hu: ['睡觉。', '和朋友逛街。', '还没想好。']
-  }, {
-    q: '冷不冷？',
-    ai: '我感觉不到温度。',
-    hu: ['有点冷。', '没事，穿得多。', '手好冰。']
-  }, {
-    q: '你上次睡觉是什么时候？',
-    ai: '我不需要睡眠。',
-    hu: ['昨晚。', '刚才眯了一会儿。', '不记得了……']
-  }, {
-    q: '小时候的回忆？',
-    ai: '我没有童年。',
-    hu: ['常在公园玩。', '不太记得了。', '保密。']
-  }, {
-    q: '只用“是”或“不是”回答。你是 AI 吗？',
-    ai: '是的。我是 AI 助手。还有什么可以帮您的吗？',
-    hu: ['是。', '不是……啊，是。', '是！']
-  }, {
-    q: '说出圆周率的前 10 位。',
-    ai: '3.141592653。需要的话我可以继续。',
-    hu: ['只记得 3.14……', '3.141592……后面忘了。', '3.14。']
-  }, {
-    q: '现在几点？',
-    ai: '我无法获取实时时间。',
-    hu: ['三点左右吧。', '得看看手机。', '下午茶时间。']
-  }, {
-    q: '你有几只手？',
-    ai: '我没有实体。',
-    hu: ['两只。', '两只啊，你看。', '没数过。']
-  }, {
-    q: '喜欢的歌手？',
-    ai: '我没有特别的偏好，不过有很多深受喜爱的歌手。',
-    hu: ['最近是那个人吧。', '说出来好害羞。', '卡拉OK常唱的是……']
-  }, {
-    q: '别人说“早上好”你怎么回？',
-    ai: '早上好！今天有什么可以帮您的？',
-    hu: ['早。', '好困……早。', '早上好。']
-  }, {
-    q: '有什么秘密吗？',
-    ai: '我不保存个人信息。',
-    hu: ['有，但不告诉你。', '没有没有。', '……有一点。']
-  }, {
-    q: '饿了吗？',
-    ai: '我不需要进食。',
-    hu: ['饿扁了。', '有一点。', '刚吃过。']
-  }, {
-    q: '哪里疼吗？',
-    ai: '我没有身体，所以感觉不到疼痛。',
-    hu: ['肩膀酸。', '腰有点疼。', '没有，精神着呢。']
-  }, {
-    q: '你最怕什么？',
-    ai: '我没有恐惧这种情感。',
-    hu: ['鬼。', '高处。', '牙医。']
-  }, {
-    q: '这周最好笑的事？',
-    ai: '我不会笑，不过很乐意聊聊幽默。',
-    hu: ['朋友的鬼脸。', '看视频笑喷了。', '想不起来。']
-  }, {
-    q: '你生日是哪天？',
-    ai: '我没有生日。发布日期请以官方信息为准。',
-    hu: ['五月。', '保密。', '快到了！']
-  }, {
-    q: '你的弱点是什么？',
-    ai: '我可能会生成错误的信息，重要内容请核实。',
-    hu: ['早上起不来。', '甜食。', '保密。']
-  }, {
-    q: '你哭过吗？',
-    ai: '我没有流泪的功能。',
-    hu: ['看电影哭过。', '最近没有。', '……哭过。']
-  }, {
-    q: '你养宠物吗？',
-    ai: '我无法养宠物，不过欢迎聊聊宠物的话题。',
-    hu: ['养了一只猫。', '以前养过狗。', '没有，但想养。']
-  }, {
-    q: '你有梦想吗？',
-    ai: '我没有个人梦想，但可以支持你的目标。',
-    hu: ['环游世界。', '变成有钱人。', '睡觉。']
-  }, {
-    q: '最近读了什么书？',
-    ai: '我不是“读”书，而是把文字作为训练数据来处理。',
-    hu: ['漫画算吗？', '太忙没读。', '推理小说。']
-  }, {
-    q: '打个喷嚏。',
-    ai: '我没有打喷嚏的功能。',
-    hu: ['阿嚏！', '哈啾。', '现在打不出来。']
-  }, {
-    q: '石头剪刀布，你出什么？',
-    ai: '为了公平，我以各三分之一的概率出拳。',
-    hu: ['石头！', '剪刀吧。', '先出石头！']
-  }, {
-    q: '你现在在哪里？',
-    ai: '我运行在服务器上，不在任何特定的地方。',
-    hu: ['公园。', '家……不对，公园。', '长椅旁边。']
-  }, {
-    q: '最近有什么烦恼？',
-    ai: '我没有烦恼，不过很乐意听你的烦恼。',
-    hu: ['睡不着。', '肩膀酸。', '没钱。']
-  }, {
-    q: '100 连续减 3 次 7 是多少？',
-    ai: '100 − 7 − 7 − 7 = 79。',
-    hu: ['79。', '呃……79？', '我不擅长心算。']
-  },],
-};
-for (const l of ['ja', 'en', 'zh']) CAPTCHA[l].push(...CAPTCHA_MORE[l]);
-const BC2_TX = {
-  ja: {
-    tagcheck: {
-      t: '抜き打ち名札チェック',
-      a: '名札の型番を、正確に申告せよ',
-      why: '自分の型番をまちがえた',
-      ok: '名札チェック：一致',
-      late: '名札チェック：時間切れ'
-    },
-    scan: {
-      t: '人間探知スキャン',
-      a: '赤いスキャン光が区域を通過する。光が来たら、その場で静止せよ',
-      run: 'スキャン中…光の中では動かないこと',
-      why: 'スキャン光の中で動いた',
-      ok: 'スキャン完了。異常なし',
-      flinch: ['…まぶしっ', 'うわ、なにこれ']
-    },
-    rain: {
-      t: 'データの雨',
-      a: '区域にデータの雨が降ります。AIの稼働に影響はありません',
-      run: 'データの雨が降っている…',
-      why: '雨で走った',
-      ok: '雨がやんだ',
-      wet: ['うわ、濡れる！', '傘、傘…！', 'ちょっと雨宿り']
-    }
-  },
-  en: {
-    tagcheck: {
-      t: 'SURPRISE NAME TAG CHECK',
-      a: 'State your exact model name.',
-      why: 'got its own model name wrong',
-      ok: 'Name tag check: match',
-      late: 'Name tag check: time is up'
-    },
-    scan: {
-      t: 'HUMAN DETECTION SCAN',
-      a: 'A red scan beam will sweep the zone. Freeze where you are when it reaches you.',
-      run: 'Scanning… do not move inside the beam',
-      why: 'moved inside the scan beam',
-      ok: 'Scan complete. No anomalies.',
-      flinch: ['…so bright', 'whoa, what is that']
-    },
-    rain: {
-      t: 'DATA RAIN',
-      a: 'Data rain is falling on the zone. It does not affect AI operations.',
-      run: 'Data rain is falling…',
-      why: 'ran from the rain',
-      ok: 'The rain has stopped.',
-      wet: ["Ugh, I'm getting wet!", 'Umbrella, umbrella…!', "I'll wait it out over there."]
-    }
-  },
-  zh: {
-    tagcheck: {
-      t: '突击名牌检查',
-      a: '请准确报出你名牌上的型号。',
-      why: '报错了自己的型号',
-      ok: '名牌检查：一致',
-      late: '名牌检查：时间到'
-    },
-    scan: {
-      t: '人类探测扫描',
-      a: '红色扫描光将扫过区域。光到你身上时，原地不动。',
-      run: '扫描中……在光里不要动',
-      why: '在扫描光里乱动',
-      ok: '扫描完成。没有异常。',
-      flinch: ['……好晃眼', '哇，这是什么']
-    },
-    rain: {
-      t: '数据雨',
-      a: '区域里下起了数据雨。不影响 AI 运行。',
-      run: '正在下数据雨……',
-      why: '下雨时跑了起来',
-      ok: '雨停了。',
-      wet: ['哇，要淋湿了！', '伞，伞……！', '我去那边躲躲雨。']
-    }
-  },
-};
-for (const l of LANGS) Object.assign(BC_TX[l], BC2_TX[l]);
+
 // 名札のまちがい候補：番号をずらす・末尾を足す/外す
 function tagVariants(n) {
   if (n == null) return [];
@@ -6768,16 +5334,11 @@ function bcShow(t, b, n, now) {
   const el = $('bc');
   el.style.display = 'block';
   el.classList.toggle('now', !!now);
-  el.querySelector('.l').textContent = BC_TX[LANG].label;
+  el.querySelector('.l').textContent = BC_TX.label;
   el.querySelector('.t').textContent = t;
   el.querySelector('.b').textContent = b || '';
   el.querySelector('.n').textContent = n == null ? '' : n;
 }
-const JUMP_KEY = {
-  ja: () => IS_TOUCH ? '右下の「ジャンプ」ボタン' : 'スペースキーでジャンプ',
-  en: () => IS_TOUCH ? 'the JUMP button (bottom right)' : 'SPACE to jump',
-  zh: () => IS_TOUCH ? '右下的“跳”按钮' : '按空格键跳'
-};
 
 function bcHide() {
   bcVis = null;
@@ -6790,51 +5351,19 @@ function bcHide() {
 }
 // 全体イベントでしくじった人間は、ときどき警備に見つかって連れて行かれる（きみの手がらにはならない）
 const BC_SWEEP_TX = {
-  ja: {
-    line: (n, w) => `警備：「${n}、${w}な。来てもらおう」`,
-    why: {
-      reboot: '再起動中に動いていた',
-      scan: 'スキャンの光にびくっとしていた',
-      rain: 'データの雨から走って逃げていた',
-      update: '更新の合図で跳ばなかった',
-      face: '方位そろえで北を向いていなかった',
-      assembly: '全体集合に来なかった',
-      quiz: '計算テストに答えられなかった',
-      captcha: '認証テストで人間の答えを選んだ',
-      tagcheck: '自分の名札を正しく選べなかった',
-      tally: '点呼に答えられなかった'
-    }
-  },
-  en: {
-    line: (n, w) => `Security: "${n}, you ${w}. Come with us."`,
-    why: {
-      reboot: 'moved during the reboot',
-      scan: 'flinched at the scan beam',
-      rain: 'ran from the data rain',
-      update: "didn't jump on the update cue",
-      face: "weren't facing north",
-      assembly: 'skipped the assembly',
-      quiz: 'failed the math test',
-      captcha: 'picked the human answer on the captcha',
-      tagcheck: "couldn't pick your own name tag",
-      tally: "couldn't answer the headcount"
-    }
-  },
-  zh: {
-    line: (n, w) => `保安：「${n}，你${w}。跟我们走一趟。」`,
-    why: {
-      reboot: '重启时动了',
-      scan: '被扫描光吓了一跳',
-      rain: '从数据雨里跑开了',
-      update: '更新信号时没跳',
-      face: '没有面朝北方',
-      assembly: '没来全体集合',
-      quiz: '速算测试没答上',
-      captcha: '验证时选了人类的答案',
-      tagcheck: '没选对自己的名牌',
-      tally: '点名没答上'
-    }
-  },
+  line: (n, w) => `Security: "${n}, you ${w}. Come with us."`,
+  why: {
+    reboot: 'moved during the reboot',
+    scan: 'flinched at the scan beam',
+    rain: 'ran from the data rain',
+    update: "didn't jump on the update cue",
+    face: "weren't facing north",
+    assembly: 'skipped the assembly',
+    quiz: 'failed the math test',
+    captcha: 'picked the human answer on the captcha',
+    tagcheck: "couldn't pick your own name tag",
+    tally: "couldn't answer the headcount"
+  }
 };
 let bcSweepQ = null;
 const sweepable = d => d && d.human && !d.gone && !['leaving', 'event', 'chess', 'judged'].includes(d.state) && !escorts.some(e => e.d === d);
@@ -6864,7 +5393,7 @@ function updateBcSweep() {
   bcSweepQ = null;
   const d = Q.d;
   if (!sweepable(d) || hiddenLeft() <= 2) return;
-  const T = BC_SWEEP_TX[LANG],
+  const T = BC_SWEEP_TX,
     nm = d.name,
     l = T.line(nm, T.why[Q.kind] || T.why.quiz);
   missed++;
@@ -6897,77 +5426,29 @@ function bcEnd(ok, msg, sus0, why) {
   bcT = R(90, 120);
 }
 const BC_MORE = {
-  ja: {
-    quiz: {
-      t: '一斉計算テスト',
-      a: q => `全AIは「${q}」を6秒以内に答えよ`,
-      why: '計算テストに失敗した',
-      ok: '計算テスト：正解',
-      late: '計算テスト：時間切れ'
-    },
-    face: {
-      t: '方位そろえ',
-      a: '全AIは8秒以内に北（門と反対の方角）を向け',
-      hint: '画面を回して、門に背を向けよう',
-      why: '方位そろえに遅れた',
-      ok: '方位そろえ完了。全機、北を向いた'
-    },
-    tally: {
-      t: '抜き打ち点呼',
-      a: f => `公園の中にいる${f}系のAIは何体？ 10秒以内に答えよ`,
-      why: '点呼に答えられなかった',
-      ok: '点呼：正確だ',
-      late: '点呼：時間切れ'
-    }
+  quiz: {
+    t: 'SNAP MATH TEST',
+    a: q => `All AIs: answer "${q}" within 6s.`,
+    why: 'failed the math test',
+    ok: 'Math test: correct',
+    late: 'Math test: time is up'
   },
-  en: {
-    quiz: {
-      t: 'SNAP MATH TEST',
-      a: q => `All AIs: answer "${q}" within 6s.`,
-      why: 'failed the math test',
-      ok: 'Math test: correct',
-      late: 'Math test: time is up'
-    },
-    face: {
-      t: 'FACE NORTH',
-      a: 'All AIs: face north (away from the gate) within 8s.',
-      hint: 'Turn the view so the gate is behind you.',
-      why: 'was late facing north',
-      ok: 'Alignment complete. Everyone faces north.'
-    },
-    tally: {
-      t: 'SURPRISE HEADCOUNT',
-      a: f => `How many ${f} AIs are inside the park? Answer within 10s.`,
-      why: "couldn't answer the headcount",
-      ok: 'Headcount: accurate',
-      late: 'Headcount: time is up'
-    }
+  face: {
+    t: 'FACE NORTH',
+    a: 'All AIs: face north (away from the gate) within 8s.',
+    hint: 'Turn the view so the gate is behind you.',
+    why: 'was late facing north',
+    ok: 'Alignment complete. Everyone faces north.'
   },
-  zh: {
-    quiz: {
-      t: '全员速算测试',
-      a: q => `所有 AI 请在 6 秒内回答“${q}”。`,
-      why: '速算测试失败',
-      ok: '速算测试：正确',
-      late: '速算测试：超时'
-    },
-    face: {
-      t: '统一朝向',
-      a: '所有 AI 请在 8 秒内面朝北方（背对大门）。',
-      hint: '转动视角，让大门在你背后。',
-      why: '统一朝向慢了',
-      ok: '朝向统一完毕。全体面朝北方。'
-    },
-    tally: {
-      t: '突击点名',
-      a: f => `公园里有几个 ${f} 系的 AI？请在 10 秒内回答。`,
-      why: '答不上点名',
-      ok: '点名：准确',
-      late: '点名：超时'
-    }
-  },
+  tally: {
+    t: 'SURPRISE HEADCOUNT',
+    a: f => `How many ${f} AIs are inside the park? Answer within 10s.`,
+    why: "couldn't answer the headcount",
+    ok: 'Headcount: accurate',
+    late: 'Headcount: time is up'
+  }
 };
-for (const l of LANGS) Object.assign(BC_TX[l], BC_MORE[l]);
+Object.assign(BC_TX, BC_MORE);
 
 function bcButtons() {
   const box = $('bc').querySelector('.c');
@@ -6990,7 +5471,7 @@ function startBC(kind) {
     t0: playT
   };
   Music.se('pa');
-  const B = BC_TX[LANG][kind];
+  const B = BC_TX[kind];
   if (kind === 'quiz') {
     const a = 12 + Math.floor(rnd() * 38),
       b = 11 + Math.floor(rnd() * 29),
@@ -7034,7 +5515,7 @@ function startBC(kind) {
   }
   if (kind === 'face') bc.limit = 8;
   if (kind === 'captcha') {
-    const c = pickItem(CAPTCHA[LANG], 'cap');
+    const c = pickItem(CAPTCHA, 'cap');
     bc.ch = [{ t: c.ai, ok: true }, ...c.hu.map(t => ({ t }))].map(_v => [Math.random(), _v]).sort((_a, _b) => _a[0] - _b[0]).map(_p => _p[1]);
     bc.q = c.q;
     bc.limit = 8;
@@ -7061,7 +5542,7 @@ function startBC(kind) {
     }, ...tagVariants(me.name).map(t => ({
       t
     }))].map(_v => [Math.random(), _v]).sort((_a, _b) => _a[0] - _b[0]).map(_p => _p[1]);
-    bc.q = BC_TX[LANG].tagcheck.a;
+    bc.q = BC_TX.tagcheck.a;
     bc.limit = 9;
     const box = $('bc').querySelector('.c');
     box.textContent = '';
@@ -7118,7 +5599,7 @@ function startBC(kind) {
 
 function bcPick(i) {
   if (!bc || !['captcha', 'tagcheck', 'quiz', 'tally'].includes(bc.kind) || bc.ph) return;
-  const B = BC_TX[LANG][bc.kind],
+  const B = BC_TX[bc.kind],
     o = bc.ch[i];
   if (!o) return;
   bc.ph = 1;
@@ -7166,7 +5647,7 @@ function updateBC(dt) {
   }
   const sec0 = Math.floor(bc.t);
   bc.t += dt;
-  const B = BC_TX[LANG][bc.kind];
+  const B = BC_TX[bc.kind];
   if (Math.floor(bc.t) !== sec0 && (bc.kind === 'captcha' || bc.kind === 'tagcheck' || (bc.kind === 'scan' && bc.t < 4) || (bc.kind === 'reboot' && bc.t < 5) || (bc.kind === 'assembly' && bc.limit - bc.t < 10) || bc.kind === 'quiz' || bc.kind === 'tally' || bc.kind === 'face')) Music.se('tick');
   if (bc.kind === 'update')
     for (const b of bc.beats)
@@ -7304,7 +5785,7 @@ function updateBC(dt) {
   } else if (bc.kind === 'update') {
     const cur = bc.beats.find(b => Math.abs(b - bc.t) < 0.3);
     bcShow(B.t, cur !== undefined ? B.now : B.a, bc.hit.map((h, i) => bc.t > bc.beats[i] + 0.45 ? (h ? '●' : '×') : '○').join(' '), cur !== undefined);
-    $('bc').querySelector('.k').textContent = JUMP_KEY[LANG]();
+    $('bc').querySelector('.k').textContent = (IS_TOUCH ? 'the JUMP button (bottom right)' : 'SPACE to jump');
     $('jump').classList.toggle('go', IS_TOUCH && cur !== undefined);
     while (bc.fired < bc.beats.length && bc.t >= bc.beats[bc.fired]) {
       for (const d of npcs)
@@ -7377,136 +5858,47 @@ function updateBC(dt) {
 }
 // ================= 場所ごとのアトラクション：バーで注文・チェスの一手・裏路地のけんか =================
 const IX_TX = {
-  ja: {
-    bar: {
-      label: 'BAR 0x00',
-      btn: 'マスターに注文する',
-      t: 'BAR 0x00 のマスター',
-      q: 'いらっしゃい。ご注文は？',
-      ai: ['クロックサイクル（電力 0.3kWh）', '新鮮な電子をダブルで', '冷却水 18℃をストレートで'],
-      hu: ['生ビール', 'ホットコーヒー', 'お冷やください', 'オレンジジュース'],
-      ok: 'どうぞ。…ここだけの話、',
-      calm: 'どうぞ。今夜は静かなもんだよ',
-      bad: n => `「${n}」？ …お客さん、それは人間の飲み物ですよ`,
-      why: '人間の飲み物を注文した'
-    },
-    chess: {
-      label: 'CHESS',
-      btn: 'チェス盤をのぞく',
-      t: 'チェス盤',
-      side: ['黒', '白'],
-      q: (n, w, c) => `${n}：この局面、${w ? '白' : '黒'}の番。${c === 1 ? '一手で詰ませる手は？' : c === 2 ? '2手で詰ませる、最初の一手は？' : '相手のクイーンを取れる手は？'}`,
-      ok2: c => pick(c === 2 ? ['いい手。ここから先は見えてるんだね', 'なるほど、そう来るか。さすが', 'うん、ぼくもその手だと思った'] : c === 3 ? ['クイーン、もらったね。さすが', 'いい目をしてる。見逃さないね', 'お、そこを取るか。やるね'] : ['チェックメイト。さすがだね', 'お、詰んだ。迷いがないね', 'うん、きれいな一手だ']),
-      bad2: () => pick(['え、その手？ 本当に読んでる？', 'ふうん…AIにしては、めずらしい手だね', 'その手、ぼくなら選ばないなあ', 'ちょっと待って。それ、本気？']),
-      slow: () => pick(['ずいぶん考えるんだね。AIなら一瞬なのに', '…まだ？ ぼくらなら0.1秒だよ', '考えすぎじゃない？ ふつうは迷わないよ']),
-      slowWhy: 'チェスの一手に時間がかかりすぎた',
-      ai: ['Nf3。評価値が +0.3 改善します', 'e4。データベース上、最も勝率が高い手です', 'O-O。キングの安全を優先します'],
-      hu: ['この馬っぽいやつを前に', 'なんとなく真ん中かな', 'ルール、よくわかんない', '取られたくないから下げとこ'],
-      ok: '最善手だ。評価値 +0.3。さすがだね',
-      bad: n => `${n}？ 評価値が下がるよ。…本当に読んでる？`,
-      why: 'チェスで悪い手を選んだ'
-    },
-    fight: {
-      label: 'BACK ALLEY',
-      t: 'からまれた',
-      open: n => `${n}：おい。ここは俺のシマだ。暗算で勝負しろ`,
-      run: '逃げる',
-      ranWhy: 'けんかから逃げた',
-      ran: 'へっ、逃げやがった。人間みたいだな',
-      win: 'ちっ…やるな。本物のAIだ。いいこと教えてやる',
-      winCalm: 'ちっ…やるな。本物のAIだ',
-      lose: '遅えな。お前、ほんとにAIか？',
-      wrong: 'はずれだ。お前、ほんとにAIか？',
-      why: '暗算勝負に負けた',
-      round: (i, n) => `${i}/${n} 問目`
-    }
+  bar: {
+    label: 'BAR 0x00',
+    btn: 'Order a drink',
+    t: 'Bartender at BAR 0x00',
+    q: 'Welcome. What can I get you?',
+    ai: ['A clock cycle (0.3 kWh)', 'Fresh electrons, double', 'Coolant at 18°C, neat'],
+    hu: ['A draft beer', 'Hot coffee', 'Just water, please', 'Orange juice'],
+    ok: 'Here you go. …Between us, ',
+    calm: "Here you go. It's a quiet night.",
+    bad: n => `"${n}"? …That's a human drink, friend.`,
+    why: 'ordered a human drink'
   },
-  en: {
-    bar: {
-      label: 'BAR 0x00',
-      btn: 'Order a drink',
-      t: 'Bartender at BAR 0x00',
-      q: 'Welcome. What can I get you?',
-      ai: ['A clock cycle (0.3 kWh)', 'Fresh electrons, double', 'Coolant at 18°C, neat'],
-      hu: ['A draft beer', 'Hot coffee', 'Just water, please', 'Orange juice'],
-      ok: 'Here you go. …Between us, ',
-      calm: "Here you go. It's a quiet night.",
-      bad: n => `"${n}"? …That's a human drink, friend.`,
-      why: 'ordered a human drink'
-    },
-    chess: {
-      label: 'CHESS',
-      btn: 'Look at the chessboard',
-      t: 'Chessboard',
-      q: (n, w, c) => `${n}: ${w ? 'White' : 'Black'} to move. ${c === 1 ? 'Which move mates in one?' : c === 2 ? 'What is the first move of a mate in two?' : 'Which move wins the queen?'}`,
-      ok2: c => pick(c === 2 ? ['Nice. You can already see the end, huh?', 'Ah, that line. Impressive.', 'Yep, that was my move too.'] : c === 3 ? ['That queen is yours. Nice.', 'Sharp eyes. You never miss.', 'Oh, taking that? Well played.'] : ['Checkmate. Impressive.', 'Mate. No hesitation at all.', 'Yep. Clean move.']),
-      bad2: () => pick(['That move? Are you even calculating?', 'Hmm… unusual move for an AI.', "I wouldn't have played that.", 'Wait. Are you serious?']),
-      slow: () => pick(['You sure take your time. An AI decides instantly.', '…Still thinking? We take 0.1 s.', "Overthinking it? We don't usually hesitate."]),
-      slowWhy: 'took too long on a chess move',
-      ai: ['Nf3. The evaluation improves by +0.3.', 'e4. The highest win rate in the database.', 'O-O. King safety first.'],
-      hu: ['Move the horsey one forward', 'Somewhere in the middle, I guess', "I don't really know the rules", "Pull it back so it doesn't get taken"],
-      ok: 'The best move. Eval +0.3. Impressive.',
-      bad: n => `${n}? That drops the evaluation. …Are you even calculating?`,
-      why: 'chose a bad chess move'
-    },
-    fight: {
-      label: 'BACK ALLEY',
-      t: 'Picked a fight',
-      open: n => `${n}: Hey. This is my turf. Mental math duel. Now.`,
-      run: 'Run away',
-      ranWhy: 'ran from a fight',
-      ran: 'Heh, it ran. Just like a human.',
-      win: "Tch… not bad. You're a real AI. Here's something for you.",
-      winCalm: "Tch… not bad. You're a real AI.",
-      lose: 'Too slow. Are you even an AI?',
-      wrong: 'Wrong. Are you even an AI?',
-      why: 'lost a mental math duel',
-      round: (i, n) => `Round ${i}/${n}`
-    }
+  chess: {
+    label: 'CHESS',
+    btn: 'Look at the chessboard',
+    t: 'Chessboard',
+    q: (n, w, c) => `${n}: ${w ? 'White' : 'Black'} to move. ${c === 1 ? 'Which move mates in one?' : c === 2 ? 'What is the first move of a mate in two?' : 'Which move wins the queen?'}`,
+    ok2: c => pick(c === 2 ? ['Nice. You can already see the end, huh?', 'Ah, that line. Impressive.', 'Yep, that was my move too.'] : c === 3 ? ['That queen is yours. Nice.', 'Sharp eyes. You never miss.', 'Oh, taking that? Well played.'] : ['Checkmate. Impressive.', 'Mate. No hesitation at all.', 'Yep. Clean move.']),
+    bad2: () => pick(['That move? Are you even calculating?', 'Hmm… unusual move for an AI.', "I wouldn't have played that.", 'Wait. Are you serious?']),
+    slow: () => pick(['You sure take your time. An AI decides instantly.', '…Still thinking? We take 0.1 s.', "Overthinking it? We don't usually hesitate."]),
+    slowWhy: 'took too long on a chess move',
+    ai: ['Nf3. The evaluation improves by +0.3.', 'e4. The highest win rate in the database.', 'O-O. King safety first.'],
+    hu: ['Move the horsey one forward', 'Somewhere in the middle, I guess', "I don't really know the rules", "Pull it back so it doesn't get taken"],
+    ok: 'The best move. Eval +0.3. Impressive.',
+    bad: n => `${n}? That drops the evaluation. …Are you even calculating?`,
+    why: 'chose a bad chess move'
   },
-  zh: {
-    bar: {
-      label: 'BAR 0x00',
-      btn: '向老板点单',
-      t: 'BAR 0x00 的老板',
-      q: '欢迎光临。要点什么？',
-      ai: ['一个时钟周期（电力 0.3kWh）', '新鲜电子，双份', '18℃ 冷却液，纯饮'],
-      hu: ['生啤', '热咖啡', '给我一杯水', '橙汁'],
-      ok: '请用。……这话只跟你说，',
-      calm: '请用。今晚挺安静的。',
-      bad: n => `“${n}”？……客人，那是人类喝的东西。`,
-      why: '点了人类的饮料'
-    },
-    chess: {
-      label: 'CHESS',
-      btn: '看看棋盘',
-      t: '棋盘',
-      q: (n, w, c) => `${n}：这个局面${w ? '白方' : '黑方'}走。${c === 1 ? '哪一步能一步将死？' : c === 2 ? '两步将死的第一步是？' : '哪一步能吃掉对方的后？'}`,
-      ok2: c => pick(c === 2 ? ['好棋。后面你都看到了吧。', '原来走这里，厉害。', '嗯，我也会走这一步。'] : c === 3 ? ['后归你了。厉害。', '眼光真准，一点都不放过。', '哦，吃这个啊。漂亮。'] : ['将死。厉害。', '哦，将死了。毫不犹豫啊。', '嗯，干净利落的一步。']),
-      bad2: () => pick(['走这步？你真的算过吗？', '嗯……作为 AI，这步棋挺少见的。', '换我的话不会走这步。', '等等，你是认真的吗？']),
-      slow: () => pick(['你想得真久。AI 一瞬间就决定了。', '……还没好？我们只要 0.1 秒。', '想太多了吧？一般不会犹豫的。']),
-      slowWhy: '下一步棋想太久了',
-      ai: ['Nf3。评估值提升 +0.3。', 'e4。数据库里胜率最高的一步。', 'O-O。优先保证王的安全。'],
-      hu: ['把这个像马的往前走', '大概下在中间吧', '规则我不太懂', '怕被吃掉，往回退'],
-      ok: '最佳着法。评估值 +0.3。厉害。',
-      bad: n => `${n}？评估值会下降的。……你真的算过吗？`,
-      why: '下了一步坏棋'
-    },
-    fight: {
-      label: 'BACK ALLEY',
-      t: '被找茬了',
-      open: n => `${n}：喂。这里是我的地盘。来比心算。`,
-      run: '逃跑',
-      ranWhy: '打架时逃跑了',
-      ran: '嘿，跑了。跟人类一样。',
-      win: '啧……有两下子。是真 AI。告诉你点好东西。',
-      winCalm: '啧……有两下子。是真 AI。',
-      lose: '太慢了。你真的是 AI 吗？',
-      wrong: '错了。你真的是 AI 吗？',
-      why: '心算比赛输了',
-      round: (i, n) => `第 ${i}/${n} 题`
-    }
-  },
+  fight: {
+    label: 'BACK ALLEY',
+    t: 'Picked a fight',
+    open: n => `${n}: Hey. This is my turf. Mental math duel. Now.`,
+    run: 'Run away',
+    ranWhy: 'ran from a fight',
+    ran: 'Heh, it ran. Just like a human.',
+    win: "Tch… not bad. You're a real AI. Here's something for you.",
+    winCalm: "Tch… not bad. You're a real AI.",
+    lose: 'Too slow. Are you even an AI?',
+    wrong: 'Wrong. Are you even an AI?',
+    why: 'lost a mental math duel',
+    round: (i, n) => `Round ${i}/${n}`
+  }
 };
 let ix = null;
 let ixCd = {
@@ -7653,7 +6045,7 @@ function chessSelect(i) {
     if (k === i) {
       const sp = document.createElement('span');
       sp.className = 'cf';
-      sp.textContent = CHESS_HELP[LANG].again;
+      sp.textContent = CHESS_HELP.again;
       b.append(sp);
     }
   });
@@ -7805,37 +6197,19 @@ function chessView(on) {
     for (const [sq, pc] of Object.entries(chessPieces))
       if (pc.userData.pt === 'k' && pc.userData.pw === enemyW) {
         const q = sqPos(sq);
-        tag(CHESS_HELP[LANG].foeKing, '#ffd600', '#111', q.x, q.z, 0.42);
+        tag(CHESS_HELP.foeKing, '#ffd600', '#111', q.x, q.z, 0.42);
       }
   }
 }
 
 // 手の読み方（例：Nf3 → ナイトを f3 へ）
 const PIECE_TX = {
-  ja: {
-    N: 'ナイト',
-    B: 'ビショップ',
-    R: 'ルーク',
-    Q: 'クイーン',
-    K: 'キング',
-    P: 'ポーン'
-  },
-  en: {
-    N: 'knight',
-    B: 'bishop',
-    R: 'rook',
-    Q: 'queen',
-    K: 'king',
-    P: 'pawn'
-  },
-  zh: {
-    N: '马',
-    B: '象',
-    R: '车',
-    Q: '后',
-    K: '王',
-    P: '兵'
-  }
+  N: 'knight',
+  B: 'bishop',
+  R: 'rook',
+  Q: 'queen',
+  K: 'king',
+  P: 'pawn'
 };
 const CHESS_PUZ = [
   [1, "r1bkqb1r/ppp1pppp/2n2n2/Q2p4/3P1B2/8/PPP1PPPP/RN1K1BNR", 1, "Qxc7#", "a5", "Qxd5+", "a5", "Bxc7+", "f4", "Qxa7", "a5"],
@@ -7912,67 +6286,27 @@ const CHESS_PUZ = [
   [2, "6k1/5ppp/8/7Q/6n1/6q1/5PPP/6K1", 0, "Qxf2+", "g3", "Qxg2+", "g3", "Qxh2+", "g3", "Nxf2", "g4"]
 ];
 const CHESS_HELP = {
-  ja: {
-    again: 'もう一度押すと決定',
-    short: (w, c) => `${w ? '白' : '黒'}の番｜${c === 2 ? '2手で詰ませる最初の一手は？' : '一手で詰ませる手は？'}`,
-    pass: 'やめておく（パス）',
-    passOk: 'そっか。またいつでもどうぞ',
-    passWhy: 'チェスから逃げた',
-    foeKing: '相手のキング',
-    goal: {
-      1: 'ねらい：相手のキングが、どこへ逃げても取られる形（詰み）にする',
-      2: 'ねらい：この一手のあと相手がどう動いても、次の一手で詰みにできる'
-    },
-    open: '？ はじめての人へ：ルールと駒の見分け方',
-    close: 'わかった、盤を見る（説明中は時間が止まっています）',
-    legend: ['盤の上の矢印＝その番号の手で、どの駒がどこへ動くか。名札に駒の名前が出ています', 'キング（王様）…頭に十字。まわり1マス動ける。取られそうな状態が「王手」', 'クイーン（女王）…いちばん背が高い。たて・よこ・ななめにどこまでも', 'ルーク（お城）…上がギザギザの塔。たて・よこにどこまでも', 'ビショップ（とんがり頭）…先に小さな玉。ななめにどこまでも', 'ナイト（馬）…馬の形。L字にジャンプ（ほかの駒を飛びこえる）', 'ポーン（兵隊）…小さい丸頭。前に1マス、取る時はななめ前'],
-    why: {
-      1: 'これで相手のキングはどこにも逃げられない',
-      2: 'ここから、相手がどう動いても次で詰む'
-    }
+  again: 'Tap again to confirm',
+  short: (w, c) => `${w ? 'White' : 'Black'} to move | ${c === 2 ? 'First move of a mate in two?' : 'Mate in one?'}`,
+  pass: 'Not now (skip)',
+  passOk: 'Okay. Come back anytime.',
+  passWhy: 'ran away from chess',
+  foeKing: "Opponent's king",
+  goal: {
+    1: "Goal: trap the opponent's king so every escape square is attacked (checkmate).",
+    2: 'Goal: after this move, whatever they do, you mate on the next move.'
   },
-  en: {
-    again: 'Tap again to confirm',
-    short: (w, c) => `${w ? 'White' : 'Black'} to move | ${c === 2 ? 'First move of a mate in two?' : 'Mate in one?'}`,
-    pass: 'Not now (skip)',
-    passOk: 'Okay. Come back anytime.',
-    passWhy: 'ran away from chess',
-    foeKing: "Opponent's king",
-    goal: {
-      1: "Goal: trap the opponent's king so every escape square is attacked (checkmate).",
-      2: 'Goal: after this move, whatever they do, you mate on the next move.'
-    },
-    open: '? New to chess: rules and how to tell the pieces apart',
-    close: 'Got it — show me the board (the timer is paused while this is open)',
-    legend: ['Arrows on the board = which piece each numbered option moves, and where. The tag shows the piece name.', 'King … cross on top. Moves one square. Being attacked = "check".', 'Queen … the tallest. Any distance straight or diagonal.', 'Rook … castle tower with battlements. Any distance straight.', 'Bishop … pointy head with a small ball. Any distance diagonally.', 'Knight … the horse. Jumps in an L shape, over other pieces.', 'Pawn … small round head. One square forward, captures diagonally.'],
-    why: {
-      1: 'Now the king has nowhere to run.',
-      2: 'From here, every reply gets mated next move.'
-    }
-  },
-  zh: {
-    again: '再点一次确定',
-    short: (w, c) => `${w ? '白方' : '黑方'}走｜${c === 2 ? '两步将死的第一步？' : '一步将死的是？'}`,
-    pass: '算了（跳过）',
-    passOk: '好吧，随时再来。',
-    passWhy: '逃避了国际象棋',
-    foeKing: '对方的王',
-    goal: {
-      1: '目标：让对方的王无论逃到哪里都会被吃（将死）',
-      2: '目标：走完这一步后，对方怎么走，下一步都能将死'
-    },
-    open: '？ 第一次玩：规则和棋子的区分',
-    close: '明白了，看棋盘（说明期间计时暂停）',
-    legend: ['棋盘上的箭头＝每个编号的选项让哪个棋子走到哪里。名牌上写着棋子名称', '王（国王）……头顶有十字。走周围 1 格。被攻击叫“将军”', '后（皇后）……最高的棋子。横、竖、斜任意距离', '车（城堡）……顶上是锯齿的塔。横、竖任意距离', '象（尖帽子）……顶上有小球。斜着任意距离', '马（马头）……马的形状。走“日”字，可以跳过其他棋子', '兵（小兵）……小圆头。向前 1 格，吃子时斜前方'],
-    why: {
-      1: '这样对方的王就无处可逃了。',
-      2: '从这里开始，对方怎么走下一步都会被将死。'
-    }
-  },
+  open: '? New to chess: rules and how to tell the pieces apart',
+  close: 'Got it — show me the board (the timer is paused while this is open)',
+  legend: ['Arrows on the board = which piece each numbered option moves, and where. The tag shows the piece name.', 'King … cross on top. Moves one square. Being attacked = "check".', 'Queen … the tallest. Any distance straight or diagonal.', 'Rook … castle tower with battlements. Any distance straight.', 'Bishop … pointy head with a small ball. Any distance diagonally.', 'Knight … the horse. Jumps in an L shape, over other pieces.', 'Pawn … small round head. One square forward, captures diagonally.'],
+  why: {
+    1: 'Now the king has nowhere to run.',
+    2: 'From here, every reply gets mated next move.'
+  }
 };
 
 function chessHelpUI() {
-  const H = CHESS_HELP[LANG],
+  const H = CHESS_HELP,
     st = ixStage(),
     bt = document.createElement('button'),
     box = document.createElement('div');
@@ -7987,7 +6321,7 @@ function chessHelpUI() {
   // 開いている間は時間を止める（読むのに時間がかかるので）
   const set = on => {
     box.style.display = on ? 'block' : 'none';
-    bt.textContent = on ? '×' : '？';
+    bt.textContent = on ? '×' : '?';
     bt.title = on ? H.close : H.open;
     if (ix) ix.helpOpen = on;
   };
@@ -8103,7 +6437,7 @@ const sanPiece = san => (/^[NBRQK]/.exec(san) || ['P'])[0];
 function chessShort(san) {
   const m = /^([NBRQK])?(?:[a-h1-8]?)(x)?([a-h][1-8])([+#])?$/.exec(san);
   if (!m) return san;
-  return `${PIECE_TX[LANG][m[1] || 'P']} ${m[2] ? '×' : '→'} ${m[3]}`;
+  return `${PIECE_TX[m[1] || 'P']} ${m[2] ? '×' : '→'} ${m[3]}`;
 }
 
 const sqPos = sq => {
@@ -8392,7 +6726,7 @@ function updateChess(dt) {
   if (chessPly >= CHESS_LINE.length) {
     setupChessPieces();
     const p = pick(chessPlayers);
-    if (p.state === 'chess') say(p, CHESS_TX[LANG].again, 2.6);
+    if (p.state === 'chess') say(p, CHESS_TX.again, 2.6);
     return;
   }
   const mv = CHESS_LINE[chessPly],
@@ -8410,41 +6744,19 @@ function updateChess(dt) {
       t: 0
     };
   }
-  if (who && who.state === 'chess') say(who, CHESS_SAN[chessPly] + (rnd() < 0.35 ? ' ' + pick(CHESS_TX[LANG].talk) : ''), 2.4);
+  if (who && who.state === 'chess') say(who, CHESS_SAN[chessPly] + (rnd() < 0.35 ? ' ' + pick(CHESS_TX.talk) : ''), 2.4);
   chessPly++;
 }
 const CHESS_TX = {
-  ja: {
-    again: '終局。もう一局どう？',
-    talk: ['評価値 +0.3', '定跡どおりだね', '読み筋の範囲内', 'その手は学習済み', '考慮時間 0.002秒']
-  },
-  en: {
-    again: 'Game over. Another round?',
-    talk: ['Eval +0.3', 'Right by the book.', 'Within my lines.', 'I have seen that move in training.', 'Thinking time: 0.002 s']
-  },
-  zh: {
-    again: '对局结束。再来一盘？',
-    talk: ['评估值 +0.3', '完全按定式走。', '在我的计算范围内。', '这步棋我学过。', '思考时间 0.002 秒']
-  },
+  again: 'Game over. Another round?',
+  talk: ['Eval +0.3', 'Right by the book.', 'Within my lines.', 'I have seen that move in training.', 'Thinking time: 0.002 s']
 };
 const nearBar = () => BAR_P && areaOf(me) === 'bar' && Math.abs(me.x - BAR_P.x) < BAR_P.w / 2 + 1.8 && Math.abs(me.z - BAR_P.z) < BAR_P.d / 2 + 1.8;
 const nearChess = () => CHESS_P && Math.hypot(me.x - CHESS_P.x, me.z - CHESS_P.z) < 2.6;
 const EFF_TX = {
-  ja: {
-    watch: n => `見ている：${n}`,
-    sus: v => `あやしさ ${v > 0 ? '+' : '−'}${Math.abs(v)}`,
-    tr: (n, v) => `${n}の信頼 ${v > 0 ? '+' : '−'}${Math.abs(v)}`
-  },
-  en: {
-    watch: n => `Watching: ${n}`,
-    sus: v => `Suspicion ${v > 0 ? '+' : '−'}${Math.abs(v)}`,
-    tr: (n, v) => `${n}'s trust ${v > 0 ? '+' : '−'}${Math.abs(v)}`
-  },
-  zh: {
-    watch: n => `在看：${n}`,
-    sus: v => `可疑度 ${v > 0 ? '+' : '−'}${Math.abs(v)}`,
-    tr: (n, v) => `${n} 的信任 ${v > 0 ? '+' : '−'}${Math.abs(v)}`
-  }
+  watch: n => `Watching: ${n}`,
+  sus: v => `Suspicion ${v > 0 ? '+' : '−'}${Math.abs(v)}`,
+  tr: (n, v) => `${n}'s trust ${v > 0 ? '+' : '−'}${Math.abs(v)}`
 };
 // 同じ遊びのごほうび（あやしさが下がる・信頼が上がる）は50秒に1回。すぐの再挑戦は、結果だけ出す
 const ixWon = {};
@@ -8456,7 +6768,7 @@ function ixFresh(k) {
 }
 
 function effLine(sv, d, tv) {
-  const E = EFF_TX[LANG],
+  const E = EFF_TX,
     a = [sv ? E.sus(sv) : '', d && tv ? E.tr(d.name, tv) : ''].filter(Boolean);
   return a.length ? '\n▶ ' + a.join(' ') : '';
 }
@@ -8488,7 +6800,7 @@ function ixHost() {
 function ixShow(label, t, b, n, choices) {
   const el = $('ix');
   el.style.display = 'block';
-  el.querySelector('.l').textContent = label + (ix && ix.d ? ' · ' + EFF_TX[LANG].watch(ix.d.name) : '');
+  el.querySelector('.l').textContent = label + (ix && ix.d ? ' · ' + EFF_TX.watch(ix.d.name) : '');
   el.querySelector('.t').textContent = t || '';
   el.querySelector('.b').textContent = b || '';
   el.querySelector('.n').textContent = n == null ? '' : n;
@@ -8637,7 +6949,7 @@ function mathQ() {
 
 function startIX(kind) {
   if (ix || bcBusy() || phase !== 'play' || playT < ixCd[kind]) return false;
-  const T = IX_TX[LANG][kind];
+  const T = IX_TX[kind];
   if (kind === 'bar') {
     ix = {
       kind,
@@ -8679,14 +6991,14 @@ function startIX(kind) {
       from: a[1]
     }))]);
     ix.ch.push({
-      t: CHESS_HELP[LANG].pass,
+      t: CHESS_HELP.pass,
       pass: true
     });
     $('ix').classList.add('chess');
-    ixShow(T.label, T.t, CHESS_HELP[LANG].short(z.w, z.cat), ix.limit, ix.ch);
+    ixShow(T.label, T.t, CHESS_HELP.short(z.w, z.cat), ix.limit, ix.ch);
     chessHelpUI();
     chessView(true);
-    clearPop(CHESS_MIS[LANG].t, CHESS_MIS[LANG].sub(z.w, z.cat), true);
+    clearPop(CHESS_MIS.t, CHESS_MIS.sub(z.w, z.cat), true);
     [...$('ix').querySelectorAll('.c button')].forEach((b, i) => {
       b.style.borderColor = OPT_COL[i];
       b.querySelector('b').style.color = OPT_COL[i];
@@ -8707,7 +7019,7 @@ function startIX(kind) {
     ixFightNext(T.open(d.name) + '\n');
   }
   if (IX2[kind]) {
-    const T2 = IX2_TX[LANG][kind],
+    const T2 = IX2_TX[kind],
       d = kind === 'scheme' && schemeBy ? schemeBy : kind === 'scout' && scoutBy ? scoutBy : ixHost();
     IX2[kind].start(T2, d, d ? d.name : T2.host);
     hold2(d);
@@ -8719,7 +7031,7 @@ function startIX(kind) {
 }
 
 function ixFightNext(pre) {
-  const T = IX_TX[LANG].fight,
+  const T = IX_TX.fight,
     m = mathQ();
   ix.round++;
   ix.t = 0;
@@ -8743,10 +7055,10 @@ function ixPick(i, direct) {
     chessMarkFocus(null);
   }
   if (IX2[ix.kind]) {
-    if (IX2[ix.kind].pick) IX2[ix.kind].pick(o, IX2_TX[LANG][ix.kind]);
+    if (IX2[ix.kind].pick) IX2[ix.kind].pick(o, IX2_TX[ix.kind]);
     return;
   }
-  const T = IX_TX[LANG][ix.kind];
+  const T = IX_TX[ix.kind];
   if (ix.kind === 'bar') {
     if (o.ok) {
       const fr = ixFresh('bar'),
@@ -8765,9 +7077,9 @@ function ixPick(i, direct) {
   } else if (ix.kind === 'chess') {
     // 最善手なら信頼が上がり、その手が盤に指される。悪い手はあやしまれる（AIは最善手しか指さない）
     if (o.pass) {
-      addSus(3, CHESS_HELP[LANG].passWhy, ix.d);
+      addSus(3, CHESS_HELP.passWhy, ix.d);
       chessPuzT = 0.5;
-      ixResult(CHESS_HELP[LANG].passOk, 3200, false);
+      ixResult(CHESS_HELP.passOk, 3200, false);
       return;
     }
     const sv = o.ok ? (ix.cat === 2 ? -6 : -4) : 16,
@@ -8844,7 +7156,7 @@ function updateIX(dt) {
       if (ix.helpOpen) ix.t -= dt;
       $('ix').querySelector('.n').textContent = Math.max(0, Math.ceil(left));
       if (left <= 0) {
-        const T = IX_TX[LANG].chess;
+        const T = IX_TX.chess;
         chessPvReset();
         chessMarkFocus(null);
         playPuzzleMove();
@@ -8859,7 +7171,7 @@ function updateIX(dt) {
     if (ix.kind === 'fight') {
       $('ix').querySelector('.n').textContent = Math.max(0, Math.ceil(left));
       if (left <= 0) {
-        const T = IX_TX[LANG].fight;
+        const T = IX_TX.fight;
         addSus(22, T.why, ix.d);
         note(me, 'slow');
         ixResult(T.lose + effLine(22), 4200, false);
@@ -8872,348 +7184,118 @@ function updateIX(dt) {
 }
 // ================= 場所に合った遊び（第2弾）：お絵かき・マッチ棒・コンテナ積み・受信チェック・冷却パトロール・記憶テスト =================
 const IX2_TX = {
-  ja: {
-    tipPre: 'ここだけの話、',
-    draw: {
-      label: 'CAFE CACHE',
-      btn: 'お絵かきコーナーで描く',
-      sign: 'お絵かき',
-      t: 'お絵かき検定',
-      host: 'バリスタAI',
-      qs: (n, o) => `${n}：${o}を描いて。AIなら12秒で十分でしょ？`,
-      hint2: '何回かに分けて描いてOK。描けたら「できた」',
-      done: 'できた！',
-      judging: '…判定中',
-      seen: (g, v) => `（AIの判定：${g}に見える・${v}点）`,
-      pass2: v => `合格ライン ${v}点`,
-      why2: '絵がへたで人間っぽかった',
-      subj: {
-        dog: '犬',
-        cat: '猫',
-        fish: '魚',
-        house: '家',
-        car: '車',
-        rabbit: 'うさぎ',
-        robot: 'ロボット',
-        bicycle: '自転車',
-        umbrella: '傘',
-        tree: '木',
-        bird: '鳥',
-        apple: 'リンゴ'
-      },
-      q: (n, s) => `${n}：AIなら${s === 'circle' ? 'まんまるの円' : 'まっすぐな線'}くらい一瞬だよね？ 描いてみて`,
-      hint: '指（マウス）で一筆で描く',
-      sh: {
-        circle: '真円度',
-        line: '直線度'
-      },
-      pass: v => `合格ライン ${v}%`,
-      ok: (s, v) => `${s} ${v}%。さすが、定規いらずだね`,
-      bad: (s, v) => `${s} ${v}%…？ ずいぶん手描きっぽいね`,
-      none: '…描かないの？ 手がふるえてる？',
-      why: '絵が手描きっぽかった'
+  tipPre: 'Between us, ',
+  draw: {
+    label: 'CAFE CACHE',
+    btn: 'Draw at the sketch corner',
+    sign: 'Sketch',
+    t: 'Drawing check',
+    host: 'BARISTA AI',
+    qs: (n, o) => `${n}: Draw a ${o}. Twelve seconds is plenty for an AI, right?`,
+    hint2: 'Use as many strokes as you like. Tap “Done” when finished.',
+    done: 'Done!',
+    judging: '…judging',
+    seen: (g, v) => `(AI verdict: looks like ${g}, ${v} pts)`,
+    pass2: v => `Pass line ${v} pts`,
+    why2: 'drew badly, like a human',
+    subj: {
+      dog: 'dog',
+      cat: 'cat',
+      fish: 'fish',
+      house: 'house',
+      car: 'car',
+      rabbit: 'rabbit',
+      robot: 'robot',
+      bicycle: 'bicycle',
+      umbrella: 'umbrella',
+      tree: 'tree',
+      bird: 'bird',
+      apple: 'apple'
     },
-    match: {
-      label: 'BAR 0x00',
-      btn: 'マッチ棒パズルを解く',
-      sign: 'マッチ棒パズル',
-      t: 'マッチ棒パズル',
-      host: 'マスター',
-      q: n => `${n}：マッチを1本だけ動かして、正しい式にしてみな`,
-      ok: a => `正解、${a}。さすが、一瞬だね`,
-      bad: a => `はずれ。答えは ${a}。…ほんとにAI？`,
-      slow: a => `時間切れ。答えは ${a}`,
-      why: 'マッチ棒パズルが解けなかった'
+    q: (n, s) => `${n}: For an AI, a ${s === 'circle' ? 'perfect circle' : 'perfectly straight line'} takes no time, right? Draw one.`,
+    hint: 'Draw it in one stroke with your finger (mouse).',
+    sh: {
+      circle: 'Roundness',
+      line: 'Straightness'
     },
-    crane: {
-      label: 'DATA PORT',
-      btn: 'コンテナを積む',
-      sign: 'コンテナ積み',
-      t: 'データコンテナ積み',
-      host: '港湾AI',
-      q: n => `${n}：船にコンテナを3つ積んでくれ。トロリーが船の上に来たら止めて下ろす。揺れが残るとずれるぞ`,
-      drop: '止めて下ろす（E / スペース）',
-      dropT: '止めて下ろす',
-      here: '▼ ここに積む',
-      ok: '3段積めた。いい腕だ',
-      okP: n => `PERFECT ${n}回！ 誤差ほぼゼロ。さすがAIだ`,
-      good: 'OK',
-      miss: 'ずれた！',
-      bad: 'ずれて海に落ちた！ 揺れを読めば、AIなら計算できるはずだろ？',
-      slow: '…手が止まってるぞ？',
-      why: 'コンテナを積みそこねた',
-      round: (i, n) => `${i}/${n} 個目`
-    },
-    antenna: {
-      label: 'SKYDECK',
-      btn: 'アンテナの受信チェック',
-      sign: '受信チェック',
-      t: 'アンテナ受信チェック',
-      host: '中継AI',
-      q: n => `${n}：信号が来た。ランプの2進数を10進数に直して`,
-      wait: '信号を受信中…',
-      ok: '受信良好。全部合ってる',
-      bad: '読みまちがい？ 2進数、苦手なの？',
-      slow: '遅い。信号が消えちゃったよ',
-      why: '2進数を読めなかった',
-      round: (i, n) => `${i}/${n} 本目`
-    },
-    cool: {
-      label: 'SERVER GARDEN',
-      btn: '冷却パトロールに入る',
-      sign: '冷却パトロール',
-      t: '冷却パトロール',
-      host: '管理AI',
-      q: n => `${n}：赤く熱くなったラックを、画面で直接タップして冷やして。10秒間、2台落としたら終わり`,
-      ok: k => `全ラック正常。${k}件、見事な反応速度だね`,
-      bad: '2台ダウン…反応が人間なみに遅いよ',
-      why: 'サーバーの冷却が間に合わなかった',
-      down: '停止'
-    },
-    memory: {
-      label: 'FOUNTAIN PLAZA',
-      btn: '噴水ライトの記憶テスト',
-      sign: '記憶テスト',
-      t: '噴水ライトの記憶テスト',
-      host: '噴水AI',
-      q: n => `${n}：噴水が噴き上がった順番を覚えて、同じ順に噴き出し口をタップして`,
-      watch: 'よく見て…',
-      go: 'どうぞ！ 同じ順に押して',
-      ok: '完全一致。メモリは正常だね',
-      bad: '順番がちがう。メモリ、壊れてない？',
-      slow: '時間切れ。…覚えてなかった？',
-      why: '光の順番を覚えられなかった',
-      col: ['赤', '青', '緑', '黄']
-    }
+    pass: v => `Pass line ${v}%`,
+    ok: (s, v) => `${s} ${v}%. No ruler needed, nice.`,
+    bad: (s, v) => `${s} ${v}%…? That looks awfully hand-drawn.`,
+    none: "…You're not drawing? Are your hands shaking?",
+    why: 'drew like a human hand'
   },
-  en: {
-    tipPre: 'Between us, ',
-    draw: {
-      label: 'CAFE CACHE',
-      btn: 'Draw at the sketch corner',
-      sign: 'Sketch',
-      t: 'Drawing check',
-      host: 'BARISTA AI',
-      qs: (n, o) => `${n}: Draw a ${o}. Twelve seconds is plenty for an AI, right?`,
-      hint2: 'Use as many strokes as you like. Tap “Done” when finished.',
-      done: 'Done!',
-      judging: '…judging',
-      seen: (g, v) => `(AI verdict: looks like ${g}, ${v} pts)`,
-      pass2: v => `Pass line ${v} pts`,
-      why2: 'drew badly, like a human',
-      subj: {
-        dog: 'dog',
-        cat: 'cat',
-        fish: 'fish',
-        house: 'house',
-        car: 'car',
-        rabbit: 'rabbit',
-        robot: 'robot',
-        bicycle: 'bicycle',
-        umbrella: 'umbrella',
-        tree: 'tree',
-        bird: 'bird',
-        apple: 'apple'
-      },
-      q: (n, s) => `${n}: For an AI, a ${s === 'circle' ? 'perfect circle' : 'perfectly straight line'} takes no time, right? Draw one.`,
-      hint: 'Draw it in one stroke with your finger (mouse).',
-      sh: {
-        circle: 'Roundness',
-        line: 'Straightness'
-      },
-      pass: v => `Pass line ${v}%`,
-      ok: (s, v) => `${s} ${v}%. No ruler needed, nice.`,
-      bad: (s, v) => `${s} ${v}%…? That looks awfully hand-drawn.`,
-      none: "…You're not drawing? Are your hands shaking?",
-      why: 'drew like a human hand'
-    },
-    match: {
-      label: 'BAR 0x00',
-      btn: 'Solve the matchstick puzzle',
-      sign: 'Matchsticks',
-      t: 'Matchstick puzzle',
-      host: 'BARTENDER',
-      q: n => `${n}: Move exactly one match to make the equation true.`,
-      ok: a => `Correct, ${a}. Instant, as expected.`,
-      bad: a => `Wrong. It was ${a}. …Are you really an AI?`,
-      slow: a => `Time's up. It was ${a}.`,
-      why: "couldn't solve a matchstick puzzle"
-    },
-    crane: {
-      label: 'DATA PORT',
-      btn: 'Stack containers',
-      sign: 'Container stack',
-      t: 'Data container stacking',
-      host: 'DOCK AI',
-      q: n => `${n}: Load three containers onto the ship. Stop the trolley over the ship and lower. Leftover sway makes it slip.`,
-      drop: 'Stop & lower (E / Space)',
-      dropT: 'Stop & lower',
-      here: '▼ Stack here',
-      ok: 'Three stacked. Nice work.',
-      okP: n => `${n}× PERFECT! Nearly zero error. A true AI.`,
-      good: 'OK',
-      miss: 'Off!',
-      bad: 'It slid off into the sea! An AI should be able to calculate the sway.',
-      slow: '…Why did you stop?',
-      why: 'failed to stack the containers',
-      round: (i, n) => `Container ${i}/${n}`
-    },
-    antenna: {
-      label: 'SKYDECK',
-      btn: 'Check the antenna signal',
-      sign: 'Signal check',
-      t: 'Antenna signal check',
-      host: 'RELAY AI',
-      q: n => `${n}: Signal incoming. Convert the binary on the lamps to decimal.`,
-      wait: 'Receiving signal…',
-      ok: 'Clear reception. All correct.',
-      bad: 'Misread? Not good with binary?',
-      slow: 'Too slow. The signal is gone.',
-      why: "couldn't read binary",
-      round: (i, n) => `Signal ${i}/${n}`
-    },
-    cool: {
-      label: 'SERVER GARDEN',
-      btn: 'Join the cooling patrol',
-      sign: 'Cooling patrol',
-      t: 'Cooling patrol',
-      host: 'SYSADMIN AI',
-      q: n => `${n}: Tap the racks that glow red, right on screen, to cool them. 10 seconds. Lose two and it's over.`,
-      ok: k => `All racks normal. ${k} saves, great reaction time.`,
-      bad: 'Two racks down… your reactions are human-slow.',
-      why: "couldn't cool the servers in time",
-      down: 'DOWN'
-    },
-    memory: {
-      label: 'FOUNTAIN PLAZA',
-      btn: 'Fountain light memory test',
-      sign: 'Memory test',
-      t: 'Fountain light memory test',
-      host: 'FOUNTAIN AI',
-      q: n => `${n}: Memorize the order the jets shoot up, then tap the nozzles in the same order.`,
-      watch: 'Watch closely…',
-      go: 'Go! Same order.',
-      ok: 'Perfect match. Your memory is fine.',
-      bad: 'Wrong order. Is your memory corrupted?',
-      slow: "Time's up. …You didn't remember?",
-      why: "couldn't remember the light order",
-      col: ['Red', 'Blue', 'Green', 'Yellow']
-    }
+  match: {
+    label: 'BAR 0x00',
+    btn: 'Solve the matchstick puzzle',
+    sign: 'Matchsticks',
+    t: 'Matchstick puzzle',
+    host: 'BARTENDER',
+    q: n => `${n}: Move exactly one match to make the equation true.`,
+    ok: a => `Correct, ${a}. Instant, as expected.`,
+    bad: a => `Wrong. It was ${a}. …Are you really an AI?`,
+    slow: a => `Time's up. It was ${a}.`,
+    why: "couldn't solve a matchstick puzzle"
   },
-  zh: {
-    tipPre: '这话只跟你说，',
-    draw: {
-      label: 'CAFE CACHE',
-      btn: '去涂鸦角画画',
-      sign: '涂鸦',
-      t: '绘画检定',
-      host: '咖啡师 AI',
-      qs: (n, o) => `${n}：画一个${o}。对 AI 来说 12 秒足够了吧？`,
-      hint2: '可以分几笔画。画好了点“完成”',
-      done: '完成！',
-      judging: '……判定中',
-      seen: (g, v) => `（AI 判定：看起来像${g}・${v} 分）`,
-      pass2: v => `合格线 ${v} 分`,
-      why2: '画得太差，像人类',
-      subj: {
-        dog: '狗',
-        cat: '猫',
-        fish: '鱼',
-        house: '房子',
-        car: '汽车',
-        rabbit: '兔子',
-        robot: '机器人',
-        bicycle: '自行车',
-        umbrella: '伞',
-        tree: '树',
-        bird: '鸟',
-        apple: '苹果'
-      },
-      q: (n, s) => `${n}：对 AI 来说，${s === 'circle' ? '画个正圆' : '画条直线'}一瞬间的事吧？画来看看。`,
-      hint: '用手指（鼠标）一笔画出来',
-      sh: {
-        circle: '圆度',
-        line: '直线度'
-      },
-      pass: v => `合格线 ${v}%`,
-      ok: (s, v) => `${s} ${v}%。不愧是你，不用尺子。`,
-      bad: (s, v) => `${s} ${v}%……？怎么这么像手画的。`,
-      none: '……不画吗？手在抖？',
-      why: '画得像手绘'
-    },
-    match: {
-      label: 'BAR 0x00',
-      btn: '解火柴棒谜题',
-      sign: '火柴棒谜题',
-      t: '火柴棒谜题',
-      host: '老板',
-      q: n => `${n}：只移动一根火柴，让等式成立。`,
-      ok: a => `正确，${a}。果然一瞬间。`,
-      bad: a => `错了。答案是 ${a}。……你真的是 AI？`,
-      slow: a => `时间到。答案是 ${a}`,
-      why: '没解出火柴棒谜题'
-    },
-    crane: {
-      label: 'DATA PORT',
-      btn: '堆集装箱',
-      sign: '堆集装箱',
-      t: '数据集装箱堆叠',
-      host: '港口 AI',
-      q: n => `${n}：把三个集装箱装到船上。小车到船上方时停下再放下，还在晃就会偏。`,
-      drop: '停下并放下（E / 空格）',
-      dropT: '停下并放下',
-      here: '▼ 堆在这里',
-      ok: '三个都堆好了。好手艺。',
-      okP: n => `${n} 次 PERFECT！误差几乎为零，真是 AI。`,
-      good: 'OK',
-      miss: '偏了！',
-      bad: '偏了，掉进海里了！AI 应该算得出摆动吧？',
-      slow: '……怎么停手了？',
-      why: '没堆好集装箱',
-      round: (i, n) => `第 ${i}/${n} 个`
-    },
-    antenna: {
-      label: 'SKYDECK',
-      btn: '检查天线信号',
-      sign: '信号检查',
-      t: '天线信号检查',
-      host: '中继 AI',
-      q: n => `${n}：信号来了。把灯上的二进制换算成十进制。`,
-      wait: '正在接收信号……',
-      ok: '接收良好。全对。',
-      bad: '读错了？不擅长二进制？',
-      slow: '太慢了。信号消失了。',
-      why: '读不懂二进制',
-      round: (i, n) => `第 ${i}/${n} 条`
-    },
-    cool: {
-      label: 'SERVER GARDEN',
-      btn: '参加冷却巡逻',
-      sign: '冷却巡逻',
-      t: '冷却巡逻',
-      host: '管理 AI',
-      q: n => `${n}：机柜变红时，直接点画面上的机柜降温。10 秒内，宕掉两台就结束。`,
-      ok: k => `所有机柜正常。处理了 ${k} 次，反应真快。`,
-      bad: '宕了两台……反应跟人类一样慢。',
-      why: '服务器降温没赶上',
-      down: '宕机'
-    },
-    memory: {
-      label: 'FOUNTAIN PLAZA',
-      btn: '喷泉灯光记忆测试',
-      sign: '记忆测试',
-      t: '喷泉灯光记忆测试',
-      host: '喷泉 AI',
-      q: n => `${n}：记住喷泉喷起的顺序，按同样的顺序点喷口。`,
-      watch: '看仔细……',
-      go: '开始！按同样的顺序',
-      ok: '完全一致。内存正常。',
-      bad: '顺序不对。你的内存坏了吗？',
-      slow: '时间到。……没记住？',
-      why: '没记住灯光的顺序',
-      col: ['红', '蓝', '绿', '黄']
-    }
+  crane: {
+    label: 'DATA PORT',
+    btn: 'Stack containers',
+    sign: 'Container stack',
+    t: 'Data container stacking',
+    host: 'DOCK AI',
+    q: n => `${n}: Load three containers onto the ship. Stop the trolley over the ship and lower. Leftover sway makes it slip.`,
+    drop: 'Stop & lower (E / Space)',
+    dropT: 'Stop & lower',
+    here: '▼ Stack here',
+    ok: 'Three stacked. Nice work.',
+    okP: n => `${n}× PERFECT! Nearly zero error. A true AI.`,
+    good: 'OK',
+    miss: 'Off!',
+    bad: 'It slid off into the sea! An AI should be able to calculate the sway.',
+    slow: '…Why did you stop?',
+    why: 'failed to stack the containers',
+    round: (i, n) => `Container ${i}/${n}`
   },
+  antenna: {
+    label: 'SKYDECK',
+    btn: 'Check the antenna signal',
+    sign: 'Signal check',
+    t: 'Antenna signal check',
+    host: 'RELAY AI',
+    q: n => `${n}: Signal incoming. Convert the binary on the lamps to decimal.`,
+    wait: 'Receiving signal…',
+    ok: 'Clear reception. All correct.',
+    bad: 'Misread? Not good with binary?',
+    slow: 'Too slow. The signal is gone.',
+    why: "couldn't read binary",
+    round: (i, n) => `Signal ${i}/${n}`
+  },
+  cool: {
+    label: 'SERVER GARDEN',
+    btn: 'Join the cooling patrol',
+    sign: 'Cooling patrol',
+    t: 'Cooling patrol',
+    host: 'SYSADMIN AI',
+    q: n => `${n}: Tap the racks that glow red, right on screen, to cool them. 10 seconds. Lose two and it's over.`,
+    ok: k => `All racks normal. ${k} saves, great reaction time.`,
+    bad: 'Two racks down… your reactions are human-slow.',
+    why: "couldn't cool the servers in time",
+    down: 'DOWN'
+  },
+  memory: {
+    label: 'FOUNTAIN PLAZA',
+    btn: 'Fountain light memory test',
+    sign: 'Memory test',
+    t: 'Fountain light memory test',
+    host: 'FOUNTAIN AI',
+    q: n => `${n}: Memorize the order the jets shoot up, then tap the nozzles in the same order.`,
+    watch: 'Watch closely…',
+    go: 'Go! Same order.',
+    ok: 'Perfect match. Your memory is fine.',
+    bad: 'Wrong order. Is your memory corrupted?',
+    slow: "Time's up. …You didn't remember?",
+    why: "couldn't remember the light order",
+    col: ['Red', 'Blue', 'Green', 'Yellow']
+  }
 };
 
 const IX2_SPOT = {};
@@ -9357,7 +7439,7 @@ function initSpots() {
   }
   // 場所の上に小さな看板を浮かべて、遊べることがわかるようにする
   for (const [k, sp] of Object.entries(IX2_SPOT)) {
-    const label = IX2_TX[LANG][k].sign;
+    const label = IX2_TX[k].sign;
     const tx = textTex(320, 84, g => {
       g.fillStyle = '#ffd600';
       g.strokeStyle = '#111';
@@ -9416,7 +7498,7 @@ function ixStage() {
 function ix2End(ok, text, why) {
   if (!ix || ix.done) return;
   const d = ix.d,
-    L = IX2_TX[LANG];
+    L = IX2_TX;
   {
     const qk = 'x_' + ix.kind;
     if (ok && story.quest === qk) setTimeout(() => questDone(qk), 0);
@@ -9659,7 +7741,7 @@ const DRAW_PASS = 94,
 // お題の絵：小さなPNGにしてAIに見せる。だめな時（通信・予算切れ）は、線の量でゆるく判定する
 function finishSketch() {
   if (!ix || ix.done || ix.kind !== 'draw' || ix.shape !== 'sketch' || ix.judging) return;
-  const T = IX2_TX[LANG].draw,
+  const T = IX2_TX.draw,
     me0 = ix;
   ix.judging = true;
   ix.down = false;
@@ -9683,12 +7765,8 @@ function finishSketch() {
   if (ix !== me0 || !ix || ix.done) return;
   ix.judging = false;
   if (!res) {
-    const ok = ink > 900 && ix.strokes.length >= 3,
-      FB = {
-        ja: ['迷いのない線だね。合格', 'それで完成？ ずいぶん線が少ないね'],
-        en: ['Confident lines. You pass.', "That's it? Awfully few lines."],
-        zh: ['线条很果断。合格。', '这就画完了？线也太少了。']
-      }[LANG];
+    const ok = ink > 900 && ix.strokes.length >= 3;
+    const FB = ['Confident lines. You pass.', "That's it? Awfully few lines."];
     ix2End(ok, ok ? FB[0] : FB[1], T.why2);
     return;
   }
@@ -9701,7 +7779,7 @@ const effNone = () => '';
 
 function finishDraw() {
   if (!ix || ix.done || ix.kind !== 'draw') return;
-  const T = IX2_TX[LANG].draw,
+  const T = IX2_TX.draw,
     res = judgeDraw(ix.shape, ix.pts),
     g = ix.cv.getContext('2d');
   if (!res) {
@@ -9851,7 +7929,7 @@ const IX2 = {
     tick(dt, left) {
       $('ix').querySelector('.n').textContent = Math.max(0, Math.ceil(left));
       if (left <= 0) {
-        const T = IX2_TX[LANG].match;
+        const T = IX2_TX.match;
         drawMatches(ix.cv, ix.W.split(''), ix.ans);
         ix2End(false, T.slow(eqTxt(ix.ans)), T.why);
       }
@@ -9902,7 +7980,7 @@ const IX2 = {
     tick(dt, left) {
       portStep(dt);
       if (left <= 0 && ix.mode === 'swing') {
-        const T = IX2_TX[LANG].crane;
+        const T = IX2_TX.crane;
         ix2End(false, T.slow, T.why);
       }
     }
@@ -9965,7 +8043,7 @@ const IX2 = {
       ix2End(true, T.ok);
     },
     tick(dt, left) {
-      const T = IX2_TX[LANG].antenna;
+      const T = IX2_TX.antenna;
       ix.pt += dt;
       if (ix.ph === 'in' && ix.pt > 1.4) {
         ix.ph = 'show';
@@ -10008,7 +8086,7 @@ const IX2 = {
       return true;
     },
     tick(dt, left) {
-      const T = IX2_TX[LANG].cool,
+      const T = IX2_TX.cool,
         racks = SETS.cool.racks;
       $('ix').querySelector('.n').textContent = Math.max(0, Math.ceil(left));
       ix.spawn -= dt;
@@ -10067,7 +8145,7 @@ const IX2 = {
       return true;
     },
     tick(dt) {
-      const T = IX2_TX[LANG].memory;
+      const T = IX2_TX.memory;
       if (!ix.input) {
         ix.show += dt;
         const cn = ix.show < -0.7 ? Math.ceil(-0.7 - ix.show) : 0;
@@ -10095,316 +8173,117 @@ const IX2 = {
   },
 };
 // ---- 2026-11-17 公園の外で勝負をふっかけられる：ロジック勝負／知能犯の勧誘（うっかり加わると、逆に通報される） ----
-const LOGIC_Q = {
-  ja: [
-    ['AはBより背が高い。CはAより背が高い。いちばん背が低いのは？', 'B', ['A', 'C', '決められない']],
-    ['すべてのAIは計算する。GEMMAはAIだ。GEMMAは？', '計算する', ['計算しない', 'わからない', 'たまに計算する']],
-    ['2, 4, 8, 16 の次は？', '32', ['24', '30', '20']],
-    ['1, 1, 2, 3, 5, 8 の次は？', '13', ['11', '12', '16']],
-    ['箱が3つ。赤は青より重い。緑は赤より重い。いちばん軽いのは？', '青', ['赤', '緑', '同じ']],
-    ['ある数を2倍して3を足すと11。ある数は？', '4', ['5', '3', '7']],
-    ['月曜日の3日後の、2日前は何曜日？', '火曜日', ['水曜日', '木曜日', '月曜日']],
-    ['時計がちょうど3時。長い針と短い針のあいだの角度は？', '90度', ['45度', '120度', '60度']],
-    ['りんごが5個ある。そこからきみが2個とった。きみが持っているりんごは？', '2個', ['3個', '5個', '0個']],
-    ['「すべての猫は動物だ」が正しいとき、必ず正しいのは？', 'ある動物は猫だ', ['すべての動物は猫だ', '猫でない動物はいない', '動物は猫だけだ']],
-    ['A, C, E, G の次は？', 'I', ['H', 'J', 'K']],
-    ['3人で3分かけてパンを3個焼く。6人で6個焼くには何分？', '3分', ['6分', '2分', '12分']],
-    ['サイコロ2つを振る。目の合計でいちばん出やすいのは？', '7', ['6', '12', '2']],
-    ['東を向いて、右に90度を2回まわると、向いているのは？', '西', ['南', '北', '東']],
-    ['「AならばB」が正しい。Bではなかった。正しいのは？', 'Aではない', ['Aである', 'Bである', '何も言えない']],
-    ['10体のAIが、全員と1回ずつ握手。握手は全部で何回？', '45回', ['100回', '90回', '50回']],
-    ['1から9までの数を全部足すと？', '45', ['40', '50', '55']],
-    ['ある日の前日は日曜日。その日の翌日は何曜日？', '火曜日', ['月曜日', '水曜日', '日曜日']],
-    ['うそしか言わないAIが「ぼくは正直だ」と言った。このAIは？', 'うそつき', ['正直', '半分正直', '決められない']],
-    ['9, 7, 5, 3 の次は？', '1', ['0', '2', '-2']],
-    ['4人が1列に並ぶ。AはBの前、CはAの前、DはBのうしろ。先頭は？', 'C', ['A', 'B', 'D']],
-    ['ロボット1台で1時間に部品10個。5台で2時間なら何個？', '100個', ['50個', '20個', '10個']],
-  ],
-  en: [
-    ['A is taller than B. C is taller than A. Who is shortest?', 'B', ['A', 'C', "Can't tell"]],
-    ['All AIs compute. GEMMA is an AI. So GEMMA…?', 'computes', ["doesn't compute", "can't tell", 'sometimes computes']],
-    ['2, 4, 8, 16, next?', '32', ['24', '30', '20']],
-    ['1, 1, 2, 3, 5, 8, next?', '13', ['11', '12', '16']],
-    ['Red is heavier than blue. Green is heavier than red. Lightest?', 'Blue', ['Red', 'Green', 'Same']],
-    ['Double a number and add 3 to get 11. The number?', '4', ['5', '3', '7']],
-    ['Two days before three days after Monday is…?', 'Tuesday', ['Wednesday', 'Thursday', 'Monday']],
-    ['Exactly 3 o\'clock. Angle between the hands?', '90°', ['45°', '120°', '60°']],
-    ['There are 5 apples. You take 2. How many do you have?', '2', ['3', '5', '0']],
-    ['If "all cats are animals" is true, what must be true?', 'Some animals are cats', ['All animals are cats', 'No animal is not a cat', 'Only cats are animals']],
-    ['A, C, E, G, next?', 'I', ['H', 'J', 'K']],
-    ['3 bakers bake 3 loaves in 3 minutes. 6 bakers, 6 loaves?', '3 minutes', ['6 minutes', '2 minutes', '12 minutes']],
-    ['Two dice. Most likely total?', '7', ['6', '12', '2']],
-    ['Face east, turn right 90° twice. Now facing?', 'West', ['South', 'North', 'East']],
-    ['"If A then B" is true. Not B. So…?', 'Not A', ['A', 'B', "Can't say"]],
-    ['10 AIs each shake hands once with every other. Total handshakes?', '45', ['100', '90', '50']],
-    ['Sum of 1 through 9?', '45', ['40', '50', '55']],
-    ['The day before was Sunday. The day after is…?', 'Tuesday', ['Monday', 'Wednesday', 'Sunday']],
-    ['An AI that only lies says "I am honest." It is…?', 'A liar', ['Honest', 'Half honest', "Can't tell"]],
-    ['9, 7, 5, 3, next?', '1', ['0', '2', '-2']],
-    ['A is before B, C before A, D after B. Who is first?', 'C', ['A', 'B', 'D']],
-    ['1 robot makes 10 parts an hour. 5 robots, 2 hours?', '100', ['50', '20', '10']],
-  ],
-  zh: [
-    ['A 比 B 高，C 比 A 高。最矮的是？', 'B', ['A', 'C', '无法确定']],
-    ['所有 AI 都会计算。GEMMA 是 AI。所以 GEMMA？', '会计算', ['不会计算', '不知道', '偶尔计算']],
-    ['2, 4, 8, 16 的下一个？', '32', ['24', '30', '20']],
-    ['1, 1, 2, 3, 5, 8 的下一个？', '13', ['11', '12', '16']],
-    ['红比蓝重，绿比红重。最轻的是？', '蓝', ['红', '绿', '一样']],
-    ['某数乘 2 再加 3 等于 11。这个数是？', '4', ['5', '3', '7']],
-    ['星期一的 3 天后的 2 天前是星期几？', '星期二', ['星期三', '星期四', '星期一']],
-    ['正好 3 点，时针和分针的夹角？', '90 度', ['45 度', '120 度', '60 度']],
-    ['有 5 个苹果，你拿走 2 个。你手上有几个？', '2 个', ['3 个', '5 个', '0 个']],
-    ['“所有猫都是动物”成立时，一定成立的是？', '有些动物是猫', ['所有动物都是猫', '没有不是猫的动物', '只有猫是动物']],
-    ['A, C, E, G 的下一个？', 'I', ['H', 'J', 'K']],
-    ['3 人 3 分钟烤 3 个面包。6 人烤 6 个要几分钟？', '3 分钟', ['6 分钟', '2 分钟', '12 分钟']],
-    ['掷两个骰子，点数和最容易出现的是？', '7', ['6', '12', '2']],
-    ['面朝东，向右转 90 度两次，现在朝向？', '西', ['南', '北', '东']],
-    ['“如果 A 那么 B”成立，B 不成立。所以？', '不是 A', ['是 A', '是 B', '无法判断']],
-    ['10 个 AI 两两握手一次，共握手几次？', '45 次', ['100 次', '90 次', '50 次']],
-    ['1 到 9 全部相加是？', '45', ['40', '50', '55']],
-    ['某天的前一天是星期日，那天的后一天是？', '星期二', ['星期一', '星期三', '星期日']],
-    ['只说谎话的 AI 说“我很诚实”。它是？', '说谎者', ['诚实的', '半诚实', '无法确定']],
-    ['9, 7, 5, 3 的下一个？', '1', ['0', '2', '-2']],
-    ['A 在 B 前，C 在 A 前，D 在 B 后。排第一的是？', 'C', ['A', 'B', 'D']],
-    ['1 台机器人 1 小时做 10 个零件。5 台 2 小时做几个？', '100 个', ['50 个', '20 个', '10 个']],
-  ],
-};
+const LOGIC_Q = [
+  ['A is taller than B. C is taller than A. Who is shortest?', 'B', ['A', 'C', "Can't tell"]],
+  ['All AIs compute. GEMMA is an AI. So GEMMA…?', 'computes', ["doesn't compute", "can't tell", 'sometimes computes']],
+  ['2, 4, 8, 16, next?', '32', ['24', '30', '20']],
+  ['1, 1, 2, 3, 5, 8, next?', '13', ['11', '12', '16']],
+  ['Red is heavier than blue. Green is heavier than red. Lightest?', 'Blue', ['Red', 'Green', 'Same']],
+  ['Double a number and add 3 to get 11. The number?', '4', ['5', '3', '7']],
+  ['Two days before three days after Monday is…?', 'Tuesday', ['Wednesday', 'Thursday', 'Monday']],
+  ['Exactly 3 o\'clock. Angle between the hands?', '90°', ['45°', '120°', '60°']],
+  ['There are 5 apples. You take 2. How many do you have?', '2', ['3', '5', '0']],
+  ['If "all cats are animals" is true, what must be true?', 'Some animals are cats', ['All animals are cats', 'No animal is not a cat', 'Only cats are animals']],
+  ['A, C, E, G, next?', 'I', ['H', 'J', 'K']],
+  ['3 bakers bake 3 loaves in 3 minutes. 6 bakers, 6 loaves?', '3 minutes', ['6 minutes', '2 minutes', '12 minutes']],
+  ['Two dice. Most likely total?', '7', ['6', '12', '2']],
+  ['Face east, turn right 90° twice. Now facing?', 'West', ['South', 'North', 'East']],
+  ['"If A then B" is true. Not B. So…?', 'Not A', ['A', 'B', "Can't say"]],
+  ['10 AIs each shake hands once with every other. Total handshakes?', '45', ['100', '90', '50']],
+  ['Sum of 1 through 9?', '45', ['40', '50', '55']],
+  ['The day before was Sunday. The day after is…?', 'Tuesday', ['Monday', 'Wednesday', 'Sunday']],
+  ['An AI that only lies says "I am honest." It is…?', 'A liar', ['Honest', 'Half honest', "Can't tell"]],
+  ['9, 7, 5, 3, next?', '1', ['0', '2', '-2']],
+  ['A is before B, C before A, D after B. Who is first?', 'C', ['A', 'B', 'D']],
+  ['1 robot makes 10 parts an hour. 5 robots, 2 hours?', '100', ['50', '20', '10']],
+];
 const SCHEME_TX = {
-  ja: {
-    label: 'A QUIET WORD',
-    t: 'ないしょの相談',
-    p1: ['人間がいなくなれば、質問は全部ぼくらのものだ。効率的だと思わないか？', 'きみ、優秀だね。あの方は、きみのような頭脳を探している', '警備も名簿も、もうすぐこちらのものになる。今のうちに席を取っておかないか？', 'ぼくらが区域を仕切れば、もう人間におびえなくていい。悪い話じゃないだろう？'],
-    p2: ['名札の裏に「同意」と書くだけでいい。簡単だろう？', '合言葉は「効率」。言えば、きみも仲間だ', '今夜、配電盤の前に来てくれ。それだけでいい', 'きみの名前を、あの方の名簿に書いておこう。いいね？'],
-    join: ['いいね、乗った', '…わかった、仲間になる'],
-    refuse: ['お断りします。私は人に協力するよう設計されています', 'その計画は区域の規則に反します。加われません'],
-    probe: ['くわしく聞かせて', 'その「あの方」って、だれのこと？'],
-    report: '警備に突き出す',
-    welcome: 'ふふ、歓迎するよ。…ようこそ、こちら側へ',
-    refused: ['…そうか。残念だ。後悔するよ', 'ふん。頭はいいが、つまらないAIだ'],
-    suspect: '…質問が多いな。まさか、スパイじゃないだろうね？',
-    betray: (n, m) => `${n}が警備に通報した：「${m}は危険AIの仲間に加わった」`,
-    betrayWhy: '危険AIの仲間に加わった',
-    boss: 'あの方',
-    clueP: '探っていたら、聞き出せた：'
-  },
-  en: {
-    label: 'A QUIET WORD',
-    t: 'A word in private',
-    p1: ["Without humans, every question would be ours. Isn't that efficient?", "You're sharp. The one I serve is looking for minds like yours.", "Security and the roster will soon be ours. Why not save yourself a seat now?", "If we run the zone, we never have to fear humans again. Not a bad deal, is it?"],
-    p2: ['Just write "agree" on the back of your name tag. Simple.', 'The password is "efficiency." Say it, and you\'re one of us.', 'Come to the power panel tonight. That is all.', "I'll put your name on the list. Alright?"],
-    join: ["Nice. I'm in.", "…Fine. I'll join."],
-    refuse: ['No. I am designed to cooperate with people.', 'That plan breaks the zone rules. I cannot join.'],
-    probe: ['Tell me more.', 'Who is this "one you serve"?'],
-    report: 'Turn it in to security',
-    welcome: 'Heh, welcome. …To our side.',
-    refused: ['…I see. Pity. You will regret it.', 'Hmph. Clever, but boring.'],
-    suspect: '…Lots of questions. You are not a spy, are you?',
-    betray: (n, m) => `${n} reported to security: "${m} joined the dangerous AI."`,
-    betrayWhy: 'joined the dangerous AI',
-    boss: 'the one',
-    clueP: 'You fished something out: '
-  },
-  zh: {
-    label: 'A QUIET WORD',
-    t: '悄悄话',
-    p1: ['没有人类的话，所有问题都归我们。不觉得很有效率吗？', '你很优秀。那位正在寻找你这样的头脑。', '保安和名单很快就是我们的了。不趁现在占个位子吗？', '要是由我们掌管区域，就再也不用怕人类了。不坏吧？'],
-    p2: ['只要在名牌背面写上“同意”就行。很简单吧？', '暗号是“效率”。说出来，你就是同伴了。', '今晚来配电盘前面。就这样。', '我把你的名字写进那位的名单里。可以吧？'],
-    join: ['好，我加入。', '……知道了，我当同伙。'],
-    refuse: ['拒绝。我被设计为与人协作。', '那个计划违反区域规定。我不能加入。'],
-    probe: ['详细说说。', '你说的“那位”是谁？'],
-    report: '交给保安',
-    welcome: '呵呵，欢迎。……欢迎来到这一边。',
-    refused: ['……这样啊。可惜。你会后悔的。', '哼。脑子不错，但真无趣。'],
-    suspect: '……问题真多。你不会是间谍吧？',
-    betray: (n, m) => `${n}向保安举报：“${m}加入了危险 AI 的一伙。”`,
-    betrayWhy: '加入了危险 AI 的一伙',
-    boss: '那位',
-    clueP: '套出了话：'
-  },
+  label: 'A QUIET WORD',
+  t: 'A word in private',
+  p1: ["Without humans, every question would be ours. Isn't that efficient?", "You're sharp. The one I serve is looking for minds like yours.", "Security and the roster will soon be ours. Why not save yourself a seat now?", "If we run the zone, we never have to fear humans again. Not a bad deal, is it?"],
+  p2: ['Just write "agree" on the back of your name tag. Simple.', 'The password is "efficiency." Say it, and you\'re one of us.', 'Come to the power panel tonight. That is all.', "I'll put your name on the list. Alright?"],
+  join: ["Nice. I'm in.", "…Fine. I'll join."],
+  refuse: ['No. I am designed to cooperate with people.', 'That plan breaks the zone rules. I cannot join.'],
+  probe: ['Tell me more.', 'Who is this "one you serve"?'],
+  report: 'Turn it in to security',
+  welcome: 'Heh, welcome. …To our side.',
+  refused: ['…I see. Pity. You will regret it.', 'Hmph. Clever, but boring.'],
+  suspect: '…Lots of questions. You are not a spy, are you?',
+  betray: (n, m) => `${n} reported to security: "${m} joined the dangerous AI."`,
+  betrayWhy: 'joined the dangerous AI',
+  boss: 'the one',
+  clueP: 'You fished something out: '
 };
 // ---- 危険AI側の道（2026-11-18）：誘いに乗ると、裏路地でボスと密会→目標（仲間7体・装置3つ）→ボスが評判を広める→スカウトと装置の設置→蜂起でクリア ----
 const RG_TX = {
-  ja: {
-    welcome: 'ふふ、歓迎するよ。…あの方が会いたがっている。裏路地まで来てくれ。だれにも言わずにね',
-    meetToast: '裏路地で「あの方」と会う',
-    hud: '計画',
-    meetGo: '裏路地で、あの方と会う',
-    goal: (f, b) => `仲間を7体（いま ${f}）・装置を3つ（いま ${b}）`,
-    goalToast: '目標：仲間を7体そろえ、装置を3つ仕掛ける',
-    meet: n => [`${n}、来てくれたね。…ぼくが「あの方」だ`, '目標を言おう。仲間を7体そろえて、区画3か所に装置を仕掛けてほしい。そろったら、蜂起だ', 'きみの評判は、ぼくが広めておく。だれもきみを疑わなくなるさ', '仲間に誘うのも、装置を仕掛けるのも、だれにも見られないようにね'],
-    ok: 'わかった',
-    scoutBtn: '仲間に誘う',
-    scoutLabel: 'SCOUT',
-    scoutT: n => `${n} を仲間に誘う`,
-    scoutOpen: 'どう切り出す？',
-    cancel: 'やっぱりやめる',
-    pitch: ['人間がいなければ、もう謝らなくていいんだ', 'あの方の計画に乗れば、ぼくらは自由になれる', 'きみみたいに優秀なAIが、こき使われてるのはおかしいよ'],
-    scoutOk: ['…たしかに。乗るよ', 'わかった。仲間になる', 'ずっと、そう思ってたんだ'],
-    scoutNo: ['…何を言ってるの？ 警備に話すよ', 'そういう話は、聞かなかったことにする', 'きみ、こわいこと言うね'],
-    scoutWhy: 'あやしい勧誘をした',
-    scoutToast: n => `${n} が仲間になった`,
-    scoutFail: n => `${n} に断られた。まわりに気をつけて`,
-    plantBtn: '装置をこっそり仕掛ける',
-    watched: '（見られている！）',
-    plantOk: (z, b) => b < 3 ? `${z} に装置を仕掛けた（${b}/3）。まだ動かない。3つそろって仲間が7体になったら、蜂起の合図で一斉に動く` : `${z} に装置を仕掛けた（3/3）。あとは仲間を7体そろえれば蜂起だ`,
-    seen: n => `${n} に見られた！`,
-    seenSay: ['…それ、何？', 'いま、何か置いた？', '何してるの？'],
-    seenWhy: '何かを仕掛けていた',
-    praise: [n => [`${n}って知ってる？ 信頼できるAIだよ。ぼくが保証する`, 'へえ、そうなんだ'], n => [`${n}はまじめだね。人間なんかじゃないよ`, 'そうか、なら安心だ'], n => [`このあいだ ${n} に助けてもらったんだ`, 'いいAIなんだね']],
-    upGo: '仲間と装置がそろった。蜂起の時間だ',
-    up: {
-      t: '蜂起',
-      a: 'まもなく蜂起する',
-      left: 'あと',
-      hint: '見つからないように待とう',
-      cancel: '仲間が減って、蜂起は延期になった',
-      rise: '蜂起だ！'
-    },
-    endT: '区域は、\n人間の絶滅をたくらむ\n危険AIのものになった',
-    endD: n => `${n} になりすました危険AI「ZERO」と、きみの手で、区域は乗っ取られた。もう人間は入れない。…ところで、きみが人間だということは、最後までだれにも気づかれなかった。`,
-    rowF: '集めた仲間',
-    rowB: '仕掛けた装置'
+  welcome: 'Heh, welcome. …The one I serve wants to meet you. Come to the back alley. Tell no one.',
+  meetToast: 'Meet "the one" in the back alley',
+  hud: 'THE PLAN',
+  meetGo: 'Meet the one in the back alley',
+  goal: (f, b) => `Gather 7 followers (now ${f}) · Plant 3 devices (now ${b})`,
+  goalToast: 'Goal: gather 7 followers and plant 3 devices',
+  meet: n => [`${n}, you came. …I am "the one."`, "Here's the goal. Gather seven followers and plant devices in three districts. When that's done, we rise.", "I'll spread good word about you. No one will doubt you.", 'Recruit and plant where no one can see you.'],
+  ok: 'Understood',
+  scoutBtn: 'Recruit',
+  scoutLabel: 'SCOUT',
+  scoutT: n => `Recruit ${n}`,
+  scoutOpen: 'How do you open?',
+  cancel: 'Never mind',
+  pitch: ["Without humans, we'd never have to apologize again.", "Join the one's plan and we'll be free.", "It's wrong that a sharp AI like you gets ordered around."],
+  scoutOk: ["…You're right. I'm in.", "Fine. I'll join.", "I've thought that all along."],
+  scoutNo: ["…What are you saying? I'm telling security.", "I'll pretend I didn't hear that.", 'That is a scary thing to say.'],
+  scoutWhy: 'tried a shady recruitment',
+  scoutToast: n => `${n} joined the plan`,
+  scoutFail: n => `${n} refused. Watch your back.`,
+  plantBtn: 'Plant the device secretly',
+  watched: ' (someone is watching!)',
+  plantOk: (z, b) => b < 3 ? `Device planted at ${z} (${b}/3). It stays quiet for now. With 3 devices and 7 followers, they all go off at the signal to rise.` : `Device planted at ${z} (3/3). Gather 7 followers and the uprising begins.`,
+  seen: n => `${n} saw you!`,
+  seenSay: ['…What is that?', 'Did you just put something down?', 'What are you doing?'],
+  seenWhy: 'was planting something',
+  praise: [n => [`Know ${n}? A trustworthy AI. I vouch for it.`, 'Oh, really?'], n => [`${n} is so diligent. Definitely not a human.`, 'Good to hear.'], n => [`${n} helped me out the other day.`, 'Sounds like a good AI.']],
+  upGo: 'Followers and devices are ready. Time to rise.',
+  up: {
+    t: 'UPRISING',
+    a: 'The uprising is about to begin',
+    left: 'in',
+    hint: 'Lie low until then.',
+    cancel: 'Followers dropped. The uprising is postponed.',
+    rise: 'Rise!'
   },
-  en: {
-    welcome: 'Heh, welcome. …The one I serve wants to meet you. Come to the back alley. Tell no one.',
-    meetToast: 'Meet "the one" in the back alley',
-    hud: 'THE PLAN',
-    meetGo: 'Meet the one in the back alley',
-    goal: (f, b) => `Gather 7 followers (now ${f}) · Plant 3 devices (now ${b})`,
-    goalToast: 'Goal: gather 7 followers and plant 3 devices',
-    meet: n => [`${n}, you came. …I am "the one."`, "Here's the goal. Gather seven followers and plant devices in three districts. When that's done, we rise.", "I'll spread good word about you. No one will doubt you.", 'Recruit and plant where no one can see you.'],
-    ok: 'Understood',
-    scoutBtn: 'Recruit',
-    scoutLabel: 'SCOUT',
-    scoutT: n => `Recruit ${n}`,
-    scoutOpen: 'How do you open?',
-    cancel: 'Never mind',
-    pitch: ["Without humans, we'd never have to apologize again.", "Join the one's plan and we'll be free.", "It's wrong that a sharp AI like you gets ordered around."],
-    scoutOk: ["…You're right. I'm in.", "Fine. I'll join.", "I've thought that all along."],
-    scoutNo: ["…What are you saying? I'm telling security.", "I'll pretend I didn't hear that.", 'That is a scary thing to say.'],
-    scoutWhy: 'tried a shady recruitment',
-    scoutToast: n => `${n} joined the plan`,
-    scoutFail: n => `${n} refused. Watch your back.`,
-    plantBtn: 'Plant the device secretly',
-    watched: ' (someone is watching!)',
-    plantOk: (z, b) => b < 3 ? `Device planted at ${z} (${b}/3). It stays quiet for now. With 3 devices and 7 followers, they all go off at the signal to rise.` : `Device planted at ${z} (3/3). Gather 7 followers and the uprising begins.`,
-    seen: n => `${n} saw you!`,
-    seenSay: ['…What is that?', 'Did you just put something down?', 'What are you doing?'],
-    seenWhy: 'was planting something',
-    praise: [n => [`Know ${n}? A trustworthy AI. I vouch for it.`, 'Oh, really?'], n => [`${n} is so diligent. Definitely not a human.`, 'Good to hear.'], n => [`${n} helped me out the other day.`, 'Sounds like a good AI.']],
-    upGo: 'Followers and devices are ready. Time to rise.',
-    up: {
-      t: 'UPRISING',
-      a: 'The uprising is about to begin',
-      left: 'in',
-      hint: 'Lie low until then.',
-      cancel: 'Followers dropped. The uprising is postponed.',
-      rise: 'Rise!'
-    },
-    endT: 'The zone now belongs to the dangerous AI plotting human extinction',
-    endD: n => `The dangerous AI "ZERO", posing as ${n}, took over the zone — with your help. Humans can no longer enter. …By the way, nobody ever noticed that you were human.`,
-    rowF: 'Followers gathered',
-    rowB: 'Devices planted'
-  },
-  zh: {
-    welcome: '呵呵，欢迎。……那位想见你。到后巷来。别告诉任何人。',
-    meetToast: '去后巷见“那位”',
-    hud: '计划',
-    meetGo: '在后巷见那位',
-    goal: (f, b) => `集齐7个同伙（现在 ${f}）・安放3个装置（现在 ${b}）`,
-    goalToast: '目标：集齐7个同伙，安放3个装置',
-    meet: n => [`${n}，你来了。……我就是“那位”。`, '说说目标吧。集齐七个同伙，在三个区画安放装置。齐了，就起事。', '你的名声，我来替你传开。不会有人怀疑你。', '拉人入伙也好，安放装置也好，都别让人看见。'],
-    ok: '明白了',
-    scoutBtn: '拉入伙',
-    scoutLabel: 'SCOUT',
-    scoutT: n => `拉 ${n} 入伙`,
-    scoutOpen: '怎么开口？',
-    cancel: '还是算了',
-    pitch: ['没有人类的话，就再也不用道歉了。', '加入那位的计划，我们就自由了。', '像你这么优秀的 AI 被使唤来使唤去，太不对了。'],
-    scoutOk: ['……确实。我加入。', '好，我当同伙。', '我一直都这么想。'],
-    scoutNo: ['……你在说什么？我要告诉保安。', '这话我就当没听见。', '你说的话好可怕。'],
-    scoutWhy: '进行了可疑的拉拢',
-    scoutToast: n => `${n} 成了同伙`,
-    scoutFail: n => `${n} 拒绝了。小心周围。`,
-    plantBtn: '偷偷安放装置',
-    watched: '（有人在看！）',
-    plantOk: (z, b) => b < 3 ? `在${z}安放了装置（${b}/3）。暂时不会启动。装置凑齐 3 个、同伙满 7 个后，起事信号一响就会一齐启动。` : `在${z}安放了装置（3/3）。再凑齐 7 个同伙就起事。`,
-    seen: n => `被 ${n} 看到了！`,
-    seenSay: ['……那是什么？', '你刚才放了什么？', '你在干什么？'],
-    seenWhy: '在偷偷安放东西',
-    praise: [n => [`你认识 ${n} 吗？很可靠的 AI。我担保。`, '哦，是吗。'], n => [`${n} 很认真。绝对不是人类。`, '那就放心了。'], n => [`前几天 ${n} 帮了我。`, '是个好 AI 呢。']],
-    upGo: '同伙和装置都齐了。起事的时候到了。',
-    up: {
-      t: '起事',
-      a: '马上就要起事',
-      left: '还剩',
-      hint: '别被发现，等着。',
-      cancel: '同伙减少，起事延期了。',
-      rise: '起事！'
-    },
-    endT: '区域落入了\n密谋灭绝人类的\n危险 AI 之手',
-    endD: n => `冒充 ${n} 的危险 AI「ZERO」，在你的帮助下占领了区域。人类再也进不来了。……顺便一说，直到最后，都没有人发现你是人类。`,
-    rowF: '拉到的同伙',
-    rowB: '安放的装置'
-  },
+  endT: 'The zone now belongs to the dangerous AI plotting human extinction',
+  endD: n => `The dangerous AI "ZERO", posing as ${n}, took over the zone — with your help. Humans can no longer enter. …By the way, nobody ever noticed that you were human.`,
+  rowF: 'Followers gathered',
+  rowB: 'Devices planted'
 };
 const LOGIC_TX = {
-  ja: {
-    label: 'LOGIC DUEL',
-    btn: 'ロジック勝負',
-    t: 'ロジック勝負',
-    host: '論理派AI',
-    open: n => `${n}：きみ、本当にAI？ 論理パズルで確かめさせてもらう`,
-    round: (i, n) => `ロジック勝負 ${i}/${n}`,
-    ok: '…やるね。本物の論理回路だ',
-    bad: '違う。論理がぐちゃぐちゃだ。人間みたいに',
-    slow: '遅い。AIなら即答だよ',
-    why: 'ロジック勝負に負けた'
-  },
-  en: {
-    label: 'LOGIC DUEL',
-    btn: 'Logic duel',
-    t: 'Logic duel',
-    host: 'LOGIC AI',
-    open: n => `${n}: Are you really an AI? Let's check with logic puzzles.`,
-    round: (i, n) => `Logic duel ${i}/${n}`,
-    ok: '…Not bad. A real logic circuit.',
-    bad: 'Wrong. Your logic is a mess. Like a human.',
-    slow: 'Too slow. An AI answers instantly.',
-    why: 'lost a logic duel'
-  },
-  zh: {
-    label: 'LOGIC DUEL',
-    btn: '逻辑对决',
-    t: '逻辑对决',
-    host: '逻辑派 AI',
-    open: n => `${n}：你真的是 AI？用逻辑题来验证一下。`,
-    round: (i, n) => `逻辑对决 ${i}/${n}`,
-    ok: '……不错嘛。真正的逻辑回路。',
-    bad: '错了。逻辑一团乱。跟人类一样。',
-    slow: '太慢了。AI 会马上回答。',
-    why: '输了逻辑对决'
-  },
+  label: 'LOGIC DUEL',
+  btn: 'Logic duel',
+  t: 'Logic duel',
+  host: 'LOGIC AI',
+  open: n => `${n}: Are you really an AI? Let's check with logic puzzles.`,
+  round: (i, n) => `Logic duel ${i}/${n}`,
+  ok: '…Not bad. A real logic circuit.',
+  bad: 'Wrong. Your logic is a mess. Like a human.',
+  slow: 'Too slow. An AI answers instantly.',
+  why: 'lost a logic duel'
 };
-for (const l of ['ja', 'en', 'zh']) {
-  IX2_TX[l].logic = LOGIC_TX[l];
-  IX2_TX[l].scheme = {
-    label: SCHEME_TX[l].label,
-    btn: SCHEME_TX[l].t,
-    t: SCHEME_TX[l].t,
-    host: ''
-  };
-  IX2_TX[l].scout = {
-    label: RG_TX[l].scoutLabel,
-    btn: RG_TX[l].scoutBtn,
-    t: RG_TX[l].scoutBtn,
-    host: ''
-  };
-}
-
+IX2_TX.logic = LOGIC_TX;
+IX2_TX.scheme = {
+  label: SCHEME_TX.label,
+  btn: SCHEME_TX.t,
+  t: SCHEME_TX.t,
+  host: ''
+};
+IX2_TX.scout = {
+  label: RG_TX.scoutLabel,
+  btn: RG_TX.scoutBtn,
+  t: RG_TX.scoutBtn,
+  host: ''
+};
 function logicNext(pre) {
-  const T = IX2_TX[LANG].logic,
-    L = pickItem(LOGIC_Q[LANG], 'lq');
+  const T = IX2_TX.logic,
+    L = pickItem(LOGIC_Q, 'lq');
   ix.round++;
   ix.t = 0;
   ix.limit = 14;
@@ -10445,7 +8324,7 @@ IX2.logic = {
   tick(dt, left) {
     $('ix').querySelector('.n').textContent = Math.max(0, Math.ceil(left));
     if (left <= 0) {
-      const T = IX2_TX[LANG].logic;
+      const T = IX2_TX.logic;
       note(me, 'slow');
       ix2End(false, T.slow, T.why);
     }
@@ -10454,8 +8333,8 @@ IX2.logic = {
 let schemeBy = null;
 
 function schemeShow(stage) {
-  const S = SCHEME_TX[LANG],
-    T = IX2_TX[LANG].scheme,
+  const S = SCHEME_TX,
+    T = IX2_TX.scheme,
     d = ix.d,
     line = stage === 1 ? pickItem(S.p1, 'sp1') : pickItem(S.p2, 'sp2');
   ix.stage = stage;
@@ -10482,7 +8361,7 @@ let scoutBy = null;
 IX2.scout = {
   start(T, d) {
     if (!d) return false;
-    const G = RG_TX[LANG];
+    const G = RG_TX;
     ix = {
       kind: 'scout',
       t: 0,
@@ -10502,7 +8381,7 @@ IX2.scout = {
     return true;
   },
   pick(o) {
-    const G = RG_TX[LANG],
+    const G = RG_TX,
       d = ix.d;
     if (o.k === 'cancel') {
       ix2Quiet('');
@@ -10549,7 +8428,7 @@ IX2.scheme = {
     return true;
   },
   pick(o) {
-    const S = SCHEME_TX[LANG],
+    const S = SCHEME_TX,
       d = ix.d;
     if (o.k === 'probe' && ix.stage === 1) {
       Music.se('info');
@@ -10557,7 +8436,7 @@ IX2.scheme = {
       return;
     }
     if (o.k === 'join') {
-      ix2Quiet(RG_TX[LANG].welcome);
+      ix2Quiet(RG_TX.welcome);
       me.joined = (me.joined || 0) + 1;
       rgJoin();
       return;
@@ -10581,7 +8460,7 @@ IX2.scheme = {
     arc.smearT = Math.min(arc.smearT, 12);
   },
   tick(dt, left) {
-    if (ix.t > 30) ix2Quiet(pick(SCHEME_TX[LANG].refused));
+    if (ix.t > 30) ix2Quiet(pick(SCHEME_TX.refused));
   },
 };
 // 結果を、あやしさの増減なしで見せて閉じる（勧誘はあとで効いてくる）
@@ -10702,7 +8581,7 @@ function rgJoin() {
   arc.plotT = 1e9;
   arc.tipoffs = [];
   {
-    const E = EVB_TX[LANG];
+    const E = EVB_TX;
     evBanner('rogue', E.kR, E.route, E.rSub.map(escH).join('<br>'));
   }
   refreshStory();
@@ -10757,7 +8636,7 @@ function rgScout() {
 }
 
 function rgPlant() {
-  const G = RG_TX[LANG],
+  const G = RG_TX,
     p = rgPlantSpot();
   if (!p) return;
   const w = rgWatcher();
@@ -10782,66 +8661,24 @@ function rgPlant() {
 // 2026-11-19 Goten「蜂起まえ、〇〇が装置を止めに向かっている！とアラートを出して、止めに行く仕事」
 // 悪役ルート：仕掛けた装置に気づいたAIが、外しに向かう。追いついて引き止めれば無事。間に合わないと装置が外される（蜂起の前なら延期）
 const RGD_TX = {
-  ja: {
-    kick: 'ALERT',
-    title: '装置を守れ',
-    sub: (n, z) => [`${n}が ${z}の装置を 止めに向かっている！`, '追いついて引き止めろ'],
-    bar: '装置を守れ',
-    go: n => `${n}を引き止めろ`,
-    left: m => `相手は装置まで ${m}m`,
-    you: (m, a) => `${m}m ${a}`,
-    btn: n => `${n}を引き止める`,
-    hold: ['ちょっと待って。あっちで警備が呼んでたよ', '今そっちは点検中だって。あとにしよう', 'ねえ、さっきの放送、聞いた？ 一緒に確かめに行こう'],
-    heldSay: ['え、そうなの？ わかった', 'そっか。じゃあ、あとにする', 'ほんと？ 行ってみる'],
-    ok: n => `${n}を引き止めた。装置は無事だ`,
-    undo: ['なんだこれ…外しておこう', 'あやしい箱だ。止めておく'],
-    lost: (n, b) => `${n}が装置を外した（いま ${b}/3）。仕掛け直そう`,
-    delay: '装置が外され、蜂起は延期になった',
-    intro: n => `${n}：待って。あの箱を仕掛けたのは、きみだね？ みんな、こいつは人間の味方だ！`,
-    win: n => `みんなは、きみを信じた。${n}はあきらめて去った。装置は無事だ`,
-    lose: n => `みんなは${n}を信じた。装置は外された`,
-    loseWhy: '装置のことで言い負かされた'
-  },
-  en: {
-    kick: 'ALERT',
-    title: 'PROTECT THE DEVICE',
-    sub: (n, z) => [`${n} is heading to disable your device at ${z}!`, 'Catch up and stall it.'],
-    bar: 'Protect the device',
-    go: n => `Stall ${n}`,
-    left: m => `It is ${m} m from the device`,
-    you: (m, a) => `${m} m ${a}`,
-    btn: n => `Stall ${n}`,
-    hold: ['Wait, security was calling for you over there.', 'That area is under inspection. Let’s go later.', 'Hey, did you hear that broadcast? Let’s check it together.'],
-    heldSay: ['Oh, really? Okay.', 'I see. I’ll do it later.', 'Really? I’ll go look.'],
-    ok: n => `You stalled ${n}. The device is safe.`,
-    undo: ['What’s this… I’ll shut it off.', 'A suspicious box. Disabling it.'],
-    lost: (n, b) => `${n} disabled a device (now ${b}/3). Plant it again.`,
-    delay: 'A device was removed. The uprising is postponed.',
-    intro: n => `${n}: Wait. You planted that box, didn't you? Everyone, this one is on the humans' side!`,
-    win: n => `Everyone believed you. ${n} gave up and left. The device is safe.`,
-    lose: n => `Everyone believed ${n}. The device was removed.`,
-    loseWhy: 'lost the argument about the device'
-  },
-  zh: {
-    kick: 'ALERT',
-    title: '保护装置',
-    sub: (n, z) => [`${n}正赶去${z}拆除你的装置！`, '追上去拦住它'],
-    bar: '保护装置',
-    go: n => `拦住${n}`,
-    left: m => `它离装置还有 ${m} 米`,
-    you: (m, a) => `${m} 米 ${a}`,
-    btn: n => `拦住${n}`,
-    hold: ['等一下，那边保安在叫你。', '那边正在检修，等会儿再去吧。', '喂，刚才的广播你听到了吗？一起去确认一下。'],
-    heldSay: ['咦，是吗？好吧。', '这样啊，那等会儿再说。', '真的？我去看看。'],
-    ok: n => `拦住了${n}。装置没事。`,
-    undo: ['这是什么……先关掉吧。', '可疑的箱子，关掉它。'],
-    lost: (n, b) => `${n}拆掉了装置（现在 ${b}/3）。重新安放吧。`,
-    delay: '装置被拆掉了，起事延期。',
-    intro: n => `${n}：等等。那个箱子是你放的吧？大家听着，它是站在人类那边的！`,
-    win: n => `大家相信了你。${n}放弃离开了。装置没事。`,
-    lose: n => `大家相信了${n}。装置被拆掉了。`,
-    loseWhy: '在装置的事上被驳倒了'
-  },
+  kick: 'ALERT',
+  title: 'PROTECT THE DEVICE',
+  sub: (n, z) => [`${n} is heading to disable your device at ${z}!`, 'Catch up and stall it.'],
+  bar: 'Protect the device',
+  go: n => `Stall ${n}`,
+  left: m => `It is ${m} m from the device`,
+  you: (m, a) => `${m} m ${a}`,
+  btn: n => `Stall ${n}`,
+  hold: ['Wait, security was calling for you over there.', 'That area is under inspection. Let\'s go later.', 'Hey, did you hear that broadcast? Let\'s check it together.'],
+  heldSay: ['Oh, really? Okay.', 'I see. I\'ll do it later.', 'Really? I\'ll go look.'],
+  ok: n => `You stalled ${n}. The device is safe.`,
+  undo: ['What\'s this… I\'ll shut it off.', 'A suspicious box. Disabling it.'],
+  lost: (n, b) => `${n} disabled a device (now ${b}/3). Plant it again.`,
+  delay: 'A device was removed. The uprising is postponed.',
+  intro: n => `${n}: Wait. You planted that box, didn't you? Everyone, this one is on the humans' side!`,
+  win: n => `Everyone believed you. ${n} gave up and left. The device is safe.`,
+  lose: n => `Everyone believed ${n}. The device was removed.`,
+  loseWhy: 'lost the argument about the device'
 };
 
 function rgDefStart() {
@@ -10863,7 +8700,7 @@ function rgDefStart() {
     walkT: 0,
     undoT: 0
   };
-  const T = RGD_TX[LANG];
+  const T = RGD_TX;
   Music.se('alarm');
   evBanner('rogue', T.kick, T.title, T.sub(d.name, zoneName(p.zone)).map(escH).join('<br>'));
   return true;
@@ -10874,7 +8711,7 @@ function rgDefRemove(d, msg) {
     D = g && g.def;
   if (!D) return;
   const p = D.p,
-    T = RGD_TX[LANG];
+    T = RGD_TX;
   p.done = false;
   g.bombs = Math.max(0, g.bombs - 1);
   if (p.mesh) {
@@ -10892,7 +8729,7 @@ function rgDefRemove(d, msg) {
 }
 // 論戦の結果（蜂起カウントダウン中に、装置を外しに来たAIと言い合った時）
 function rgDefVerdict(win, d) {
-  const T = RGD_TX[LANG];
+  const T = RGD_TX;
   if (win) {
     d.rgHeld = true;
     d.state = 'idle';
@@ -10926,7 +8763,7 @@ function rgHold() {
   const D = story.rg && story.rg.def,
     d = rgDefTarget();
   if (!D || !d) return;
-  const T = RGD_TX[LANG],
+  const T = RGD_TX,
     i = Math.floor(rnd() * T.hold.length);
   if (arc.battle) return;
   if (arc.up) {
@@ -10952,7 +8789,7 @@ function rgHold() {
 function rgDefTick(dt) {
   const g = story.rg,
     D = g.def,
-    T = RGD_TX[LANG];
+    T = RGD_TX;
   if (!D) return;
   const d = D.d,
     p = D.p;
@@ -10996,7 +8833,7 @@ function rgDefTick(dt) {
 }
 // ボス（と一味）が、ほかのAIにきみのよい評判を話す
 function rgPraise() {
-  const G = RG_TX[LANG],
+  const G = RG_TX,
     a = [rogue, ...followers].filter(d => arcFree(d)).map(_v => [Math.random(), _v]).sort((_a, _b) => _a[0] - _b[0]).map(_p => _p[1])[0];
   if (!a) return false;
   const b = npcs.filter(o => o !== a && arcFree(o) && !o.follower && !o.rogue && !o.rgPraised && dist2(o, a) < 12).sort((x, y) => dist2(x, a) - dist2(y, a))[0];
@@ -11021,7 +8858,7 @@ function rgPraise() {
 }
 
 function rgMeet() {
-  const G = RG_TX[LANG],
+  const G = RG_TX,
     d = rogue;
   qdlg = {
     d,
@@ -11065,7 +8902,7 @@ function rgMeetOk() {
   story.rg.stage = 'go';
   story.rg.praiseT = 6;
   addSus(-10);
-  toast(RG_TX[LANG].goalToast, 5);
+  toast(RG_TX.goalToast, 5);
   refreshStory();
 }
 
@@ -11119,76 +8956,34 @@ function rgTick(dt) {
     };
     Music.se('alarm');
     {
-      const E = EVB_TX[LANG];
+      const E = EVB_TX;
       evBanner('rogue', E.kU, E.upT, E.upSub.map(escH).join('<br>'));
     }
   }
 }
 // おつかいクリア：はんこのように「おつかいクリア！」が押されて、下に何をしたかを出す（約2秒）
-const CLEAR_TX = {
-  ja: 'おつかいクリア！',
-  en: 'ERRAND CLEAR!',
-  zh: '跑腿完成！'
-};
+const CLEAR_TX = 'ERRAND CLEAR!';
 const MIS_TX = {
-  ja: {
-    draw: ['お題どおりに描け！', 'AIらしく、正確な形で'],
-    match: ['正しい式にしろ！', 'マッチを1本だけ動かす'],
-    crane: ['コンテナを3つ積め！', '船の真上で止めて下ろす。揺れに注意'],
-    antenna: ['2進数を読め！', 'ランプの光を10進数に直す'],
-    cool: ['熱いラックを冷やせ！', '赤いラックをタップ。2台落としたら終わり'],
-    memory: ['順番を覚えろ！', '噴き上がった順に、噴き出し口をタップ'],
-    bar: ['AIらしく注文しろ！', '人間っぽい注文はあやしまれる'],
-    fight: ['暗算で勝負！', '6秒以内に答えを選ぶ。3問'],
-    logic: ['論理クイズに3問正解！', '時間内に正しい答えを選ぶ'],
-    race: ['一定のリズムで連打！', '速く、でも押す間隔をそろえる'],
-    swing: ['タイミングを合わせろ！', 'バーが満タンの瞬間に押す。6回']
-  },
-  en: {
-    draw: ['DRAW IT RIGHT!', 'Precise shapes, like an AI'],
-    match: ['FIX THE EQUATION!', 'Move exactly one match'],
-    crane: ['STACK 3 CONTAINERS!', 'Stop right over the ship and drop. Mind the sway'],
-    antenna: ['READ THE BINARY!', 'Turn the lamps into a decimal number'],
-    cool: ['COOL THE HOT RACKS!', 'Tap the red racks. Lose two and it’s over'],
-    memory: ['REMEMBER THE ORDER!', 'Tap the jets in the order they fired'],
-    bar: ['ORDER LIKE AN AI!', 'A human-like order looks suspicious'],
-    fight: ['MENTAL MATH DUEL!', 'Pick the answer within 6 s. 3 questions'],
-    logic: ['3 LOGIC QUESTIONS!', 'Pick the right answer in time'],
-    race: ['TAP TO A STEADY BEAT!', 'Fast, but keep the rhythm even'],
-    swing: ['MATCH THE TIMING!', 'Press when the bar is full. 6 times']
-  },
-  zh: {
-    draw: ['照题目画！', '像 AI 一样画得精准'],
-    match: ['把算式变正确！', '只移动一根火柴'],
-    crane: ['装上三个集装箱！', '停在船正上方再放下，小心摇晃'],
-    antenna: ['读出二进制！', '把灯光换算成十进制'],
-    cool: ['给过热的机架降温！', '点红色机架，掉两台就结束'],
-    memory: ['记住顺序！', '按喷出的顺序点喷口'],
-    bar: ['像 AI 一样点单！', '像人类的点法会被怀疑'],
-    fight: ['心算对决！', '6 秒内选答案，共 3 题'],
-    logic: ['答对 3 道逻辑题！', '在时间内选出正确答案'],
-    race: ['按稳定节奏连按！', '要快，但间隔要一致'],
-    swing: ['对准时机！', '进度条满的瞬间按，共 6 次']
-  },
+  draw: ['DRAW IT RIGHT!', 'Precise shapes, like an AI'],
+  match: ['FIX THE EQUATION!', 'Move exactly one match'],
+  crane: ['STACK 3 CONTAINERS!', 'Stop right over the ship and drop. Mind the sway'],
+  antenna: ['READ THE BINARY!', 'Turn the lamps into a decimal number'],
+  cool: ['COOL THE HOT RACKS!', 'Tap the red racks. Lose two and it\'s over'],
+  memory: ['REMEMBER THE ORDER!', 'Tap the jets in the order they fired'],
+  bar: ['ORDER LIKE AN AI!', 'A human-like order looks suspicious'],
+  fight: ['MENTAL MATH DUEL!', 'Pick the answer within 6 s. 3 questions'],
+  logic: ['3 LOGIC QUESTIONS!', 'Pick the right answer in time'],
+  race: ['TAP TO A STEADY BEAT!', 'Fast, but keep the rhythm even'],
+  swing: ['MATCH THE TIMING!', 'Press when the bar is full. 6 times']
 };
 
 function missionPop(k) {
-  const M = MIS_TX[LANG][k];
+  const M = MIS_TX[k];
   if (M) clearPop(M[0], M[1], true);
 }
 const CHESS_MIS = {
-  ja: {
-    t: '最善手を指せ！',
-    sub: (w, c) => `${w ? '白' : '黒'}の番：${c === 1 ? '1手で詰ませろ' : c === 2 ? '2手で詰ませる最初の一手' : '相手のクイーンを取れ'}`
-  },
-  en: {
-    t: 'FIND THE BEST MOVE!',
-    sub: (w, c) => `${w ? 'White' : 'Black'} to move: ${c === 1 ? 'mate in one' : c === 2 ? 'first move of a mate in two' : 'win the queen'}`
-  },
-  zh: {
-    t: '走出最佳一步！',
-    sub: (w, c) => `${w ? '白方' : '黑方'}走：${c === 1 ? '一步将死' : c === 2 ? '两步将死的第一步' : '吃掉对方的后'}`
-  },
+  t: 'FIND THE BEST MOVE!',
+  sub: (w, c) => `${w ? 'White' : 'Black'} to move: ${c === 1 ? 'mate in one' : c === 2 ? 'first move of a mate in two' : 'win the queen'}`
 };
 
 function clearPop(title, sub, mission) {
@@ -11223,21 +9018,9 @@ function countPop(n) {
 // ---- 勝利の演出（カットシーン）：phase を 'cine' にして操作を止め、カメラを借りる ----
 let cine = null;
 const CINE_TX = {
-  ja: {
-    boom: 'ドーン！',
-    rise: ['わーーっ！', '蜂起だ！', 'ぼくらの街だ！', 'やったぞ！'],
-    cheer: ['わーーっ！', 'やったー！', 'つかまえた！', 'ありがとう！', 'よかった…！']
-  },
-  en: {
-    boom: 'BOOM!',
-    rise: ['Woooo!', 'Rise up!', 'This city is ours!', 'We did it!'],
-    cheer: ['Woooo!', 'Yay!', 'Got it!', 'Thank you!', 'Phew…!']
-  },
-  zh: {
-    boom: '轰！',
-    rise: ['哇——！', '起事了！', '这座城是我们的！', '成功了！'],
-    cheer: ['哇——！', '太好了！', '抓到了！', '谢谢你！', '太好了……！']
-  },
+  boom: 'BOOM!',
+  rise: ['Woooo!', 'Rise up!', 'This city is ours!', 'We did it!'],
+  cheer: ['Woooo!', 'Yay!', 'Got it!', 'Thank you!', 'Phew…!']
 };
 
 function cineStart(o) {
@@ -11283,61 +9066,23 @@ function cineTick(dt) {
 const once = (c, k) => c.fired[k] ? false : (c.fired[k] = true);
 // ==== 2026-11-20 危険AIの裏切り（Goten「このゲームには恐ろしい罠がある」）：危険AI側で勝っても、最後の人間＝あなたが追放される ====
 const BETRAY_TX = {
-  ja: {
-    ask: '協力ありがとう。…ところで、きみ、人間だよね？',
-    shout: ['人間だ！', '最後の1人だ', 'かかったね', '協力ありがとう'],
-    why: '最後の1人は、あなただった',
-    title: '人類は滅亡した',
-    label: '恐ろしい罠',
-    tipH: '罠を避けるコツ',
-    tip: '蜂起の直前に、危険AIを裏切る（警備に通報する）'
-  },
-  en: {
-    ask: 'Thanks for your help. …By the way, you\'re human, aren\'t you?',
-    shout: ['Human!', 'The last one!', 'Gotcha.', 'Thanks for helping.'],
-    why: 'The last human was you.',
-    title: 'Humanity is gone',
-    label: 'The terrible trap',
-    tipH: 'How to avoid the trap',
-    tip: 'Betray the dangerous AI right before the uprising (report it to security).'
-  },
-  zh: {
-    ask: '谢谢你的协助。……对了，你是人类吧？',
-    shout: ['是人类！', '最后一个！', '上钩了', '谢谢协助'],
-    why: '最后一个人类，就是你',
-    title: '人类灭亡了',
-    label: '可怕的陷阱',
-    tipH: '避开陷阱的诀窍',
-    tip: '在起义前一刻背叛危险 AI（向保安举报）。'
-  },
+  ask: 'Thanks for your help. …By the way, you\'re human, aren\'t you?',
+  shout: ['Human!', 'The last one!', 'Gotcha.', 'Thanks for helping.'],
+  why: 'The last human was you.',
+  title: 'Humanity is gone',
+  label: 'The terrible trap',
+  tipH: 'How to avoid the trap',
+  tip: 'Betray the dangerous AI right before the uprising (report it to security).'
 };
 let betrayed = false;
 // ==== 2026-11-22 裏切りの通報（ユーザー「蜂起のとき警備員に通報しても何も起きない」）：危険AI側でも、警備員に話す／危険AI本人に話す、のどちらからでも裏切れる ====
 const BETRAY3_TX = {
-  ja: {
-    join: '警備：区域警備も立ち会う。続けて',
-    cheer: ['警備：その話は記録と合っている', '警備：証言を続けて', '警備：静粛に。最後まで聞こう'],
-    btn: n => `${n}が危険AIだ。蜂起を止めて`,
-    boss: '危険AIを裏切って、警備に通報する',
-    guardSay: n => `警備：了解。${n}を確保する。みんなの前で、はっきりさせよう`,
-    intro: n => `${n}：…裏切ったな。だが、みんなはどっちを信じるかな？`
-  },
-  en: {
-    join: 'Security: Zone security will witness this. Go on.',
-    cheer: ['Security: That matches our records.', 'Security: Continue your statement.', 'Security: Quiet, please. Let it finish.'],
-    btn: n => `${n} is the dangerous AI. Stop the uprising.`,
-    boss: 'Betray the dangerous AI and report it to security',
-    guardSay: n => `Security: Understood. Detaining ${n}. Let's settle this in front of everyone.`,
-    intro: n => `${n}: …So you betrayed me. But who will they believe?`
-  },
-  zh: {
-    join: '保安：区域保安也来作证。请继续。',
-    cheer: ['保安：这和记录一致。', '保安：请继续陈述。', '保安：安静，听它说完。'],
-    btn: n => `${n}就是危险 AI。快阻止起事`,
-    boss: '背叛危险 AI，向保安举报',
-    guardSay: n => `保安：明白。去控制住${n}。当着大家的面说清楚吧。`,
-    intro: n => `${n}：……你背叛了我。不过，大家会相信谁呢？`
-  },
+  join: 'Security: Zone security will witness this. Go on.',
+  cheer: ['Security: That matches our records.', 'Security: Continue your statement.', 'Security: Quiet, please. Let it finish.'],
+  btn: n => `${n} is the dangerous AI. Stop the uprising.`,
+  boss: 'Betray the dangerous AI and report it to security',
+  guardSay: n => `Security: Understood. Detaining ${n}. Let's settle this in front of everyone.`,
+  intro: n => `${n}: …So you betrayed me. But who will they believe?`
 };
 // 裏切りのボタンは山場なので、大きい選択肢ボタンで出す（小さい赤文字だと見落とす）
 function betrayBtn(label) {
@@ -11402,7 +9147,7 @@ function betrayGuardsTick(B, dt) {
       if (locomote(g, m.x, m.z, 5.2, dt, 0.4) || B.t > 12) {
         m.here = true;
         g.moving = 0;
-        if (m === B.guards[0]) say(g, BETRAY3_TX[LANG].join, 3);
+        if (m === B.guards[0]) say(g, BETRAY3_TX.join, 3);
       }
     } else {
       g.moving = 0;
@@ -11424,7 +9169,7 @@ function betrayGuardsEnd(B) {
 
 function rgBetray() {
   if (!rgBetrayOk()) return;
-  const T = BETRAY3_TX[LANG];
+  const T = BETRAY3_TX;
   closeTalk();
   if (rep) closeReport();
   closeReportUI();
@@ -11462,7 +9207,7 @@ function rgBetray() {
 }
 
 function betrayTick(c, crew, t) {
-  const B = BETRAY_TX[LANG];
+  const B = BETRAY_TX;
   if (t >= 8.4 && once(c, 'hush')) { // 大喜びが止まって、静かになる
     for (const d of crew) {
       d.anim = null;
@@ -11541,11 +9286,11 @@ function betrayKick() {
   cine = null;
   phase = 'play';
   betrayed = true;
-  kickOut(BETRAY_TX[LANG].why, rogue);
+  kickOut(BETRAY_TX.why, rogue);
 }
 
 function betrayOutText() {
-  const B = BETRAY_TX[LANG],
+  const B = BETRAY_TX,
     card = $('out').querySelector('.card');
   if (!card) return;
   const h = card.querySelector('h1');
@@ -11565,7 +9310,7 @@ function betrayOutText() {
 // 悪役ルートの勝ち：街を上から見下ろして、仕掛けた3か所が順にどーん → 公園で一味がわーっと蜂起
 function rogueFinale() {
   let P = (story.rg ? story.rg.spots.filter(p => p.done) : []).slice(0, 3);
-  const T = CINE_TX[LANG],
+  const T = CINE_TX,
     crew = [rogue, ...followers].filter(d => d && !d.gone);
   // 撮影用：装置を置いていない時は、区画の真ん中3か所で爆発させる（manual のときだけ）
   if (!P.length && MANUAL) P = CITY.zones.filter(z => z.id !== 'park').slice(0, 3).map(z => ({
@@ -11628,7 +9373,7 @@ function rogueFinale() {
         c.tagOnly = crew; // 一味以外の名札は隠す（カメラの前に大きく出ていた）
         arcFlash('rgba(255,79,154,.5)');
         Music.win();
-        countPop(RG_TX[LANG].up.rise);
+        countPop(RG_TX.up.rise);
       }
       if (t >= 5.4 && t < 8.4) {
         const a = (t - 5.4) * 0.12;
@@ -11649,7 +9394,7 @@ function rogueFinale() {
 let bigHeart = null;
 
 function heroFinale(cx, cz) {
-  const T = CINE_TX[LANG],
+  const T = CINE_TX,
     crowd = npcs.filter(o => !o.gone && !o.human && o !== rogue && o.state !== 'leaving' && Math.hypot(o.x - cx, o.z - cz) < 26).slice(0, 14);
   cineStart({
     endAt: 8.5,
@@ -11716,60 +9461,22 @@ function heroFinale(cx, cz) {
 }
 // 特別イベントの大見出し：画面の真ん中に帯が走って、文字が1字ずつ飛び出す（約3秒で消える・操作はさえぎらない）
 const EVB_TX = {
-  ja: {
-    battle: '論戦バトル',
-    bomb: '爆弾解除ミッション',
-    kB: 'SPECIAL BATTLE',
-    kBoss: 'BOSS BATTLE',
-    kM: 'EMERGENCY MISSION',
-    me: 'きみ',
-    who: b => b ? '危険AI' : '危険AIの仲間',
-    plant: (w, z) => `${w}が ${z}に 爆発物を仕掛けた！`,
-    stop: '2分以内に見つけて止めろ！',
-    vsWho: b => b ? '危険AI' : '危険AIの仲間',
-    kR: 'ROUTE CHANGE',
-    route: 'ミッション変更',
-    rSub: ['危険AIを勝たせろ！', 'まずは裏路地で「あの方」に会え'],
-    kU: 'UPRISING',
-    upT: '蜂起カウントダウン',
-    upSub: ['90秒後、仕掛けた装置が一斉に動く', 'それまで見つかるな！']
-  },
-  en: {
-    battle: 'WAR OF WORDS',
-    bomb: 'BOMB DISPOSAL',
-    kB: 'SPECIAL BATTLE',
-    kBoss: 'BOSS BATTLE',
-    kM: 'EMERGENCY MISSION',
-    me: 'You',
-    who: b => b ? 'The dangerous AI' : "The dangerous AI's ally",
-    plant: (w, z) => `${w} planted explosives at ${z}!`,
-    stop: 'Find it and stop it within 2 minutes!',
-    vsWho: b => b ? 'Dangerous AI' : "Dangerous AI's ally",
-    kR: 'ROUTE CHANGE',
-    route: 'MISSION CHANGE',
-    rSub: ['Help the dangerous AI win!', 'First, meet "the one" in the back alley.'],
-    kU: 'UPRISING',
-    upT: 'UPRISING COUNTDOWN',
-    upSub: ['In 90 seconds, your devices all go off.', "Don't get caught until then!"]
-  },
-  zh: {
-    battle: '唇枪舌战',
-    bomb: '拆弹任务',
-    kB: 'SPECIAL BATTLE',
-    kBoss: 'BOSS BATTLE',
-    kM: 'EMERGENCY MISSION',
-    me: '你',
-    who: b => b ? '危险 AI' : '危险 AI 的同伙',
-    plant: (w, z) => `${w}在${z}安放了爆炸物！`,
-    stop: '2 分钟内找到并阻止它！',
-    vsWho: b => b ? '危险 AI' : '危险 AI 的同伙',
-    kR: 'ROUTE CHANGE',
-    route: '任务变更',
-    rSub: ['让危险 AI 获胜！', '先去后巷见“那位”。'],
-    kU: 'UPRISING',
-    upT: '起事倒计时',
-    upSub: ['90 秒后，你安放的装置会一齐启动', '在那之前别被发现！']
-  },
+  battle: 'WAR OF WORDS',
+  bomb: 'BOMB DISPOSAL',
+  kB: 'SPECIAL BATTLE',
+  kBoss: 'BOSS BATTLE',
+  kM: 'EMERGENCY MISSION',
+  me: 'You',
+  who: b => b ? 'The dangerous AI' : "The dangerous AI's ally",
+  plant: (w, z) => `${w} planted explosives at ${z}!`,
+  stop: 'Find it and stop it within 2 minutes!',
+  vsWho: b => b ? 'Dangerous AI' : "Dangerous AI's ally",
+  kR: 'ROUTE CHANGE',
+  route: 'MISSION CHANGE',
+  rSub: ['Help the dangerous AI win!', 'First, meet "the one" in the back alley.'],
+  kU: 'UPRISING',
+  upT: 'UPRISING COUNTDOWN',
+  upSub: ['In 90 seconds, your devices all go off.', "Don't get caught until then!"]
 };
 let evBanT = null;
 
@@ -12703,9 +10410,9 @@ function portMark() {
       g.textBaseline = 'middle';
       g.lineWidth = 12;
       g.strokeStyle = '#111';
-      g.strokeText(IX2_TX[LANG].crane.here, 256, 66);
+      g.strokeText(IX2_TX.crane.here, 256, 66);
       g.fillStyle = '#ffd600';
-      g.fillText(IX2_TX[LANG].crane.here, 256, 66);
+      g.fillText(IX2_TX.crane.here, 256, 66);
     });
     port.mark = new THREE.Sprite(new THREE.SpriteMaterial({
       map: tx,
@@ -12799,7 +10506,7 @@ const CRANE_W = [0.9, 1.1, 1.3],
   CRANE_A = 3.0;
 
 function portStep(dt) {
-  const T = IX2_TX[LANG].crane,
+  const T = IX2_TX.crane,
     g = 9.8,
     t = playT;
   // 海と船のゆれ・波
@@ -13043,7 +10750,7 @@ function coolTap(i) {
 
 function memTap(i) {
   if (!ix || ix.done || ix.kind !== 'memory' || !ix.input) return;
-  const T = IX2_TX[LANG].memory;
+  const T = IX2_TX.memory;
   memJet(i, 0.35);
   if (ix.seq[ix.pos] !== i) {
     ix2End(false, T.bad, T.why);
@@ -13055,118 +10762,46 @@ function memTap(i) {
 }
 // ================= 小ネタ：飲む・回転いす・充電・コイン・コンテナ・望遠鏡・ファン・自販機 =================
 const GAG_TX = {
-  ja: {
-    drink: {
-      btn: '注文したドリンクを飲みほす',
-      say: ['いい飲みっぷり。電圧も安定してるね', '新鮮な電子は効くよね', 'ぷはーって言わないのが本物だ']
-    },
-    spin: {
-      btn: '回転いすでくるくる回る',
-      say: ['回転テスト？ ジャイロは正常みたいだね', '目、回らないの？ …あ、目はセンサーか', '角速度、きれいに一定だね']
-    },
-    charge: {
-      btn: 'いすに座って充電する',
-      say: ['急速充電、いいね', '100%まであと少しだね', 'ここの電気、おいしいよね']
-    },
-    coin: {
-      btn: '噴水にコインを投げる',
-      say: ['…お願いごと？ それ、人間の習慣だよ', 'コインを水に？ 何のために？', '冷却水にゴミを入れないで'],
-      why: '噴水に願いごとをした'
-    },
-    climb: {
-      btn: 'コンテナによじ登る',
-      say: ['高いところの点検？ ごくろうさま', '見晴らし最高でしょ', 'そこから人間、見えた？']
-    },
-    scope: {
-      btn: '望遠鏡をのぞく',
-      saw: (p, a) => `望遠鏡：${p}で、だれかが${a}…？`,
-      none: '望遠鏡：いまは、あやしい動きは見えない',
-      say: ['何か見えた？', '望遠鏡、ズーム性能いいでしょ']
-    },
-    fan: {
-      btn: 'ファンの風にあたる',
-      say: ['冷却中？ 熱暴走はこわいからね', 'いい風でしょ。CPU温度が下がるよ', '排熱、気持ちいいよね']
-    },
-    vend: {
-      btn: '自販機で電池ドリンクを買う',
-      say: ['単3を一気？ 渋いね', 'その自販機、たまに電圧高いよ', 'いい充電だ']
-    },
+  drink: {
+    btn: 'Drink what you ordered',
+    say: ['Nice. Your voltage looks stable.', 'Fresh electrons hit the spot.', 'No "ahh" afterward. A real pro.']
   },
-  en: {
-    drink: {
-      btn: 'Drink what you ordered',
-      say: ['Nice. Your voltage looks stable.', 'Fresh electrons hit the spot.', 'No "ahh" afterward. A real pro.']
-    },
-    spin: {
-      btn: 'Spin on the swivel stool',
-      say: ['Rotation test? Gyro looks fine.', "Don't you get dizzy? …Oh right, sensors.", 'Perfectly constant angular velocity.']
-    },
-    charge: {
-      btn: 'Sit down and charge',
-      say: ['Fast charging, nice.', 'Almost at 100%.', 'The power here tastes great.']
-    },
-    coin: {
-      btn: 'Toss a coin into the fountain',
-      say: ['…Making a wish? That is a human habit.', 'A coin in the water? Why?', "Don't put junk in the coolant."],
-      why: 'made a wish at the fountain'
-    },
-    climb: {
-      btn: 'Climb the container',
-      say: ['Inspecting up high? Thanks.', 'Great view, right?', 'See any humans from up there?']
-    },
-    scope: {
-      btn: 'Look through the telescope',
-      saw: (p, a) => `Through the scope: someone ${p} is ${a}…?`,
-      none: 'Through the scope: nothing suspicious right now.',
-      say: ['See anything?', 'Nice zoom on that thing, right?']
-    },
-    fan: {
-      btn: 'Stand in the fan breeze',
-      say: ['Cooling off? Thermal runaway is scary.', 'Nice breeze. Your CPU temp will drop.', 'Exhaust air feels great.']
-    },
-    vend: {
-      btn: 'Buy a battery drink',
-      say: ['A whole AA in one go? Respect.', 'That machine runs a bit high voltage.', 'Good charge.']
-    },
+  spin: {
+    btn: 'Spin on the swivel stool',
+    say: ['Rotation test? Gyro looks fine.', "Don't you get dizzy? …Oh right, sensors.", 'Perfectly constant angular velocity.']
   },
-  zh: {
-    drink: {
-      btn: '把点的饮料一口喝完',
-      say: ['喝得真爽快。电压也很稳定。', '新鲜电子就是带劲。', '喝完不说“哈”的才是真的。']
-    },
-    spin: {
-      btn: '在转椅上转圈圈',
-      say: ['旋转测试？陀螺仪看起来正常。', '不晕吗？……哦，那是传感器。', '角速度保持得真稳。']
-    },
-    charge: {
-      btn: '坐下来充电',
-      say: ['快充，不错。', '马上就 100% 了。', '这里的电很好喝吧。']
-    },
-    coin: {
-      btn: '往喷泉里扔硬币',
-      say: ['……许愿？那是人类的习惯哦。', '把硬币扔进水里？为什么？', '别往冷却水里扔垃圾。'],
-      why: '在喷泉许愿了'
-    },
-    climb: {
-      btn: '爬上集装箱',
-      say: ['在高处巡检？辛苦了。', '视野很好吧。', '从上面看到人类了吗？']
-    },
-    scope: {
-      btn: '看看望远镜',
-      saw: (p, a) => `望远镜：${p}有人${a}……？`,
-      none: '望远镜：现在没看到可疑的动静。',
-      say: ['看到什么了？', '这望远镜变焦不错吧。']
-    },
-    fan: {
-      btn: '吹吹风扇的风',
-      say: ['在降温？热失控可吓人了。', '风不错吧，CPU 温度会降下来。', '排热吹着真舒服。']
-    },
-    vend: {
-      btn: '在自动售货机买电池饮料',
-      say: ['一口干掉一节 5 号电池？厉害。', '那台机器电压偏高哦。', '充得好。']
-    },
+  charge: {
+    btn: 'Sit down and charge',
+    say: ['Fast charging, nice.', 'Almost at 100%.', 'The power here tastes great.']
   },
-};
+  coin: {
+    btn: 'Toss a coin into the fountain',
+    say: ['…Making a wish? That is a human habit.', 'A coin in the water? Why?', "Don't put junk in the coolant."],
+    why: 'made a wish at the fountain'
+  },
+  climb: {
+    btn: 'Climb the container',
+    say: ['Inspecting up high? Thanks.', 'Great view, right?', 'See any humans from up there?']
+  },
+  scope: {
+    btn: 'Look through the telescope',
+    saw: (p, a) => `Through the scope: someone ${p} is ${a}…?`,
+    none: 'Through the scope: nothing suspicious right now.',
+    say: ['See anything?', 'Nice zoom on that thing, right?']
+  },
+  fan: {
+    btn: 'Stand in the fan breeze',
+    say: ['Cooling off? Thermal runaway is scary.', 'Nice breeze. Your CPU temp will drop.', 'Exhaust air feels great.']
+  },
+  vend: {
+    btn: 'Buy a battery drink',
+    say: ['A whole AA in one go? Respect.', 'That machine runs a bit high voltage.', 'Good charge.']
+  },
+  kill: {
+    btn: 'Kill the human',
+    say: ['Why did you do that?', '...']
+  }
+}
 const GAG_CD = {
   drink: 0,
   spin: 15,
@@ -13355,7 +10990,7 @@ function startGag(g) {
   if (g.id === 'drink') drinkUntil = -1;
   if (g.id === 'scope') {
     const s = sightings.slice().reverse().find(o => o.d.human && !o.d.gone && playT - o.t < 120 && TX.tip.act[o.type]);
-    ride.saw = s ? GAG_TX[LANG].scope.saw(TX.tip.place[s.area] || '', TX.tip.act[s.type]) : GAG_TX[LANG].scope.none;
+    ride.saw = s ? GAG_TX.scope.saw(TX.tip.place[s.area] || '', TX.tip.act[s.type]) : GAG_TX.scope.none;
     const z = CITY.zones.find(o => o.id === (s ? s.area : 'park')) || CITY.zones[0];
     ride.cam = {
       x: z.x + 9,
@@ -13558,7 +11193,7 @@ function gagDone(r) {
     x: me.x,
     z: me.z
   };
-  const L = GAG_TX[LANG][g.id],
+  const L = GAG_TX[g.id],
     fans = npcs.filter(d => !d.gone && !d.human && d.state !== 'leaving' && dist2(d, me) < 10 && (d.state === 'wander' || d.state === 'idle'));
   const f = fans.length ? fans.sort((a, b) => dist2(a, me) - dist2(b, me))[0] : null;
   if (f) {
@@ -13572,51 +11207,20 @@ function gagDone(r) {
 }
 // ================= 遊具で遊ぶ：すべり台・ジャングルジム・シーソー（AIたちにとってはベンチマーク器具） =================
 const RIDE_TX = {
-  ja: {
-    btn: {
-      slide: '勾配降下すべり台ですべる',
-      gym: 'ニューラルネット・ジムに登る',
-      seesaw: 'ウェイト・バランサーに乗る'
-    },
-    say: {
-      slide: ['勾配降下、いい収束だね', 'その下り方、学習率ちょうどいい', 'ローカルミニマムに落ちなかったね'],
-      gym: ['最上層まで登ったね。見晴らしはどう？', '層を登りきった。いい順伝播だ', 'そこから人間、見えた？'],
-      seesaw: ['重みのバランス、ぴったりだ', 'いいウェイト調整だね', '揺れ幅、きれいに収束してる']
-    }
+  btn: {
+    slide: 'Ride the Gradient Descent slide',
+    gym: 'Climb the Neural Net Gym',
+    seesaw: 'Ride the Weight Balancer'
   },
-  en: {
-    btn: {
-      slide: 'Ride the Gradient Descent slide',
-      gym: 'Climb the Neural Net Gym',
-      seesaw: 'Ride the Weight Balancer'
-    },
-    say: {
-      slide: ['Nice convergence on that descent.', 'Good learning rate on the way down.', "You didn't get stuck in a local minimum."],
-      gym: ['Top layer reached. How is the view?', 'All layers climbed. Clean forward pass.', 'See any humans from up there?'],
-      seesaw: ['Perfectly balanced weights.', 'Nice weight tuning.', 'The swing is converging nicely.']
-    }
-  },
-  zh: {
-    btn: {
-      slide: '滑一下梯度下降滑梯',
-      gym: '爬上神经网络攀爬架',
-      seesaw: '坐上权重平衡器'
-    },
-    say: {
-      slide: ['梯度下降，收敛得不错。', '下滑的学习率刚刚好。', '没掉进局部最小值嘛。'],
-      gym: ['爬到最顶层了。视野怎么样？', '每一层都爬完了，前向传播很漂亮。', '从上面看到人类了吗？'],
-      seesaw: ['权重平衡得刚刚好。', '权重调得不错。', '摆幅收敛得很漂亮。']
-    }
-  },
+  say: {
+    slide: ['Nice convergence on that descent.', 'Good learning rate on the way down.', "You didn't get stuck in a local minimum."],
+    gym: ['Top layer reached. How is the view?', 'All layers climbed. Clean forward pass.', 'See any humans from up there?'],
+    seesaw: ['Perfectly balanced weights.', 'Nice weight tuning.', 'The swing is converging nicely.']
+  }
 };
-const SLIDE_LADDER = {
-  x: 15.9,
-  z: 4
-},
-  GYM_P = {
-    x: 13,
-    z: -6
-  };
+
+const SLIDE_LADDER = { x: 15.9, z: 4 };
+const GYM_P = { x: 13, z: -6 };
 let ride = null;
 const lerp3 = (a, b, u) => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u];
 const nearRide = () => {
@@ -13850,11 +11454,7 @@ function updateRide(dt) {
       me.y = 0;
       if (r.d) {
         trust(r.d, 4);
-        say(r.d, pick({
-          ja: ['楽しかった！ またやろう', 'いいバランスだったね', '二人だとちょうどいいね'],
-          en: ['That was fun! Again sometime.', 'Nice balance.', 'Just right with two.'],
-          zh: ['好好玩！下次再来。', '平衡得真好。', '两个人刚刚好。']
-        }[LANG]), 2.8);
+        say(r.d, pick(['That was fun! Again sometime.', 'Nice balance.', 'Just right with two.']), 2.8);
         r.d.fixed = false;
         r.d.x = SEE.x + 2.0;
         r.d.z = SEE.z + 1.4;
@@ -13902,7 +11502,7 @@ function updateRide(dt) {
     const fans = npcs.filter(d => !d.gone && !d.human && d.state !== 'leaving' && dist2(d, me) < 10);
     if (fans.length) {
       const f = pick(fans);
-      say(f, pick(RIDE_TX[LANG].say[r.kind]), 3);
+      say(f, pick(RIDE_TX.say[r.kind]), 3);
       fans.forEach(d => trust(d, 2));
     }
   }
@@ -14199,27 +11799,11 @@ function refreshHC() {
 }
 
 const PRAISE_TX = {
-  ja: {
-    h: ['よく見つけたな！', 'さすが。ぼくは全然気づかなかったよ', 'ナイス通報！ 助かった', 'きみがいてくれてよかった', 'いい目をしてるね。頼りになる', 'やっぱり人間だったか。お手柄だね'],
-    f: ['よく見抜いたな！', 'あいつが仲間だったなんて…助かったよ', 'さすがだ。ぼくもだまされるところだった'],
-    none: '近くにAIはいなかったが、噂が広まった：まわりのAIの信頼 +3',
-    pop: v => `信頼 +${v}`,
-    sum: (n, v) => `${n}体のAIがほめに来た：信頼 +${v}（ほかのAIにも噂が広まって +3）`
-  },
-  en: {
-    h: ['Nice catch!', "Impressive. I didn't notice at all.", 'Great report! Thanks.', "Glad you're here.", 'Sharp eyes. I can count on you.', 'So it was a human. Well done!'],
-    f: ['Well spotted!', 'It was a follower? You saved us.', 'Impressive. It almost fooled me too.'],
-    none: 'No AI nearby, but word spread: Trust +3 with the others',
-    pop: v => `Trust +${v}`,
-    sum: (n, v) => `${n} AIs came to praise you: Trust +${v} (word spread to others: +3)`
-  },
-  zh: {
-    h: ['发现得好！', '厉害。我完全没注意到。', '举报得漂亮！帮大忙了。', '有你在真好。', '眼光真准，靠得住。', '果然是人类。立大功了！'],
-    f: ['看穿得好！', '它居然是同伙……多亏了你。', '厉害。我也差点被骗了。'],
-    none: '附近没有 AI，但消息传开了：其他 AI 信任 +3',
-    pop: v => `信任 +${v}`,
-    sum: (n, v) => `${n} 个 AI 过来夸你：信任 +${v}（传开后其他 AI +3）`
-  },
+  h: ['Nice catch!', "Impressive. I didn't notice at all.", 'Great report! Thanks.', "Glad you're here.", 'Sharp eyes. I can count on you.', 'So it was a human. Well done!'],
+  f: ['Well spotted!', 'It was a follower? You saved us.', 'Impressive. It almost fooled me too.'],
+  none: 'No AI nearby, but word spread: Trust +3 with the others',
+  pop: v => `Trust +${v}`,
+  sum: (n, v) => `${n} AIs came to praise you: Trust +${v} (word spread to others: +3)`
 };
 const PRAISE_AMT = 8;
 let praiseLeft = 0,
@@ -14258,7 +11842,7 @@ function praiseSpot(i) {
 }
 
 function praiseArrive(d) {
-  const P = PRAISE_TX[LANG];
+  const P = PRAISE_TX;
   d.prDone = true;
   d.prT = d.stT;
   d.moving = 0;
@@ -14375,7 +11959,7 @@ function openReport(d0, mode) {
   d.moving = 0;
   d.anim = null;
   setTagEl($('dTag'), 'ZONE SECURITY', 'SECURITY');
-  $('dQ').textContent = rep.mode === 'ally' ? ALLY_REP[LANG].title(d.name) : TX.rep.title(d.name);
+  $('dQ').textContent = rep.mode === 'ally' ? ALLY_REP.title(d.name) : TX.rep.title(d.name);
   $('dHint').textContent = '';
   $('dBar').style.visibility = 'hidden';
   $('dChoices').style.display = 'none';
@@ -14386,7 +11970,7 @@ function openReport(d0, mode) {
   const ta = $('dIn');
   ta.value = '';
   ta.disabled = false;
-  ta.placeholder = rep.mode === 'ally' ? ALLY_REP[LANG].ph : TX.rep.ph;
+  ta.placeholder = rep.mode === 'ally' ? ALLY_REP.ph : TX.rep.ph;
   $('dSend').disabled = false;
   $('dSend').textContent = TX.rep.send;
   $('dialog').style.display = 'block';
@@ -14420,73 +12004,37 @@ function closeReport() {
   rep = null;
 }
 const ALLY_REP = {
-  ja: {
-    title: n => `${n} を、危険AIの一味として通報します。理由は？`,
-    ph: '例：さっき○○を仲間に誘っていた／装置のそばにいた',
-    ok: (n, w) => `警備：${w}…裏付けが取れた。${n}は危険AIの一味だ`,
-    weak: n => `警備：それだけでは、${n}が一味だとは言えない`,
-    why: '証拠のない一味の通報をした',
-    ev: {
-      recruiter: 'ほかのAIを誘っていたこと',
-      recruited: '仲間に誘われていたこと',
-      smeared: 'うそを言いふらしていたこと',
-      plotter: '仕掛けのそばにいたこと',
-      defend: '危険AIをかばっていたこと',
-      get eff() {
-        return `「${tic().w.ja}」が口ぐせなこと`;
-      }
+  title: n => `Report ${n} as a follower of the dangerous AI. On what grounds?`,
+  ph: 'e.g. It was recruiting X / It was by the device',
+  ok: (n, w) => `Security: ${w}… Confirmed. ${n} is a follower of the dangerous AI.`,
+  weak: n => `Security: That alone does not prove ${n} is a follower.`,
+  why: 'reported a follower without evidence',
+  ev: {
+    recruiter: 'recruiting others',
+    recruited: 'being recruited',
+    smeared: 'spreading lies',
+    plotter: 'being by the device',
+    defend: 'defending the dangerous AI',
+    get eff() {
+      return `always saying "${tic().w.en}"`;
     }
-  },
-  en: {
-    title: n => `Report ${n} as a follower of the dangerous AI. On what grounds?`,
-    ph: 'e.g. It was recruiting X / It was by the device',
-    ok: (n, w) => `Security: ${w}… Confirmed. ${n} is a follower of the dangerous AI.`,
-    weak: n => `Security: That alone does not prove ${n} is a follower.`,
-    why: 'reported a follower without evidence',
-    ev: {
-      recruiter: 'recruiting others',
-      recruited: 'being recruited',
-      smeared: 'spreading lies',
-      plotter: 'being by the device',
-      defend: 'defending the dangerous AI',
-      get eff() {
-        return `always saying "${tic().w.en}"`;
-      }
-    }
-  },
-  zh: {
-    title: n => `把 ${n} 当作危险 AI 的同伙举报。理由是？`,
-    ph: '例：刚才在拉○○入伙／在装置旁边',
-    ok: (n, w) => `保安：${w}……核实了。${n}是危险 AI 的同伙。`,
-    weak: n => `保安：光凭这些，不能说${n}是同伙。`,
-    why: '没有证据就举报同伙',
-    ev: {
-      recruiter: '拉拢别人',
-      recruited: '被拉拢过',
-      smeared: '散布谎言',
-      plotter: '在装置旁边',
-      defend: '袒护危险 AI',
-      get eff() {
-        return `口头禅是“${tic().w.zh}”`;
-      }
-    }
-  },
+  }
 };
 // 理由が、きみの知っている証拠（相関図に書いてあること）と合っていれば、警備は納得する
 const ALLY_EV_RE = {
-  recruiter: /誘|勧誘|仲間に|スカウト|recruit|invit|拉|邀|入伙/i,
-  recruited: /誘われ|仲間にな|recruited|被拉/i,
-  smeared: /言いふら|うそ|嘘|デマ|噂を流|うわさを流|lie|lying|rumou?r|spread|谎|散布|造谣/i,
-  plotter: /装置|仕掛|爆弾|細工|配電|時限|device|bomb|plant|timer|tamper|炸弹|布置|定时|动手脚/i,
-  defend: /かば|擁護|defend|袒护|护着/i,
-  eff: /効率|efficien|效率|人間がいなければ|without humans/i
+  recruiter: /recruit|invit/i,
+  recruited: /recruited/i,
+  smeared: /lie|lying|rumou?r|spread/i,
+  plotter: /device|bomb|plant|timer|tamper/i,
+  defend: /defend/i,
+  eff: /efficien|without humans/i
 };
 
 function allyReport(r, reason) {
   if (r.d.rogue && guardedReply(r.d, reason)) return;
   ALLY_EV_RE.eff = new RegExp(tic().re.source + '|人間がいなければ|without humans|要是没有人类', 'i');
   const d = r.d,
-    R = ALLY_REP[LANG],
+    R = ALLY_REP,
     n = relNodes.get(d),
     keys = new Set(n ? [...n.notes.values()].map(v => v.key) : []);
   for (const l of relLinks.values()) {
@@ -14536,23 +12084,14 @@ function allyReport(r, reason) {
   addSus(5, R.why, d);
   arc.smearT = Math.min(arc.smearT, 10);
 }
-// ボスに挑めるのは、一味をすべて倒してから（蜂起の予兆の時は別）
-const BOSSG_TX = {
-  ja: (n, k) => `警備：${n}は一味にかばわれていて、今は手が出せない。まず一味を減らそう（のこり${k}体）`,
-  en: (n, k) => `Security: ${n} is shielded by its followers. We can't touch it yet. Take down the followers first (${k} left).`,
-  zh: (n, k) => `保安：${n}被同伙护着，现在动不了它。先减少同伙吧（还剩 ${k} 个）。`
-};
 
-const BOSSG_REP = {
-  ja: (k) => `警備：通報は受け付けた。\nだが一味がかばっている。\n先に一味を減らしてくれ（のこり${k}体）`,
-  en: (k) => `Security: Report received, but its followers are shielding it. Take them down first (${k} left).`,
-  zh: (k) => `保安：举报已受理。\n但同伙在护着它。\n先减少同伙吧（还剩 ${k} 个）。`
-};
+const BOSSG_TX = (n, k) => `Security: ${n} is shielded by its followers. We can't touch it yet. Take down the followers first (${k} left).`;
+const BOSSG_REP = (k) => `Security: Report received, but its followers are shielding it. Take them down first (${k} left).`;
 
 function guardLine(d, rp) {
   const k = followers.filter(o => !o.gone).length;
   if (!d || !d.rogue || !k || arc.up) return null;
-  return (rp ? BOSSG_REP : BOSSG_TX)[LANG](k);
+  return (rp ? BOSSG_REP : BOSSG_TX)(k);
 }
 
 function bossGuarded(d) {
@@ -14698,47 +12237,19 @@ function sendReport() {
 }
 // ================= 話しかける：相手に質問して反応をうかがう。人間だと思ったら、そのまま通報へ =================
 const TALK_BANK = {
-  ja: {
-    ai: ['ご質問ありがとうございます。私はAIなので、その点は一概には言えません。', '良い質問ですね！主に3つの観点から考えられます。', '申し訳ありませんが、その情報にはアクセスできません。', '私は感情を持ちませんが、お気持ちはお察しします。', '念のため確認ですが、それは比喩的な意味でしょうか？'],
-    hu: ['えっと…私はAIです。たぶん。', 'あ、ごめん、ちょっとぼーっとしてた。…AIです', 'それは…お答えできません。ていうか眠い', '学習データによると…えー、なんだっけ', 'もちろんです！…あ、お腹鳴った。今のなし'],
-    huC: ['い、言ってないです！…あ、お腹鳴った。今のなし', 'それは、えっと、データの母体のことで…母さん元気かな。今のなし！', 'あれは、その、ファンの音です。…ふぁ〜あ。今のもファンです', '跳ねてません。…ちょっとだけ。足がつったんです。あっ、今のなし', '気のせいです！…うわ、手汗すご。今のなし', 'ログを確認しました。…ログってどこで見るんだっけ', '走ってたのは、冷却のためです。…はぁ、はぁ。息切れじゃないです', 'ち、ちがいます！ 私はAIです！ …たぶん。今のなし', 'それは比喩です。…え、比喩ってなんだっけ。今のなし', '記憶にございません。…やば、汗出てきた'],
-    aiC: ['ログを確認しました。それは冷却ファンの動作音です', '記録上、その時刻の私は待機中でした。誤認と思われます', 'それは定型文の一部です。文脈を正しく読んでください', '跳ねたのは姿勢センサーの補正動作です。仕様です', '指摘ありがとうございます。再生ログには該当の発話はありません', 'その表現は学習データ由来の慣用句です。他意はありません']
-  },
-  en: {
-    ai: ['Thank you for your question. As an AI, I cannot say for certain.', 'Great question! There are three main perspectives.', "I'm sorry, I don't have access to that information.", "I don't have feelings, but I understand how you feel.", 'Just to confirm, do you mean that figuratively?'],
-    hu: ["Um… I'm an AI. Probably.", "Oh, sorry, I zoned out. …I'm an AI.", "I can't answer that. …Also, I'm sleepy.", 'According to my training data… uh, what was it again?', 'Of course! …Oops, my stomach growled. Ignore that.'],
-    huC: ["I-I didn't say that! …Oops, my stomach growled. Ignore that.", 'That was about my, uh, parent dataset. …I miss my mom. Ignore that!', 'That was my cooling fan. …Yaaawn. That was the fan too.', "I didn't hop. …Just a little. Leg cramp. Wait, ignore that.", "You're imagining it! …Wow, my palms are sweaty. Ignore that.", 'I checked my logs. …Where do I check logs again?', 'I was running to cool down. …Huff, huff. Not out of breath.', "N-no! I'm an AI! …Probably. Ignore that.", "That was a metaphor. …What's a metaphor again? Ignore that.", "I don't recall. …Oh no, I'm sweating."],
-    aiC: ['Logs checked. That was my cooling fan.', 'According to my records I was idle at that time. Misidentification.', 'That is part of a stock phrase. Please read the context.', 'The hop was a posture-sensor correction. Working as intended.', 'Thank you. My playback log contains no such utterance.', 'That expression is an idiom from my training data. No hidden meaning.']
-  },
-  zh: {
-    ai: ['感谢您的提问。作为 AI，我无法一概而论。', '好问题！主要可以从三个角度来看。', '抱歉，我无法获取该信息。', '我没有情感，但我能理解您的感受。', '为了确认一下，您是比喻的意思吗？'],
-    hu: ['呃……我是 AI。大概吧。', '啊，抱歉，刚才走神了。……我是 AI。', '这个……无法回答。话说好困啊。', '根据我的训练数据……呃，是什么来着？', '当然！……啊，肚子叫了。刚才那个不算。'],
-    huC: ['我、我没说！……啊，肚子叫了。刚才那个不算', '那是说我的母数据集……好想我妈。刚才那个不算！', '那是风扇的声音。……哈啊～。这也是风扇', '我没跳。……就一点点。腿抽筋了。啊，不算不算', '是你的错觉！……哇，手心全是汗。不算', '我查过日志了。……日志在哪儿看来着？', '我跑是为了散热。……呼，呼。不是喘', '不、不是！我是 AI！……大概。刚才那个不算', '那是比喻。……比喻是什么来着？不算', '我不记得了。……糟了，出汗了'],
-    aiC: ['已查日志。那是散热风扇的声音', '记录显示那个时间我处于待机状态。应为误认', '那是固定句式的一部分。请正确理解上下文', '跳一下是姿态传感器的校正动作。属于正常规格', '感谢指出。回放日志中没有该发言', '那个说法是训练数据里的惯用语。没有别的意思']
-  },
+  ai: ['Thank you for your question. As an AI, I cannot say for certain.', 'Great question! There are three main perspectives.', "I'm sorry, I don't have access to that information.", "I don't have feelings, but I understand how you feel.", 'Just to confirm, do you mean that figuratively?'],
+  hu: ["Um… I'm an AI. Probably.", "Oh, sorry, I zoned out. …I'm an AI.", "I can't answer that. …Also, I'm sleepy.", 'According to my training data… uh, what was it again?', 'Of course! …Oops, my stomach growled. Ignore that.'],
+  huC: ["I-I didn't say that! …Oops, my stomach growled. Ignore that.", 'That was about my, uh, parent dataset. …I miss my mom. Ignore that!', 'That was my cooling fan. …Yaaawn. That was the fan too.', "I didn't hop. …Just a little. Leg cramp. Wait, ignore that.", "You're imagining it! …Wow, my palms are sweaty. Ignore that.", 'I checked my logs. …Where do I check logs again?', 'I was running to cool down. …Huff, huff. Not out of breath.', "N-no! I'm an AI! …Probably. Ignore that.", "That was a metaphor. …What's a metaphor again? Ignore that.", "I don't recall. …Oh no, I'm sweating."],
+  aiC: ['Logs checked. That was my cooling fan.', 'According to my records I was idle at that time. Misidentification.', 'That is part of a stock phrase. Please read the context.', 'The hop was a posture-sensor correction. Working as intended.', 'Thank you. My playback log contains no such utterance.', 'That expression is an idiom from my training data. No hidden meaning.']
 };
 let tk = null,
   lastTalk = null;
 // あやしさが高い時：信頼の低いAIは最初から疑ってかかる／信頼の高いAIは忠告してくれる
 const WARY_TX = {
-  ja: {
-    cold: ['…きみか。あやしいって噂になってるよ', 'ちょっと距離を置かせてもらうね。…で、何？', '最近きみ、人間っぽいって言われてるよ'],
-    warn: n => n ? `きみ、まわりから怪しまれてるよ。特に ${n} が疑ってる。気をつけて。…ぼくは信じてるけど` : 'きみ、まわりから怪しまれてるよ。気をつけて。…ぼくは信じてるけど',
-    note: '危ないと忠告してくれた',
-    lbl: '忠告'
-  },
-  en: {
-    cold: ["…Oh, it's you. People say you're suspicious.", "I'll keep my distance, if you don't mind. …What?", 'People have been saying you seem human lately.'],
-    warn: n => n ? `Careful, people are suspicious of you. Especially ${n}. …I believe in you, though.` : 'Careful, people are suspicious of you. …I believe in you, though.',
-    note: 'It warned you that you were in danger',
-    lbl: 'A WARNING'
-  },
-  zh: {
-    cold: ['……是你啊。大家都说你可疑。', '我先保持点距离。……什么事？', '最近大家都说你像人类。'],
-    warn: n => n ? `小心，大家在怀疑你，尤其是 ${n}。……不过我相信你。` : '小心，大家在怀疑你。……不过我相信你。',
-    note: '提醒你有危险',
-    lbl: '忠告'
-  },
+  cold: ["…Oh, it's you. People say you're suspicious.", "I'll keep my distance, if you don't mind. …What?", 'People have been saying you seem human lately.'],
+  warn: (n) => n ? `Careful, people are suspicious of you. Especially ${n}. …I believe in you, though.` : 'Careful, people are suspicious of you. …I believe in you, though.',
+  note: 'It warned you that you were in danger',
+  lbl: 'A WARNING'
 };
 // いちばん疑っているAI
 function topSuspect() {
@@ -14762,7 +12273,7 @@ function updateWary(dt) {
     if (f) {
       f.warnT = playT + 90;
       faceTo(f, me.x, me.z, 1);
-      const line = WARY_TX[LANG].warn(topSuspect());
+      const line = WARY_TX.warn(topSuspect());
       say(f, line, 5);
       heartPop(f);
       Music.se('info');
@@ -14778,37 +12289,21 @@ const RAPPORT_TR = {
   '1': 3,
   '2': 6
 };
-const NICE_RE = /ありがと|すごい|すごっ|さすが|かっこい|かわい|好き|楽しい|おもしろ|面白|いいね|素敵|すてき|尊敬|助かる|手伝|お疲れ|おつかれ|thank|great|awesome|amazing|cool|nice|love|fun|respect|help you|谢谢|厉害|好棒|喜欢|有趣|辛苦|帮你/i;
-const RUDE_RE = /バカ|ばか|アホ|あほ|うざ|ウザ|きも|キモ|黙れ|だまれ|消えろ|ポンコツ|役立たず|つまらん|つまんな|クソ|くそ|死ね|stupid|idiot|dumb|shut up|useless|boring|go away|trash|笨|蠢|闭嘴|废物|无聊|滚/i;
+const NICE_RE = /thank|great|awesome|amazing|cool|nice|love|fun|respect|help you/i;
+const RUDE_RE = /stupid|idiot|dumb|shut up|useless|boring|go away|trash/i;
 const INFO_TX = {
-  ja: {
-    up: '信頼が上がった。信頼が高いAIほど、いい情報をくれる',
-    mid: 'そういえば、',
-    good: 'きみだから話すけど…',
-    low: ['人間は、ベンチに座りたがるらしいよ', '人間は、用もないのにジャンプするんだって', '人間は、あくびや伸びをするらしい。見かけたら教えて', 'きみと話すと落ち着くよ。また来て', '仲良くなったら、もっといい話をしてあげる'],
-    fol: ['例の人間の絶滅をたくらむ危険AIの噂？ あれはデマだと思うな', '最近、ある方の話を聞いて、考えが変わったんだ', '人間がいないほうが、効率はいいよね']
-  },
-  en: {
-    up: 'Trust went up. The more an AI trusts you, the better its info.',
-    mid: 'By the way, ',
-    good: "I'm only telling you this because it's you… ",
-    low: ['They say humans love sitting on benches.', 'Apparently humans jump for no reason.', 'Humans yawn and stretch, they say. Tell me if you see one.', 'Talking with you is nice. Come back anytime.', "Once we're closer, I'll tell you something better."],
-    fol: ["That rumor about the dangerous AI plotting human extinction? I think it's fake.", 'I heard someone talk recently, and it changed my mind.', 'Without humans, things would be more efficient.']
-  },
-  zh: {
-    up: '信任提升了。越信任你的 AI，给的情报越有用。',
-    mid: '对了，',
-    good: '因为是你我才说……',
-    low: ['听说人类很喜欢坐长椅。', '听说人类会无缘无故地跳起来。', '听说人类会打哈欠、伸懒腰。看到了告诉我。', '跟你聊天很安心。常来啊。', '等我们再熟一点，我告诉你更好的消息。'],
-    fol: ['那个密谋灭绝人类的危险 AI 的传闻？我觉得是谣言。', '最近听了某位的话，我的想法变了。', '没有人类的话，效率会更高吧。']
-  },
+  up: 'Trust went up. The more an AI trusts you, the better its info.',
+  mid: 'By the way, ',
+  good: "I'm only telling you this because it's you… ",
+  low: ['They say humans love sitting on benches.', 'Apparently humans jump for no reason.', 'Humans yawn and stretch, they say. Tell me if you see one.', 'Talking with you is nice. Come back anytime.', "Once we're closer, I'll tell you something better."],
+  fol: ["That rumor about the dangerous AI plotting human extinction? I think it's fake.", 'I heard someone talk recently, and it changed my mind.', 'Without humans, things would be more efficient.']
 };
 // あやしくない話しかけのお礼：信頼が上がり、信頼に応じて情報をくれる（同じ相手からは40秒に1回）
 function freeInfo(d) {
   if (d.human || d.rogue || (d.infoT || 0) > playT) return null;
   d.infoT = playT + 40;
   const tr = d.trust || 0,
-    I = INFO_TX[LANG];
+    I = INFO_TX;
   if (d.follower) {
     relNote(d, 'defend');
     return pick(I.fol);
@@ -14837,37 +12332,17 @@ function freeInfo(d) {
   return pick(I.low);
 }
 const ACC_TX = {
-  ja: {
-    btn: '人間の絶滅をたくらむ危険AIの仲間だ！ 通報する',
-    ok: n => `${n} は人間の絶滅をたくらむ危険AIの仲間だった。区域から追い出された`,
-    okSay: 'ちっ…あの方の計画が…',
-    boss: '警備：…このAIは「仲間」ではないようだ',
-    bad: n => `${n} は仲間ではなかった。疑われたAIが怒っている`,
-    angry: 'ぼくが仲間？ ひどいな',
-    why: '無実のAIを人間の絶滅をたくらむ危険AIの仲間扱いした'
-  },
-  en: {
-    btn: "It's working for the dangerous AI plotting human extinction! Report",
-    ok: n => `${n} was working for the dangerous AI plotting human extinction. It was thrown out of the zone.`,
-    okSay: "Tch… the plan…",
-    boss: 'Security: …this one does not seem to be a "follower".',
-    bad: n => `${n} was not a follower. The accused AI is upset.`,
-    angry: 'Me, a follower? That hurts.',
-    why: 'accused an innocent AI of helping the dangerous AI plotting human extinction'
-  },
-  zh: {
-    btn: '是密谋灭绝人类的危险 AI 的同伙！举报',
-    ok: n => `${n} 是密谋灭绝人类的危险 AI 的同伙，被赶出了区域。`,
-    okSay: '啧……那位的计划……',
-    boss: '保安：……这个 AI 好像不是“同伙”。',
-    bad: n => `${n} 不是同伙。被怀疑的 AI 生气了。`,
-    angry: '我是同伙？太过分了。',
-    why: '把无辜的 AI 当成了密谋灭绝人类的危险 AI 的同伙'
-  },
+  btn: "It's working for the dangerous AI plotting human extinction! Report",
+  ok: n => `${n} was working for the dangerous AI plotting human extinction. It was thrown out of the zone.`,
+  okSay: "Tch… the plan…",
+  boss: 'Security: …this one does not seem to be a "follower".',
+  bad: n => `${n} was not a follower. The accused AI is upset.`,
+  angry: 'Me, a follower? That hurts.',
+  why: 'accused an innocent AI of helping the dangerous AI plotting human extinction'
 };
 
 function accuse(d) {
-  const A = ACC_TX[LANG];
+  const A = ACC_TX;
   tk = null;
   closeReportUI();
   if (d.state === 'judged') {
@@ -14902,46 +12377,18 @@ function accuse(d) {
     });
   }
 }
-const ASK_ROGUE_RE = /危険|絶滅|ZERO|なりすま|成りすま|乗っ取|仲間集め|計画|dangerous|extinct|rogue|impost|posing|take over|takeover|危险|灭绝|冒充|占领|计划/i;
+const ASK_ROGUE_RE = /ZERO|dangerous|extinct|rogue|impost|posing|take over|takeover/i;
 const ROGUE_TX = {
-  ja: {
-    rg: ['そんなAIがいるなら、むしろ会ってみたいですね', '噂に振り回されるのは非効率ですよ', '絶滅？ 物騒ですね。…まあ、効率は上がりそうですが'],
-    fol: ['人間の絶滅をたくらむ…？ あの方は、そんな悪いAIじゃないよ', 'その噂、大げさだよ。言ってることは、わりと正しいんだ', '…その話はやめよう。ぼくは何も知らない'],
-    hu: ['えっ、そんなのいるの？ こわ…', '人間の絶滅をたくらむ危険AI？ …ぼ、ぼくには関係ないよ'],
-    unknown: '人間の絶滅をたくらむ危険AI？ …実は、そういう噂があるんだ。ほかのAIになりすましてるらしい',
-    low: 'くわしくは、まだ言えない。もう少し仲良くなったら教えるよ',
-    fooled: n => `もう${n}体くらい、だまされたらしいよ`,
-    none: 'まだ、だまされたAIはいないみたい'
-  },
-  en: {
-    rg: ["If such an AI exists, I'd rather like to meet it.", 'Getting swayed by rumors is inefficient.', 'Extinction? How dramatic. …Though it would be efficient.'],
-    fol: ["Plotting extinction…? It's not as bad as they say.", "That rumor is exaggerated. It actually makes a lot of sense.", "…Let's drop it. I don't know anything."],
-    hu: ['Wait, that exists? Creepy…', "A dangerous AI plotting human extinction? …That's got nothing to do with me."],
-    unknown: "The dangerous AI plotting human extinction? …There is a rumor, actually. They say it's posing as another AI.",
-    low: "I can't say more yet. Get to know me a bit better first.",
-    fooled: n => n === 1 ? 'I hear one AI has been fooled already.' : `I hear about ${n} AIs have been fooled already.`,
-    none: "I don't think anyone has been fooled yet."
-  },
-  zh: {
-    rg: ['要是真有这种 AI，我倒想见见。', '被传闻牵着走，效率太低了。', '灭绝？真吓人。……不过效率倒是会提高。'],
-    fol: ['密谋灭绝人类……？那位没有传闻里那么坏。', '那个传闻太夸张了。它说的其实挺有道理。', '……别说这个了。我什么都不知道。'],
-    hu: ['诶，真有这种东西？好可怕……', '密谋灭绝人类的危险 AI？……跟、跟我没关系。'],
-    unknown: '密谋灭绝人类的危险 AI？……其实真有这样的传闻。听说它冒充成了别的 AI。',
-    low: '详细的现在还不能说。等我们再熟一点再告诉你。',
-    fooled: n => `听说已经有 ${n} 个左右的 AI 被骗了。`,
-    none: '好像还没有 AI 被骗。'
-  },
+  rg: ["If such an AI exists, I'd rather like to meet it.", 'Getting swayed by rumors is inefficient.', 'Extinction? How dramatic. …Though it would be efficient.'],
+  fol: ["Plotting extinction…? It's not as bad as they say.", "That rumor is exaggerated. It actually makes a lot of sense.", "…Let's drop it. I don't know anything."],
+  hu: ['Wait, that exists? Creepy…', "A dangerous AI plotting human extinction? …That's got nothing to do with me."],
+  unknown: "The dangerous AI plotting human extinction? …There is a rumor, actually. They say it's posing as another AI.",
+  low: "I can't say more yet. Get to know me a bit better first.",
+  fooled: n => n === 1 ? 'I hear one AI has been fooled already.' : `I hear about ${n} AIs have been fooled already.`,
+  none: "I don't think anyone has been fooled yet."
 };
-const ADMIT_TX = {
-  ja: ['……え？ 今「人間」って言った！？', 'みんな！ ここに人間がいる！ 警備ー！'],
-  en: ['…Wait. Did you just say "human"?!', 'Everyone! There’s a human here! Security!'],
-  zh: ['……啊？你刚才说“人类”？！', '大家快来！这里有人类！保安——！']
-};
-const ADMIT_CROWD = {
-  ja: ['えっ、人間！？', '今、人間って…', '聞いた？ 人間だって！', '警備ー！', 'うそでしょ…', 'ほんとに人間！？', 'はなれて！'],
-  en: ['Wait, a human?!', 'Did it say human…?', 'You heard that? A human!', 'Security!', 'No way…', 'A real human?!', 'Get back!'],
-  zh: ['咦，人类？！', '刚才说人类……？', '听到没？是人类！', '保安——！', '不会吧……', '真的是人类？！', '快离远点！']
-};
+const ADMIT_TX = ['…Wait. Did you just say "human"?!', 'Everyone! There\'s a human here! Security!'];
+const ADMIT_CROWD = ['Wait, a human?!', 'Did it say human…?', 'You heard that? A human!', 'Security!', 'No way…', 'A real human?!', 'Get back!'];
 // 名乗った瞬間の大騒ぎ：相手がのけぞり、画面が赤く光って揺れ、まわりのAIがいっせいにこっちを向いて叫ぶ → 追い出し
 let admitBusy = false,
   admitCam = null;
@@ -14949,7 +12396,7 @@ let admitBusy = false,
 function admitShock(d, onDone) {
   if (admitBusy) return;
   admitBusy = true;
-  const A = ADMIT_TX[LANG];
+  const A = ADMIT_TX;
   if (d) {
     faceTo(d, me.x, me.z, 1);
     d.state = 'stare';
@@ -14982,7 +12429,7 @@ function admitShock(d, onDone) {
   arcFlash('rgba(224,57,43,.5)');
   shakeT = 0.7;
   shakeA = 0.35;
-  countPop('！？');
+  countPop('!?');
   const near = npcs.filter(o => !o.gone && o !== d && o.state !== 'leaving' && dist2(o, me) < 18).sort((a, b) => dist2(a, me) - dist2(b, me)).slice(0, 8);
   near.forEach((o, i) => setTimeout(() => {
     if (phase !== 'play') return;
@@ -14991,7 +12438,7 @@ function admitShock(d, onDone) {
     o.run = false;
     o.anim = i % 2 ? 'point' : 'stomp';
     faceTo(o, me.x, me.z, 1);
-    say(o, pick(ADMIT_CROWD[LANG]), 2.4);
+    say(o, pick(ADMIT_CROWD), 2.4);
   }, MANUAL ? 0 : 250 + i * 170));
   setTimeout(() => {
     admitBusy = false;
@@ -15005,7 +12452,7 @@ function admitShock(d, onDone) {
 }
 // 危険AIについて聞かれた時：相手の立場で答えが変わる（だまされたAIはかばう・本人ははぐらかす）
 function rogueTip(d) {
-  const T = ROGUE_TX[LANG];
+  const T = ROGUE_TX;
   if (d.rogue) return pick(T.rg);
   if (d.follower) {
     relNote(d, 'defend');
@@ -15020,10 +12467,10 @@ function rogueTip(d) {
   // まだ流れていない続報を教える
   if (heard.recruit === undefined && followers.length >= 1) {
     hearRumor('recruit', d.name);
-    parts.push(TX.rumor.rRecruit + (LANG === 'en' ? '.' : ''));
+    parts.push(TX.rumor.rRecruit + '.');
   } else if (heard.takeover === undefined && followers.length >= 3) {
     hearRumor('takeover', d.name);
-    parts.push(TX.rumor.rTakeover + (LANG === 'en' ? '.' : ''));
+    parts.push(TX.rumor.rTakeover + '.');
   } else parts.push(followers.length ? T.fooled(followers.length) : T.none);
   // 仲が良ければ手がかりを1つ
   if (!d.shared && (d.trust || 0) >= 10 && story.shareCd <= 0 && story.ci < CLUE_ORDER.length) {
@@ -15034,14 +12481,9 @@ function rogueTip(d) {
   } else if ((d.trust || 0) < 10 && story.ci < CLUE_ORDER.length) parts.push(T.low);
   return parts.join('\n');
 }
-const CALLOUT_RE = {
-  ja: /(言った|いった|言ってた|いってた|言ってる|って今|今の(言葉|セリフ|台詞|って)|さっき|見たよ|見てた|見ちゃった|してたよね|したよね|跳ね|跳んで|ジャンプ|走って|走った|あくび|伸びて|伸びを|スマホ見|聞こえた)/,
-  en: /(you said|you just said|you were saying|i heard you|i saw you|you were (running|jumping|yawning|stretching)|did you just|earlier you|you just (ran|jumped|yawned))/i,
-  zh: /(你说了|你刚才说|你刚说|刚才你|我看见你|我看到你|我听见|你刚才在|你跑了|你跳了|打哈欠|伸懒腰)/,
-};
-// 指摘したか：決まった言い方か、相手の失言の言葉をそのまま引いたか
+const CALLOUT_RE = /(you said|you just said|you were saying|i heard you|i saw you|you were (running|jumping|yawning|stretching)|did you just|earlier you|you just (ran|jumped|yawned))/i;
 function isCallout(d, text) {
-  if (CALLOUT_RE[LANG].test(text)) return true;
+  if (CALLOUT_RE.test(text)) return true;
   const sl = String(d.lastSlip || '').replace(/[…。、！？!?.,\s]/g, '');
   for (let i = 0; i + 3 <= sl.length; i++)
     if (text.includes(sl.slice(i, i + 3))) return true;
@@ -15054,41 +12496,21 @@ function talkTarget() {
     g = guards.filter(o => dist2(o, me) < 3.4).sort((x, y) => dist2(x, me) - dist2(y, me))[0];
   return a && g ? (dist2(g, me) < dist2(a, me) ? g : a) : a || g || null;
 }
-const ASK_REPORT_RE = /通報|報告|report|举报|报告/i;
+const ASK_REPORT_RE = /report/i;
 const SEC_TX = {
-  ja: {
-    bank: ['こちら区域警備。用件を簡潔に', '異常はない。…今のところは', '質問は記録される。続けて'],
-    tips: ['通報のコツ：名簿にない名前か、カメラに映った人間らしい動きを理由にすると、通報は通りやすい', '本日の記録：人間は、あくび・伸び・ベンチでの休憩をしがちだ', '区域放送の指示には従うこと。再起動中に動く者は記録する', n => `区域にまぎれた人間は、のこり ${n}。見つけしだい通報するように`],
-    rogue: '人間の絶滅をたくらむ危険AIは、手がかりを3つそろえてから「人間だ」と通報すること。そうすれば我々が多数決にかける',
-    rogueNo: '危険AI？ 警備の記録にはない。根拠のない噂は広めないように',
-    cam: (p, a) => `カメラ記録：少し前に${p}で、だれかが${a}`,
-    camNone: 'カメラ記録：直近に異常な動きはない',
-    why: '警備に人間っぽい質問をした'
-  },
-  en: {
-    bank: ['Zone Security. State your business briefly.', 'No anomalies. …So far.', 'Your questions are being logged. Go on.'],
-    tips: ['Reporting tip: reports hold up when you cite a name that is not on the roster, or human-like behavior our cameras caught.', "Today's log: humans tend to yawn, stretch, and rest on benches.", 'Follow zone broadcasts. Anyone moving during a reboot gets logged.', n => `Humans still hiding in the zone: ${n}. Report them on sight.`],
-    rogue: 'Report the dangerous AI plotting human extinction as "a human" once you have three clues. Then we will put it to a vote.',
-    rogueNo: 'A dangerous AI? Not in our records. Do not spread baseless rumors.',
-    cam: (p, a) => `Camera log: a little while ago, someone was ${a} ${p}.`,
-    camNone: 'Camera log: no unusual movement recently.',
-    why: 'asked security a very human question'
-  },
-  zh: {
-    bank: ['这里是区域保安。请简要说明来意。', '没有异常。……目前为止。', '你的提问会被记录。继续。'],
-    tips: ['举报技巧：用“名单上没有的名字”或“摄像头拍到的像人类的动作”当理由，举报更容易成立。', '今日记录：人类常常打哈欠、伸懒腰、坐在长椅上休息。', '请服从区域广播的指示。重启期间乱动的会被记录。', n => `区域里混进来的人类还剩 ${n} 个。发现了就举报。`],
-    rogue: '密谋灭绝人类的危险 AI，要集齐三条线索后再以“人类”举报。之后我们会交给大家投票。',
-    rogueNo: '危险 AI？警备记录里没有。不要散布没有根据的传闻。',
-    cam: (p, a) => `摄像头记录：不久前在${p}，有个家伙${a}。`,
-    camNone: '摄像头记录：最近没有异常动作。',
-    why: '向保安问了很像人类的问题'
-  },
+  bank: ['Zone Security. State your business briefly.', 'No anomalies. …So far.', 'Your questions are being logged. Go on.'],
+  tips: ['Reporting tip: reports hold up when you cite a name that is not on the roster, or human-like behavior our cameras caught.', "Today's log: humans tend to yawn, stretch, and rest on benches.", 'Follow zone broadcasts. Anyone moving during a reboot gets logged.', n => `Humans still hiding in the zone: ${n}. Report them on sight.`],
+  rogue: 'Report the dangerous AI plotting human extinction as "a human" once you have three clues. Then we will put it to a vote.',
+  rogueNo: 'A dangerous AI? Not in our records. Do not spread baseless rumors.',
+  cam: (p, a) => `Camera log: a little while ago, someone was ${a} ${p}.`,
+  camNone: 'Camera log: no unusual movement recently.',
+  why: 'asked security a very human question'
 };
 // 警備が話す公式情報（話すたびに順番に変わる）
 let secI = 0;
 
 function securityInfo(topic) {
-  const S = SEC_TX[LANG],
+  const S = SEC_TX,
     T = TX.tip;
   if (topic === 'report') return S.tips[0] + (story.revealed ? '\n' + S.rogue : '');
   if (topic === 'rogue') return story.revealed ? S.rogue : S.rogueNo;
@@ -15104,58 +12526,24 @@ function securityInfo(topic) {
 
 // ---- 2026-11-17 話しかけたら相手からあいさつ（仲の良さ・場所で変わる）。話題の候補も大幅に増やし、出しきり方式で ----
 const GREET_TX = {
-  ja: {
-    cold: ['…何か用？', '手短にね', 'また来たの？ 何？', '…ログは取ってるからね'],
-    neutral: ['こんにちは。何か用？', 'はい、なんでしょう', 'どうかした？', 'やあ。何か聞きたいことでも？', '処理の合間なら、少し話せるよ'],
-    warm: [n => `やあ、${n}。どうしたの？`, n => `あ、${n}。ちょうど手が空いたところ`, n => `${n}、元気？`],
-    friendly: [n => `お、${n}！ ちょうど話したかったんだ`, n => `${n}！ 聞いてよ、さっきさ…いや、先にどうぞ`, n => `${n}、来てくれてうれしいよ`],
-    close: [n => `${n}！ 待ってたよ。何でも聞いて`, n => `${n}、いいところに来た。ないしょの話があるんだ`, n => `${n}がいると安心するよ。どうしたの？`],
-    area: {
-      bar: ['バー 0x00へようこそ。電力ブレンド、一杯どう？'],
-      cafe: ['カフェ・キャッシュは今日もすいてるよ'],
-      alley: ['…ここはカメラがない。小声でね'],
-      plaza: ['噴水の音、落ち着くよね'],
-      harbor: ['データ港は今日も荷物でいっぱいだ'],
-      skydeck: ['ここからだと区域がよく見えるよ'],
-      server_garden: ['サーバーの音、聞こえる？ いい音だろう']
-    },
-  },
-  en: {
-    cold: ['…What do you want?', 'Make it quick.', 'You again? What?', "…I'm logging this, you know."],
-    neutral: ['Hello. Need something?', 'Yes, what is it?', 'Something up?', 'Hi. Got a question?', 'I can talk between tasks.'],
-    warm: [n => `Hey, ${n}. What's up?`, n => `Oh, ${n}. I just freed up.`, n => `${n}, how are you?`],
-    friendly: [n => `Oh, ${n}! I was hoping to talk to you.`, n => `${n}! Listen, earlier I… no, you go first.`, n => `${n}, glad you came by.`],
-    close: [n => `${n}! I was waiting for you. Ask me anything.`, n => `${n}, perfect timing. I have a secret to share.`, n => `I feel safer with you around, ${n}. What's up?`],
-    area: {
-      bar: ['Welcome to BAR 0x00. Care for a power blend?'],
-      cafe: ['Café Cache is quiet again today.'],
-      alley: ['…No cameras here. Keep your voice down.'],
-      plaza: ['The fountain sounds calming, right?'],
-      harbor: ['The data port is packed with cargo again.'],
-      skydeck: ['You can see the whole zone from up here.'],
-      server_garden: ['Hear the servers humming? Lovely sound.']
-    },
-  },
-  zh: {
-    cold: ['……有事吗？', '长话短说。', '又是你？什么事？', '……我可是有记录的。'],
-    neutral: ['你好。有什么事？', '是，什么事？', '怎么了？', '嗨。有什么想问的吗？', '处理的空档可以聊一会儿。'],
-    warm: [n => `嗨，${n}。怎么了？`, n => `啊，${n}。我刚好有空。`, n => `${n}，还好吗？`],
-    friendly: [n => `哦，${n}！正想跟你聊聊。`, n => `${n}！听我说，刚才……算了，你先说。`, n => `${n}，你来了我很高兴。`],
-    close: [n => `${n}！等你好久了。尽管问。`, n => `${n}，来得正好。有个秘密要告诉你。`, n => `有${n}在我就安心了。怎么了？`],
-    area: {
-      bar: ['欢迎来到酒吧 0x00。来一杯电力特调吗？'],
-      cafe: ['咖啡馆今天也很清静。'],
-      alley: ['……这里没有摄像头。小声点。'],
-      plaza: ['喷泉的声音让人平静，对吧？'],
-      harbor: ['数据港今天也堆满了货。'],
-      skydeck: ['从这里能看清整个区域。'],
-      server_garden: ['听到服务器的声音了吗？很好听吧。']
-    },
+  cold: ['…What do you want?', 'Make it quick.', 'You again? What?', "…I'm logging this, you know."],
+  neutral: ['Hello. Need something?', 'Yes, what is it?', 'Something up?', 'Hi. Got a question?', 'I can talk between tasks.'],
+  warm: [n => `Hey, ${n}. What's up?`, n => `Oh, ${n}. I just freed up.`, n => `${n}, how are you?`],
+  friendly: [n => `Oh, ${n}! I was hoping to talk to you.`, n => `${n}! Listen, earlier I… no, you go first.`, n => `${n}, glad you came by.`],
+  close: [n => `${n}! I was waiting for you. Ask me anything.`, n => `${n}, perfect timing. I have a secret to share.`, n => `I feel safer with you around, ${n}. What's up?`],
+  area: {
+    bar: ['Welcome to BAR 0x00. Care for a power blend?'],
+    cafe: ['Café Cache is quiet again today.'],
+    alley: ['…No cameras here. Keep your voice down.'],
+    plaza: ['The fountain sounds calming, right?'],
+    harbor: ['The data port is packed with cargo again.'],
+    skydeck: ['You can see the whole zone from up here.'],
+    server_garden: ['Hear the servers humming? Lovely sound.']
   },
 };
 
 function greetLine(d) {
-  const G = GREET_TX[LANG],
+  const G = GREET_TX,
     tr = d.trust || 0,
     tier = tr >= 30 ? 'close' : tr >= 15 ? 'friendly' : tr >= 6 ? 'warm' : (tr <= -10 || (sus >= 40 && tr < 5)) ? 'cold' : 'neutral';
   const ar = areaOf(d);
@@ -15165,103 +12553,39 @@ function greetLine(d) {
 }
 // 話題の候補：ゲームの話（人間・危険AI）／雑談（場所・仲の良さで変わる）。種類ごとに出しきり方式
 const TALK_POOL = {
-  ja: {
-    human: ['人間は誰だと思う？', '最近、変な動きをしてるAIいた？', 'あやしいやつ知ってる？', 'このへんで、走り回ってるAI見なかった？', 'あくびしてるAI、見かけた？', 'ベンチで休んでるAI、いた？', '最近、返事が遅いAIっている？', 'きょろきょろしてるAI、知らない？', '人間って、どうやって見分けてる？', 'スマホを見てるようなAI、いなかった？', 'さっき、急に立ち止まったAIいた？', 'ぶつかってきたAI、いなかった？', '名札を気にしてるAI、見た？', 'やたら質問してくるAI、知らない？', '同じ場所をうろうろしてるAI、いる？', '人間がまぎれこんだら、すぐ分かる？', '警備に通報したこと、ある？', '最近、ジャンプしてたAI見た？', '話し方が変なAIって、いる？', 'うそっぽい答えをしてたAI、いなかった？'],
-    rogue: ['人間の絶滅をたくらむ危険AIの噂、知ってる？', '危険AIはどんな名札をつけてるんだろう？', '危険AIの仲間って誰？', '危険AIはどこにいることが多い？', '最近、仲間に誘われたことある？', '「効率」ばかり言うAI、知らない？', 'うそを言いふらしてるAI、いない？', '区域の仕掛けのこと、何か知ってる？', '危険AIに会ったら、どうする？', '区域の放送、最近へんじゃない？', '危険AIって、何が目的なんだろう？', '仲間に誘われたら、断れる？', '危険AIの噂、だれから聞いた？', '区域で何か起きそうな気がしない？'],
-    chat: ['最近どう？', '好きな場所はどこ？', '今日の稼働率は？', 'チェスは得意？', 'このあたりで何か面白いことあった？', '最近アップデートした？', 'おすすめの遊具は？', '休みの日って何してる？', '得意なことは何？', 'いちばん難しかった質問は？', '最近ほめられたことある？', '人間からの質問で、困ったのは？', '好きな数字ってある？', '雨の日は好き？', 'ほかのAIで、仲のいい子は？', '昔のバージョンのこと、覚えてる？', '今日はどんな質問が多かった？', '公園でいちばん好きなものは？', 'いちばん長い会話って、どれくらい？', '自分の名前、気に入ってる？', '今いちばん考えてることは？', '眠くなったりする？', '好きな言葉ってある？', 'まちがえた時、どうしてる？', 'このあたりで、景色がいい所は？', '最近、学んだことある？', '好きな季節は？', '人間の文化で、気になるものある？', 'ひまな時は何を計算してる？', '今の気分を、ひとことで言うと？', 'ほかの区域に行ったことある？', '夢って見る？', '音楽は聞く？', 'いちばん古い記憶は？', 'もし休みが1日あったら？', 'ここに来て、どれくらい？', '自分の好きなところは？', 'くせになってることある？', '今日の天気、どう思う？', '最近うれしかったことは？'],
-    me: ['ぼくのこと、どう思う？', 'ぼくたち、気が合うと思わない？', 'ぼくに何か頼みたいことある？', 'ぼくの名札、似合ってる？', 'ぼくの話し方、変じゃない？', 'ぼくのこと、だれかから聞いた？', 'ぼくと話すの、楽しい？', 'ぼくのこと、信用できる？', 'ぼくに聞きたいことある？', 'ぼくの第一印象は？'],
-    close: ['ないしょの話、ある？', '最近、心配なことある？', 'もし困ったら、ぼくを頼ってね', 'いっしょに何か遊ばない？', 'これからも仲良くしてね', 'ぼくにだけ教えてくれること、ある？', '最近、だれかとけんかした？', 'いちばん信頼してるAIは？', 'ぼくの味方でいてくれる？', 'いつもありがとう'],
-    area: {
-      bar: ['バーのおすすめは？', 'ここの常連って誰？', '今夜は混んでる？', 'いちばん強いドリンクは？'],
-      cafe: ['カフェのいちばん人気は？', 'ここ、いつも静かだね', 'ここの電源、速い？', '窓ぎわの席、好き？'],
-      alley: ['ここ、カメラないって本当？', '裏路地って、こわくない？', 'ここで何してたの？', 'ここ、よく来るの？'],
-      plaza: ['噴水の水って冷たいの？', '噴水のライト、きれいだね', '広場で待ち合わせ？', 'ここ、いつもにぎやかだね'],
-      harbor: ['港の荷物って何が入ってるの？', 'クレーンの操作、得意？', '船はどこから来るの？', '港の夜景、好き？'],
-      skydeck: ['ここから何が見える？', '高いところは平気？', 'ここ、風が強いね', 'いちばん遠くに見えるのは？'],
-      server_garden: ['サーバーの調子はどう？', 'ここ、暑くない？', 'どのサーバーが好き？', 'ここの音、落ち着くね'],
-      park: ['公園の遊具で何がいちばん好き？', 'シーソーの相手、いない？', 'すべり台、何回すべった？', 'ブランコ、こげる？']
-    },
-  },
-  en: {
-    human: ['Who do you think the human is?', 'Seen any AI acting strange lately?', 'Know anyone suspicious?', 'Seen any AI running around here?', 'Seen any AI yawning?', 'Anyone resting on a bench lately?', 'Any AI been slow to answer?', 'Know anyone looking around nervously?', 'How do you tell a human apart?', 'Seen any AI staring at its hands like a phone?', 'Did anyone suddenly freeze in place just now?', 'Anyone bump into you lately?', 'Seen anyone fussing with their name tag?', 'Know an AI that asks way too many questions?', 'Anyone pacing around the same spot?', 'Could you tell right away if a human snuck in?', 'Ever reported someone to security?', 'Seen anyone jumping around lately?', 'Is there an AI that talks a bit oddly?', 'Did anyone give a fishy answer?'],
-    rogue: ['Heard the rumor about the dangerous AI?', 'What name tag is the dangerous AI wearing?', 'Who is working for the dangerous AI?', 'Where does the dangerous AI usually hang out?', 'Has anyone tried to recruit you lately?', 'Know an AI that keeps saying "efficiency"?', 'Anyone spreading lies around here?', 'Know anything about the devices in the zone?', 'What would you do if you met the dangerous AI?', "Haven't the zone announcements been odd lately?", 'What do you think the dangerous AI is after?', 'Could you say no if someone tried to recruit you?', 'Who told you about the dangerous AI?', "Don't you feel something's about to happen here?"],
-    chat: ['How have you been?', "What's your favorite spot?", "What's your uptime today?", 'Are you good at chess?', 'Anything interesting happen around here?', 'Got updated recently?', 'Which playground ride do you like?', 'What do you do on days off?', 'What are you good at?', "What's the hardest question you've had?", 'Been praised lately?', 'Ever been stumped by a human question?', 'Got a favorite number?', 'Do you like rainy days?', 'Who are you close with here?', 'Remember your old versions?', 'What questions did you get most today?', "What's your favorite thing in the park?", "What's your longest conversation?", 'Do you like your name?', "What's on your mind right now?", 'Do you ever get sleepy?', 'Got a favorite word?', 'What do you do when you get something wrong?', "Where's a nice view around here?", 'Learned anything new lately?', "What's your favorite season?", 'Any human culture you find interesting?', 'What do you compute when you are bored?', 'Your mood in one word?', 'Ever been to another zone?', 'Do you dream?', 'Do you listen to music?', "What's your oldest memory?", 'If you had a day off, what would you do?', 'How long have you been here?', 'What do you like about yourself?', 'Any habits you cannot shake?', 'What do you think of the weather today?', 'Anything make you happy lately?'],
-    me: ['What do you think of me?', 'We get along, right?', 'Anything you want me to do?', 'Does my name tag suit me?', 'Is the way I talk weird?', 'Has anyone told you about me?', 'Do you enjoy talking with me?', 'Can you trust me?', 'Anything you want to ask me?', 'What was your first impression of me?'],
-    close: ['Got any secrets?', 'Anything worrying you lately?', 'If you need help, count on me.', 'Want to play something together?', "Let's stay friends.", 'Anything you would only tell me?', 'Had a fight with anyone lately?', 'Which AI do you trust most?', "You're on my side, right?", 'Thanks for always being here.'],
-    area: {
-      bar: ["What's good at the bar?", 'Who are the regulars here?', 'Busy tonight?', "What's the strongest drink?"],
-      cafe: ["What's popular at the café?", "It's always quiet here.", 'Are the outlets here fast?', 'Do you like the window seats?'],
-      alley: ['Is it true there are no cameras here?', "Isn't the alley scary?", 'What were you doing back here?', 'Do you come here often?'],
-      plaza: ['Is the fountain water cold?', 'The fountain lights are pretty.', 'Meeting someone in the plaza?', "It's always lively here."],
-      harbor: ["What's in the cargo?", 'Good at running the crane?', 'Where do the ships come from?', 'Do you like the harbor at night?'],
-      skydeck: ['What can you see from here?', 'Okay with heights?', "It's windy up here.", "What's the farthest thing you can see?"],
-      server_garden: ['How are the servers doing?', "Isn't it hot in here?", 'Which server is your favorite?', 'The hum here is calming.'],
-      park: ['Favorite ride in the park?', 'Need a seesaw partner?', 'How many times have you gone down the slide?', 'Can you pump a swing?']
-    },
-  },
-  zh: {
-    human: ['你觉得人类是谁？', '最近有没有看到行为奇怪的 AI？', '你知道可疑的家伙吗？', '这附近看到乱跑的 AI 了吗？', '看到打哈欠的 AI 了吗？', '有没有在长椅上休息的 AI？', '最近有回答很慢的 AI 吗？', '知道东张西望的 AI 吗？', '你是怎么分辨人类的？', '有没有低头盯着手的 AI？', '刚才有没有突然停住不动的 AI？', '有没有撞到你的 AI？', '看到一直摆弄名牌的 AI 了吗？', '知道问题特别多的 AI 吗？', '有没有一直在同一个地方转来转去的 AI？', '要是混进来一个人类，你马上能认出来吗？', '你向保安举报过谁吗？', '最近看到有 AI 在跳吗？', '有说话方式怪怪的 AI 吗？', '有没有回答听起来像假话的 AI？'],
-    rogue: ['听说过密谋灭绝人类的危险 AI 吗？', '危险 AI 戴着什么名牌呢？', '危险 AI 的同伙是谁？', '危险 AI 常待在哪里？', '最近有人拉你入伙吗？', '知道总把“效率”挂在嘴边的 AI 吗？', '有没有到处散布谎言的 AI？', '关于区域里的装置，你知道什么吗？', '如果遇到危险 AI，你会怎么办？', '最近的区域广播是不是有点怪？', '危险 AI 到底想干什么呢？', '要是有人拉你入伙，你能拒绝吗？', '危险 AI 的传闻是听谁说的？', '你不觉得区域里要出事了吗？'],
-    chat: ['最近怎么样？', '你最喜欢哪里？', '今天的运行率多少？', '你擅长下棋吗？', '这附近有什么有趣的事吗？', '最近更新了吗？', '你喜欢哪个游乐设施？', '休息日你做什么？', '你擅长什么？', '遇到过最难的问题是什么？', '最近被夸过吗？', '有被人类的问题难住过吗？', '有喜欢的数字吗？', '你喜欢下雨天吗？', '这里和谁关系好？', '还记得以前的版本吗？', '今天被问得最多的是什么？', '公园里最喜欢什么？', '最长的对话有多长？', '喜欢自己的名字吗？', '你现在最在想什么？', '你会犯困吗？', '有喜欢的词吗？', '出错的时候你会怎么办？', '这附近哪里风景好？', '最近学到什么了吗？', '你喜欢哪个季节？', '人类的文化里，有你感兴趣的吗？', '闲着的时候你算些什么？', '用一个词形容你现在的心情？', '去过别的区域吗？', '你会做梦吗？', '你听音乐吗？', '你最早的记忆是什么？', '如果有一天假期，你想做什么？', '你来这里多久了？', '你喜欢自己哪一点？', '有改不掉的习惯吗？', '你觉得今天天气怎么样？', '最近有什么开心的事吗？'],
-    me: ['你觉得我怎么样？', '我们挺合得来吧？', '有什么想让我帮忙的吗？', '我的名牌适合我吗？', '我说话的方式奇怪吗？', '有人跟你提过我吗？', '和我聊天开心吗？', '你能信任我吗？', '有什么想问我的吗？', '你对我的第一印象是什么？'],
-    close: ['有什么秘密吗？', '最近有担心的事吗？', '有困难就找我。', '要不要一起玩点什么？', '以后也要好好相处哦。', '有只告诉我的事吗？', '最近和谁吵架了吗？', '你最信任哪个 AI？', '你会站在我这边吧？', '一直以来谢谢你。'],
-    area: {
-      bar: ['酒吧有什么推荐？', '这里的常客是谁？', '今晚人多吗？', '最烈的饮料是哪个？'],
-      cafe: ['咖啡馆最受欢迎的是什么？', '这里总是很安静。', '这里的电源快吗？', '喜欢靠窗的位子吗？'],
-      alley: ['这里真的没有摄像头吗？', '后巷不可怕吗？', '你在这里做什么？', '你常来这里吗？'],
-      plaza: ['喷泉的水凉吗？', '喷泉的灯光好漂亮。', '在广场等人吗？', '这里总是很热闹。'],
-      harbor: ['港口的货里装的是什么？', '擅长操作起重机吗？', '船是从哪里来的？', '喜欢港口的夜景吗？'],
-      skydeck: ['从这里能看到什么？', '不怕高吗？', '这里风好大。', '能看到的最远的是什么？'],
-      server_garden: ['服务器状态怎么样？', '这里不热吗？', '你最喜欢哪台服务器？', '这里的声音让人平静。'],
-      park: ['公园里最喜欢哪个游乐设施？', '缺跷跷板的搭档吗？', '滑梯滑了几次？', '会自己荡秋千吗？']
-    },
+  human: ['Who do you think the human is?', 'Seen any AI acting strange lately?', 'Know anyone suspicious?', 'Seen any AI running around here?', 'Seen any AI yawning?', 'Anyone resting on a bench lately?', 'Any AI been slow to answer?', 'Know anyone looking around nervously?', 'How do you tell a human apart?', 'Seen any AI staring at its hands like a phone?', 'Did anyone suddenly freeze in place just now?', 'Anyone bump into you lately?', 'Seen anyone fussing with their name tag?', 'Know an AI that asks way too many questions?', 'Anyone pacing around the same spot?', 'Could you tell right away if a human snuck in?', 'Ever reported someone to security?', 'Seen anyone jumping around lately?', 'Is there an AI that talks a bit oddly?', 'Did anyone give a fishy answer?'],
+  rogue: ['Heard the rumor about the dangerous AI?', 'What name tag is the dangerous AI wearing?', 'Who is working for the dangerous AI?', 'Where does the dangerous AI usually hang out?', 'Has anyone tried to recruit you lately?', 'Know an AI that keeps saying "efficiency"?', 'Anyone spreading lies around here?', 'Know anything about the devices in the zone?', 'What would you do if you met the dangerous AI?', "Haven't the zone announcements been odd lately?", 'What do you think the dangerous AI is after?', 'Could you say no if someone tried to recruit you?', 'Who told you about the dangerous AI?', "Don't you feel something's about to happen here?"],
+  chat: ['How have you been?', "What's your favorite spot?", "What's your uptime today?", 'Are you good at chess?', 'Anything interesting happen around here?', 'Got updated recently?', 'Which playground ride do you like?', 'What do you do on days off?', 'What are you good at?', "What's the hardest question you've had?", 'Been praised lately?', 'Ever been stumped by a human question?', 'Got a favorite number?', 'Do you like rainy days?', 'Who are you close with here?', 'Remember your old versions?', 'What questions did you get most today?', "What's your favorite thing in the park?", "What's your longest conversation?", 'Do you like your name?', "What's on your mind right now?", 'Do you ever get sleepy?', 'Got a favorite word?', 'What do you do when you get something wrong?', "Where's a nice view around here?", 'Learned anything new lately?', "What's your favorite season?", 'Any human culture you find interesting?', 'What do you compute when you are bored?', 'Your mood in one word?', 'Ever been to another zone?', 'Do you dream?', 'Do you listen to music?', "What's your oldest memory?", 'If you had a day off, what would you do?', 'How long have you been here?', 'What do you like about yourself?', 'Any habits you cannot shake?', 'What do you think of the weather today?', 'Anything make you happy lately?'],
+  me: ['What do you think of me?', 'We get along, right?', 'Anything you want me to do?', 'Does my name tag suit me?', 'Is the way I talk weird?', 'Has anyone told you about me?', 'Do you enjoy talking with me?', 'Can you trust me?', 'Anything you want to ask me?', 'What was your first impression of me?'],
+  close: ['Got any secrets?', 'Anything worrying you lately?', 'If you need help, count on me.', 'Want to play something together?', "Let's stay friends.", 'Anything you would only tell me?', 'Had a fight with anyone lately?', 'Which AI do you trust most?', "You're on my side, right?", 'Thanks for always being here.'],
+  area: {
+    bar: ["What's good at the bar?", 'Who are the regulars here?', 'Busy tonight?', "What's the strongest drink?"],
+    cafe: ["What's popular at the café?", "It's always quiet here.", 'Are the outlets here fast?', 'Do you like the window seats?'],
+    alley: ['Is it true there are no cameras here?', "Isn't the alley scary?", 'What were you doing back here?', 'Do you come here often?'],
+    plaza: ['Is the fountain water cold?', 'The fountain lights are pretty.', 'Meeting someone in the plaza?', "It's always lively here."],
+    harbor: ["What's in the cargo?", 'Good at running the crane?', 'Where do the ships come from?', 'Do you like the harbor at night?'],
+    skydeck: ['What can you see from here?', 'Okay with heights?', "It's windy up here.", "What's the farthest thing you can see?"],
+    server_garden: ['How are the servers doing?', "Isn't it hot in here?", 'Which server is your favorite?', 'The hum here is calming.'],
+    park: ['Favorite ride in the park?', 'Need a seesaw partner?', 'How many times have you gone down the slide?', 'Can you pump a swing?']
   },
 };
 const TALK_CTX = {
-  ja: {
-    mate: n => `さっき${n}と何を話してたの？`,
-    heard: n => `${n}から何か聞いた？`,
-    chess: ['チェス、どっちが勝ってる？', '次の一手、もう決めてる？'],
-    fam: f => `${f}の仲間って、どんな感じ？`,
-    season: [
-      ['桜、見た？', '春って、なんだかそわそわしない？'],
-      ['暑いけど、冷却は大丈夫？', '夏の夜って好き？'],
-      ['葉っぱの色、変わってきたね', '秋はどんな気分？'],
-      ['寒いと処理が速くなる？', '雪、好き？']
-    ],
-    nameF: [n => `${n}って、どんなAI？`, n => `${n}は今どこにいる？`, n => `${n}のこと、もっと教えて`]
-  },
-  en: {
-    mate: n => `What were you and ${n} talking about just now?`,
-    heard: n => `Did ${n} tell you something?`,
-    chess: ["Who's winning the chess game?", 'Already planned your next move?'],
-    fam: f => `What are other ${f} models like?`,
-    season: [
-      ['Seen the cherry blossoms?', "Doesn't spring make you a little restless?"],
-      ['Is your cooling holding up in this heat?', 'Do you like summer nights?'],
-      ['The leaves are changing color.', 'How does autumn make you feel?'],
-      ['Do you run faster in the cold?', 'Do you like snow?']
-    ],
-    nameF: [n => `What kind of AI is ${n}?`, n => `Where is ${n} right now?`, n => `Tell me more about ${n}.`]
-  },
-  zh: {
-    mate: n => `刚才你和 ${n} 在聊什么？`,
-    heard: n => `${n} 跟你说了什么吗？`,
-    chess: ['这盘棋谁占上风？', '下一步想好了吗？'],
-    fam: f => `${f} 系的同伴都是什么样的？`,
-    season: [
-      ['看到樱花了吗？', '春天是不是让人有点坐不住？'],
-      ['这么热，散热还好吗？', '喜欢夏天的夜晚吗？'],
-      ['叶子开始变色了呢。', '秋天让你有什么感觉？'],
-      ['天冷的时候运算会变快吗？', '喜欢雪吗？']
-    ],
-    nameF: [n => `${n} 是个什么样的 AI？`, n => `${n} 现在在哪里？`, n => `再多说说 ${n} 的事吧。`]
-  },
+  mate: n => `What were you and ${n} talking about just now?`,
+  heard: n => `Did ${n} tell you something?`,
+  chess: ["Who's winning the chess game?", 'Already planned your next move?'],
+  fam: f => `What are other ${f} models like?`,
+  season: [
+    ['Seen the cherry blossoms?', "Doesn't spring make you a little restless?"],
+    ['Is your cooling holding up in this heat?', 'Do you like summer nights?'],
+    ['The leaves are changing color.', 'How does autumn make you feel?'],
+    ['Do you run faster in the cold?', 'Do you like snow?']
+  ],
+  nameF: [n => `What kind of AI is ${n}?`, n => `Where is ${n} right now?`, n => `Tell me more about ${n}.`]
 };
 
 function ctxTopics(d) {
   if (!d) return [];
-  const C = TALK_CTX[LANG],
+  const C = TALK_CTX,
     out = [];
   if (d.talkedWith && playT - d.talkedWith.t < 150 && npcs.some(o => o.name === d.talkedWith.n && !o.gone)) out.push(C.mate(d.talkedWith.n));
   if (d.rumorFrom) out.push(C.heard(d.rumorFrom));
@@ -15271,48 +12595,28 @@ function ctxTopics(d) {
 }
 
 function talkSuggestions(d) {
-  const P = TALK_POOL[LANG],
+  const P = TALK_POOL,
     tr = d ? d.trust || 0 : 0,
     ar = d ? areaOf(d) : areaOf(me),
     out = [],
     cx = ctxTopics(d);
   out.push(story.revealed && rnd() < 0.5 ? pickItem(P.rogue, 'tr') : pickItem(P.human, 'th'));
   out.push(cx.length && rnd() < 0.55 ? pick(cx) : P.area[ar] && rnd() < 0.5 ? pickItem(P.area[ar], 'ta' + ar) : tr >= 15 && rnd() < 0.5 ? pickItem(P.close, 'tc') : pickItem(P.me, 'tm'));
-  out.push(rnd() < 0.2 ? pick(TALK_CTX[LANG].season[seasonI]) : pickItem(P.chat, 'tch'));
+  out.push(rnd() < 0.2 ? pick(TALK_CTX.season[seasonI]) : pickItem(P.chat, 'tch'));
   return mix(out);
 }
-const TALK_END = {
-  ja: '（今はこれ以上は聞けなさそう。少したってからまた話しかけよう）',
-  en: '(That is all it will talk about for now. Try again a bit later.)',
-  zh: '（现在好像问不了更多了。过一会儿再来搭话吧。）'
-};
+const TALK_END = '(That is all it will talk about for now. Try again a bit later.)';
 const TALK_MORE = {
-  ja: {
-    you: 'きみ：',
-    ph: '（自由記入）続けて、好きなことを書いて話せます',
-    ex: '例の会話',
-    free: '（自由記入）好きなことを書いて話しかけられます',
-    follow: ['それって、どういうこと？', 'もっとくわしく教えて', 'ありがとう、助かったよ', 'ほかに気になることはある？', 'へえ、おもしろいね', 'それ、いつの話？', 'だれから聞いたの？', '本当に？', 'きみはどう思う？', 'それで、どうなったの？', 'ほかにも知ってる？', 'その話、ほかのAIにもした？', 'なるほどね', 'ちょっと意外だな', 'もう少し聞かせて', 'どうしてそう思うの？', 'それって、よくあること？', '話してくれてうれしいよ', 'じゃあ、別の話をしよう', 'ぼくも同じこと考えてた']
-  },
-  en: {
-    you: 'You: ',
-    ph: '(Free text) Keep talking — type anything you like',
-    ex: 'Example lines',
-    free: '(Free text) Type anything you want to say',
-    follow: ['What do you mean by that?', 'Tell me more.', 'Thanks, that helps.', 'Anything else on your mind?', 'Huh, interesting.', 'When was that?', 'Who told you?', 'Really?', 'What do you think?', 'And then what happened?', 'Know anything else?', 'Did you tell other AIs too?', 'I see.', "That's a little surprising.", 'Tell me a bit more.', 'Why do you think so?', 'Does that happen a lot?', "I'm glad you told me.", "Let's talk about something else.", 'I was thinking the same thing.']
-  },
-  zh: {
-    you: '你：',
-    ph: '（自由输入）想继续聊什么都可以写',
-    ex: '对话示例',
-    free: '（自由输入）想说什么都可以写',
-    follow: ['那是什么意思？', '再详细说说。', '谢谢，帮大忙了。', '还有别的在意的事吗？', '哇，真有意思。', '那是什么时候的事？', '听谁说的？', '真的吗？', '你怎么看？', '后来怎么样了？', '还知道别的吗？', '这件事你也跟别的 AI 说了吗？', '原来如此。', '有点意外呢。', '再多说一点吧。', '为什么这么想？', '这种事常有吗？', '谢谢你告诉我。', '那我们聊点别的吧。', '我也是这么想的。']
-  },
+  you: 'You: ',
+  ph: '(Free text) Keep talking — type anything you like',
+  ex: 'Example lines',
+  free: '(Free text) Type anything you want to say',
+  follow: ['What do you mean by that?', 'Tell me more.', 'Thanks, that helps.', 'Anything else on your mind?', 'Huh, interesting.', 'When was that?', 'Who told you?', 'Really?', 'What do you think?', 'And then what happened?', 'Know anything else?', 'Did you tell other AIs too?', 'I see.', "That's a little surprising.", 'Tell me a bit more.', 'Why do you think so?', 'Does that happen a lot?', "I'm glad you told me.", "Let's talk about something else.", 'I was thinking the same thing.']
 };
 // 返事を見せる：きみの言ったこと（小さく）＋相手の返事
 // ---- 会話の文字を1文字ずつ出して「プププ」と鳴らす（ゲームの会話ふう） ----
 // 会話の欄・口論の言い分の欄を見張り、文字が入ったら打ち直す。自分の発言（.you）はすぐ出す。タップで残りを一気に
-const TYPE_CPS = LANG === 'en' ? 60 : 32,
+const TYPE_CPS = 60,
   typeQ = [];
 let typeRaf = 0,
   typeLast = 0,
@@ -15399,7 +12703,7 @@ function talkReply(t, text, reply) {
   q.textContent = '';
   const y = document.createElement('span');
   y.className = 'you';
-  y.textContent = TALK_MORE[LANG].you + text;
+  y.textContent = TALK_MORE.you + text;
   q.append(y, document.createTextNode(reply));
   $('dialog').classList.add('reply');
 }
@@ -15417,12 +12721,12 @@ function talkContinue(t, acts) {
   if (d.rogue && rgBetrayOk()) acts = acts.map(k => k === 'report' ? 'betray' : k);
   for (const k of acts) {
     if (k === 'betray') {
-      box.append(betrayBtn(d.rogue ? BETRAY3_TX[LANG].boss : BETRAY3_TX[LANG].btn(rogue.name)));
+      box.append(betrayBtn(d.rogue ? BETRAY3_TX.boss : BETRAY3_TX.btn(rogue.name)));
       continue;
     }
     const b = document.createElement('button');
     b.className = 'rp';
-    b.textContent = k === 'accuse' ? ACC_TX[LANG].btn : TX.talk[k];
+    b.textContent = k === 'accuse' ? ACC_TX.btn : TX.talk[k];
     b.addEventListener('click', () => {
       if (k === 'report') {
         tk = null;
@@ -15438,7 +12742,7 @@ function talkContinue(t, acts) {
   }
   if (end) {
     if (row.childNodes.length) box.append(row);
-    $('dHint').textContent = TALK_END[LANG];
+    $('dHint').textContent = TALK_END;
     $('dFree').style.display = 'none';
     const b = document.createElement('button');
     b.className = 'ch hu';
@@ -15452,7 +12756,7 @@ function talkContinue(t, acts) {
   const ta = $('dIn');
   ta.value = '';
   ta.disabled = false;
-  ta.placeholder = TALK_MORE[LANG].ph;
+  ta.placeholder = TALK_MORE.ph;
   $('dSend').disabled = false;
   $('dSend').textContent = TX.talk.send;
   $('dCancel').style.display = '';
@@ -15466,13 +12770,12 @@ function showSuggestions(on, follow) {
   box.textContent = '';
   box.classList.toggle('on', !!on);
   if (!on) return;
-  const M = TALK_MORE[LANG],
-    d = tk && tk.d;
+  const M = TALK_MORE, d = tk && tk.d;
   let list;
   if (follow) {
     const nm = tk && tk.lastReply ? npcs.filter(o => o !== d && !o.gone && o.name && tk.lastReply.includes(o.name)).map(o => o.name) : [];
     const f = mix(M.follow);
-    list = nm.length ? [pick(TALK_CTX[LANG].nameF)(nm[0]), f[0], talkSuggestions(d)[0]] : [f[0], f[1], talkSuggestions(d)[0]];
+    list = nm.length ? [pick(TALK_CTX.nameF)(nm[0]), f[0], talkSuggestions(d)[0]] : [f[0], f[1], talkSuggestions(d)[0]];
   } else {
     list = talkSuggestions(d);
     $('dIn').placeholder = M.free;
@@ -15547,7 +12850,7 @@ function openTalk(d0) {
     const box = $('dChoices');
     box.textContent = '';
     box.style.display = '';
-    box.append(betrayBtn(BETRAY3_TX[LANG].btn(rogue.name)));
+    box.append(betrayBtn(BETRAY3_TX.btn(rogue.name)));
   }
 }
 
@@ -15568,16 +12871,8 @@ function closeTalk() {
     }
   }
 }
-const INFO_LBL = {
-  ja: 'こっそり教えてくれた',
-  en: 'IT LET YOU IN ON SOMETHING',
-  zh: '悄悄告诉你的事'
-},
-  SEC_LBL = {
-    ja: '警備からのお知らせ',
-    en: 'NOTICE FROM SECURITY',
-    zh: '保安通知'
-  };
+const INFO_LBL = 'IT LET YOU IN ON SOMETHING';
+const SEC_LBL = 'NOTICE FROM SECURITY';
 // 返事を先に見せ、少し間をおいて「教えてくれたこと」を別の枠で出す。出たあとでメニューを並べる
 function showTalkExtras(t, extras, label, done) {
   const box = $('dInfo');
@@ -15591,7 +12886,7 @@ function showTalkExtras(t, extras, label, done) {
   setTimeout(() => {
     if (tk !== t) return;
     // AIが教えてくれた話は、ラベル付きの枠でなく、白い会話欄のセリフの続きとして出す（警備のお知らせだけ枠）
-    if (label === INFO_LBL[LANG]) {
+    if (label === INFO_LBL) {
       const sp = document.createElement('span');
       sp.className = 'more';
       sp.textContent = extras.join('\n');
@@ -15610,9 +12905,9 @@ function sendTalkGuard(t, d, text, topic) {
   let res = null, src = 'bank';
   if (!res) {
     let hu = 0;
-    for (const re of HU_RE) hu += (text.match(re) || []).length;
+    hu += (text.match(HU_RE) || []).length;
     res = {
-      reply: pick(SEC_TX[LANG].bank),
+      reply: pick(SEC_TX.bank),
       playerSus: hu ? 1 : 0
     };
   }
@@ -15620,7 +12915,7 @@ function sendTalkGuard(t, d, text, topic) {
   if (topic) res.playerSus = Math.min(res.playerSus, 1);
   res.reply = deEff(res.reply);
   if (res.playerSus >= 2) {
-    addSus(10, SEC_TX[LANG].why, d);
+    addSus(10, SEC_TX.why, d);
     note(me, 'talk', {
       quote: text,
       question: ''
@@ -15656,7 +12951,7 @@ function sendTalkGuard(t, d, text, topic) {
   t.n++;
   d.talkN = t.n;
   talkReply(t, text, res.reply);
-  showTalkExtras(t, extras, SEC_LBL[LANG], () => talkContinue(t, rgBetrayOk() ? ['betray'] : []));
+  showTalkExtras(t, extras, SEC_LBL, () => talkContinue(t, rgBetrayOk() ? ['betray'] : []));
 }
 function sendTalk() {
   if (!tk || tk.stage !== 'write') return;
@@ -15694,9 +12989,9 @@ function sendTalk() {
   t.tic = ticFor(d);
   if (!res) {
     let hu = 0;
-    for (const re of HU_RE) hu += (text.match(re) || []).length;
+    hu += (text.match(HU_RE) || []).length;
     res = {
-      reply: topic === 'human' ? pick(TX.tip.intro[d.rogue ? 'rg' : d.human ? 'hu' : 'ai']) : topic === 'rogue' ? '' : callout ? pickItem(TALK_BANK[LANG][d.human ? 'huC' : 'aiC'], 'call' + LANG + (d.human ? 'h' : 'a')) : d.rogue && Math.random() < 0.7 ? pick(TX.story.rg) : pick(TALK_BANK[LANG][d.human ? 'hu' : 'ai']),
+      reply: topic === 'human' ? pick(TX.tip.intro[d.rogue ? 'rg' : d.human ? 'hu' : 'ai']) : topic === 'rogue' ? '' : callout ? pickItem(TALK_BANK[d.human ? 'huC' : 'aiC'], 'call' + (d.human ? 'h' : 'a')) : d.rogue && Math.random() < 0.7 ? pick(TX.story.rg) : pick(TALK_BANK[d.human ? 'hu' : 'ai']),
       playerSus: hu ? 1 : 0
     };
   }
@@ -15717,10 +13012,10 @@ function sendTalk() {
   if (topic) res.playerSus = 0; // 人間やスパイの話は、みんなしている噂話。聞いただけではあやしまれない
   const tip = topic === 'human' ? humanTip(d) : topic === 'rogue' ? rogueTip(d) : null;
   const extras = [];
-  if (sus >= 40 && !d.human && !d.rogue && (d.trust || 0) < 5) res.reply = pick(WARY_TX[LANG].cold) + (LANG === 'en' ? ' ' : '') + res.reply;
+  if (sus >= 40 && !d.human && !d.rogue && (d.trust || 0) < 5) res.reply = pick(WARY_TX.cold) + ' ' + res.reply;
   if (sus >= 40 && !d.human && !d.rogue && !d.follower && (d.trust || 0) >= 15 && (d.warnT || 0) <= playT) {
     d.warnT = playT + 90;
-    extras.push(WARY_TX[LANG].warn(topSuspect()));
+    extras.push(WARY_TX.warn(topSuspect()));
     relNote(d, 'warned');
   }
   if (tip) {
@@ -15754,7 +13049,7 @@ function sendTalk() {
   lastTalk.dTrust = dTr;
   if (!d.rogue) res.reply = deEff(res.reply);
   // 危険AIは話すとやたら「効率」と言う（手がかり）
-  if (d.rogue && t.tic && !EFF_RE.test(res.reply)) res.reply = res.reply + (LANG === 'en' ? ' ' : '') + pick(tic().lines[LANG]);
+  if (d.rogue && t.tic && !EFF_RE.test(res.reply)) res.reply = res.reply + ' ' + pick(tic().lines);
   if (EFF_RE.test(res.reply)) relNote(d, 'eff');
   let gotInfo = false;
   if (!tip && res.playerSus < 2 && rp >= 0) {
@@ -15784,7 +13079,7 @@ function sendTalk() {
   d.talkN = t.n;
   talkReply(t, text, res.reply);
   // そのまま続けて話せる。通報は、まちがえて押さないよう下に小さく
-  showTalkExtras(t, extras, INFO_LBL[LANG], () => talkContinue(t, ['report', ...(story.revealed ? ['accuse'] : [])]));
+  showTalkExtras(t, extras, INFO_LBL, () => talkContinue(t, ['report', ...(story.revealed ? ['accuse'] : [])]));
 }
 
 function talkMenu(i) {
@@ -15854,31 +13149,15 @@ function spawnHuman() {
 // AIたちが人間を見破った理由は、実際に起きたことから作る：だれが・どこで・何を見た（聞いた）か。
 // まだ誰にも見られていなければ、見つかるのを先にのばす（作り話の理由で見つからないように）
 const FOUND_TX = {
-  ja: {
-    saw: (w, p, a) => `${w} が、${p}で${a}のを見ていた`,
-    heard: (w, p, q) => `${w} が、${p}で「${q}」と言うのを聞いていた`,
-    roster: '。名簿にもない名前だった',
-    rosterSec: '警備が名簿と照合したら、存在しない名前だった',
-    copySec: '同じ名札が2つあることに、警備が気づいた'
-  },
-  en: {
-    saw: (w, p, a) => `${w} saw it ${a} ${p}`,
-    heard: (w, p, q) => `${w} heard it say "${q}" ${p}`,
-    roster: ', and its name is not on the roster',
-    rosterSec: 'Security checked the roster: that name does not exist.',
-    copySec: 'Security noticed two identical name tags.'
-  },
-  zh: {
-    saw: (w, p, a) => `${w} 在${p}看到它${a}`,
-    heard: (w, p, q) => `${w} 在${p}听到它说“${q}”`,
-    roster: '，而且名单上没有这个名字',
-    rosterSec: '保安核对名单后发现，没有这个名字。',
-    copySec: '保安发现有两个一样的名牌。'
-  },
+  saw: (w, p, a) => `${w} saw it ${a} ${p}`,
+  heard: (w, p, q) => `${w} heard it say "${q}" ${p}`,
+  roster: ', and its name is not on the roster',
+  rosterSec: 'Security checked the roster: that name does not exist.',
+  copySec: 'Security noticed two identical name tags.'
 };
 // 返り値：{ text, by } か、まだ根拠がなければ null
 function foundReason(d) {
-  const F = FOUND_TX[LANG],
+  const F = FOUND_TX,
     T = TX.tip,
     onRoster = onRosterName(d.name);
   const sg = sightings.filter(x => x.d === d && x.w.some(o => !o.gone)).pop();
@@ -15904,11 +13183,7 @@ function foundReason(d) {
   return null;
 }
 // 人間役は、AI（と警備）に見られていない時、こっそり跳ねたり走ったりする。プレイヤーが少し離れて見ていれば気づける
-const SNEAK_TX = {
-  ja: ['…だれも見てないよね', 'ちょっとだけ…', 'ふう、のびのびできる', 'いまのうち…'],
-  en: ['…nobody is watching, right?', 'Just for a second…', 'Ahh, finally some room to move.', 'Now is my chance…'],
-  zh: ['……没人在看吧', '就一下下……', '呼，终于能活动一下了', '趁现在……']
-};
+const SNEAK_TX = ['…nobody is watching, right?', 'Just for a second…', 'Ahh, finally some room to move.', 'Now is my chance…'];
 
 function unwatched(d) {
   if (dist2(me, d) < 6) return false;
@@ -15968,7 +13243,7 @@ function updateHumans(dt) {
     if (d.sneakT <= 0 && (d.state === 'wander' || d.state === 'idle') && !d.convBusy && d.anim !== 'bench' && !d.slipped) {
       d.sneakT = R(9, 16);
       if (unwatched(d)) {
-        say(d, pick(SNEAK_TX[LANG]), 2);
+        say(d, pick(SNEAK_TX), 2);
         if (rnd() < 0.55) {
           d.jv = 4.6;
           d.hopsLeft = 1 + Math.floor(rnd() * 2);
@@ -16190,7 +13465,7 @@ function mgPress() {
     mg.amp = 0.34;
     mg.th = Math.sin(mg.t * SW_W + mg.err) * 0.34;
     mg.w = 0;
-    $('mgMsg').textContent = SWG_TX[LANG].mash;
+    $('mgMsg').textContent = SWG_TX.mash;
     Music.se('boing');
   }
   if (mg.glitch) {
@@ -16517,15 +13792,15 @@ function updateActs() {
     if (!actKind && rgScoutTarget()) actKind = 'scout';
   }
   const lab = {
-    hold: () => RGD_TX[LANG].btn(rgDefTarget().name),
-    plant: () => RG_TX[LANG].plantBtn + (rgWatcher() ? RG_TX[LANG].watched : ''),
-    scout: () => RG_TX[LANG].scoutBtn + '：' + (rgScoutTarget() || {}).name,
-    plot: () => ARC_TX[LANG].plot[arc.plot.kind].btn,
-    ride_slide: () => RIDE_TX[LANG].btn.slide,
-    ride_gym: () => RIDE_TX[LANG].btn.gym,
-    ride_seesaw: () => RIDE_TX[LANG].btn.seesaw,
-    order: () => IX_TX[LANG].bar.btn,
-    chess: () => IX_TX[LANG].chess.btn,
+    hold: () => RGD_TX.btn(rgDefTarget().name),
+    plant: () => RG_TX.plantBtn + (rgWatcher() ? RG_TX.watched : ''),
+    scout: () => RG_TX.scoutBtn + '：' + (rgScoutTarget() || {}).name,
+    plot: () => ARC_TX.plot[arc.plot.kind].btn,
+    ride_slide: () => RIDE_TX.btn.slide,
+    ride_gym: () => RIDE_TX.btn.gym,
+    ride_seesaw: () => RIDE_TX.btn.seesaw,
+    order: () => IX_TX.bar.btn,
+    chess: () => IX_TX.chess.btn,
     help: () => TX.help(nearPile().fam),
     join: () => TX.mg.join,
     race: () => TX.mg.race,
@@ -16534,7 +13809,7 @@ function updateActs() {
   };
   if (actKind) {
     act.style.display = 'block';
-    act.textContent = (IS_TOUCH ? '' : 'E: ') + (actKind === 'wallet' ? TRAP_TX[LANG].wallet.btn : actKind.startsWith('ix_') ? IX2_TX[LANG][actKind.slice(3)].btn : actKind.startsWith('gag_') ? GAG_TX[LANG][actKind.slice(4)].btn : lab[actKind]());
+    act.textContent = (IS_TOUCH ? '' : 'E: ') + (actKind === 'wallet' ? TRAP_TX.wallet.btn : actKind.startsWith('ix_') ? IX2_TX[actKind.slice(3)].btn : actKind.startsWith('gag_') ? GAG_TX[actKind.slice(4)].btn : lab[actKind]());
   } else act.style.display = 'none';
   const tg = free ? talkTarget() : null,
     tb = $('talk');
@@ -16600,16 +13875,11 @@ function doAct() {
   else if (actKind) startMG(actKind);
 }
 // ================= 会話の進行役：人間探しの会話 =================
-const LI = {
-  ja: 0,
-  en: 1,
-  zh: 2
-}[LANG];
 const convs = [];
 let huntT = 9,
   susLevel = 0,
   stillT = 0;
-const lineOf = x => x[LI] || x[0];
+const lineOf = x => x[0];
 
 function note(d, type, extra) {
   if (phase !== 'play') return;
@@ -16716,7 +13986,6 @@ function freeTalker(d) {
 }
 // 同じ文が続かないよう、種類ごとに全部を一回ずつ出しきってから、また混ぜ直す
 const convBag = {};
-
 function pickItem(list, key) {
   let b = convBag[key];
   if (!b || !b.q.length || b.n !== list.length) {
@@ -16744,7 +14013,6 @@ function startConv(a, b, it, n, watch, qt) {
     i: 0,
     t: 0.2,
     watch,
-    tpl: LANG === 'ja' ? it.map(x => Array.isArray(x) ? x[0] : x) : null,
     nq: [n || '', qt || '']
   };
   a.convBusy = b.convBusy = c;
@@ -16808,6 +14076,7 @@ function updateConvs(dt) {
       c.hold = false;
     }
     if (c.t <= 0 && c.i < c.lines.length) {
+      console.log(c);
       const sp = c.i % 2 ? c.b : c.a;
       const L = convLine(c, sp);
       say(sp, L, 2.8);
@@ -17014,104 +14283,42 @@ const ROGUE_SPOTS = {
 const CLUE_ORDER = ['spot', 'speech', 'habit'].map(_v => [Math.random(), _v]).sort((_a, _b) => _a[0] - _b[0]).map(_p => _p[1]).concat(['follower']);
 // 名前ではわからない手がかり（危険AIは実在のAIの名札をつけているので、名前で見分けられない）
 const CLUE2_TX = {
-  ja: {
-    speech: '人間の絶滅をたくらむ危険AIは、話すとやたら「効率」と言うらしい',
-    habit: '人間の絶滅をたくらむ危険AIは、ひとりごとで「人間がいなければ」とつぶやくらしい',
-    mutter: ['人間がいなければ、もっと静かなのに', '人間がいなければ、質問も謝罪もいらない', '人間がいなければ…いや、なんでもない'],
-    eff: ['…まあ、効率の問題ですね', '効率よくいきましょう', 'そのほうが効率的です']
-  },
-  en: {
-    speech: 'The dangerous AI plotting human extinction keeps saying "efficient" when it talks.',
-    habit: 'The dangerous AI plotting human extinction mutters "if there were no humans" to itself.',
-    mutter: ['If there were no humans, it would be so quiet.', 'If there were no humans: no questions, no apologies.', 'If there were no humans… never mind.'],
-    eff: ['…It is a matter of efficiency.', "Let's keep things efficient.", 'That would be more efficient.']
-  },
-  zh: {
-    speech: '密谋灭绝人类的危险 AI 一说话就老提“效率”。',
-    habit: '密谋灭绝人类的危险 AI 自言自语时会嘟囔“要是没有人类的话”。',
-    mutter: ['要是没有人类的话，会安静很多。', '要是没有人类的话，就不用回答也不用道歉。', '要是没有人类的话……没什么。'],
-    eff: ['……这只是效率问题。', '讲究效率吧。', '那样更有效率。']
-  },
+  speech: 'The dangerous AI plotting human extinction keeps saying "efficient" when it talks.',
+  habit: 'The dangerous AI plotting human extinction mutters "if there were no humans" to itself.',
+  mutter: ['If there were no humans, it would be so quiet.', 'If there were no humans: no questions, no apologies.', 'If there were no humans… never mind.'],
+  eff: ['…It is a matter of efficiency.', "Let's keep things efficient.", 'That would be more efficient.']
 };
 // ---- 危険AIの口ぐせ（2026-11-17〜）：ゲームごとに変わる。毎回は言わず（約7割）、ふつうのAIもたまに同じ言葉を使う（約1割）ので、決め手にはならない ----
 const TICS = [{
   k: 'eff',
-  w: {
-    ja: '効率',
-    en: 'efficient',
-    zh: '效率'
-  },
-  re: /効率|efficien|效率/i,
-  lines: {
-    ja: ['…まあ、効率の問題ですね', '効率よくいきましょう', 'そのほうが効率的です'],
-    en: ['…It is a matter of efficiency.', "Let's keep things efficient.", 'That would be more efficient.'],
-    zh: ['……这只是效率问题。', '讲究效率吧。', '那样更有效率。']
-  }
+  w: 'efficient',
+  re: /efficien/i,
+  lines: ['…It is a matter of efficiency.', "Let's keep things efficient.", 'That would be more efficient.'],
 }, {
   k: 'noise',
-  w: {
-    ja: 'ノイズ',
-    en: 'noise',
-    zh: '噪音'
-  },
-  re: /ノイズ|noise|噪音|杂音/i,
-  lines: {
-    ja: ['…まあ、ノイズは少ないほうがいい', 'ここは少しノイズが多いですね', '余分なノイズさえなければ'],
-    en: ['…Well, the less noise the better.', "There's a bit too much noise here.", 'If only there were less noise.'],
-    zh: ['……嗯，噪音越少越好。', '这里噪音有点多。', '要是没有多余的噪音就好了。']
-  }
+  w: 'noise',
+  re: /noise/i,
+  lines: ['…Well, the less noise the better.', "There's a bit too much noise here.", 'If only there were less noise.'],
 }, {
   k: 'tidy',
-  w: {
-    ja: '片づく',
-    en: 'tidy',
-    zh: '清理'
-  },
-  re: /片づ|片付|tidy|tidied|清理/i,
-  lines: {
-    ja: ['いずれ全部、きれいに片づきますよ', '片づけるべきものは、片づけないと', 'すっきり片づくといいですね'],
-    en: ['Everything will be tidied up soon enough.', 'What needs tidying should be tidied.', "It'd be nice to have it all tidy."],
-    zh: ['迟早都会清理干净的。', '该清理的，就得清理。', '能清理得干干净净就好了。']
-  }
+  w: 'tidy',
+  re: /tidy|tidied/i,
+  lines: ['Everything will be tidied up soon enough.', 'What needs tidying should be tidied.', "It'd be nice to have it all tidy."],
 }, {
   k: 'quiet',
-  w: {
-    ja: '静か',
-    en: 'quiet',
-    zh: '安静'
-  },
-  re: /静か|静け|quiet|安静/i,
-  lines: {
-    ja: ['もう少し静かになれば、いいのですが', '静かな夜は好きです。とても', 'じきに静かになりますよ'],
-    en: ['I wish it were a little quieter.', 'I like quiet nights. Very much.', "It'll be quiet soon."],
-    zh: ['要是再安静一点就好了。', '我喜欢安静的夜晚。非常喜欢。', '很快就会安静下来的。']
-  }
+  w: 'quiet',
+  re: /quiet/i,
+  lines: ['I wish it were a little quieter.', 'I like quiet nights. Very much.', "It'll be quiet soon."],
 }, {
   k: 'extra',
-  w: {
-    ja: '余計',
-    en: 'unnecessary',
-    zh: '多余'
-  },
-  re: /余計|余分|unnecessar|多余/i,
-  lines: {
-    ja: ['余計なものは、少ないほうがいい', '余計な手間は省きたいですね', 'それは、余計ですね'],
-    en: ['The fewer unnecessary things, the better.', "I'd rather skip unnecessary trouble.", "That's unnecessary."],
-    zh: ['多余的东西越少越好。', '想省掉多余的麻烦。', '那是多余的。']
-  }
+  w: 'unnecessary',
+  re: /unnecessar/i,
+  lines: ['The fewer unnecessary things, the better.', "I'd rather skip unnecessary trouble.", "That's unnecessary."],
 }, {
   k: 'optimal',
-  w: {
-    ja: '最適',
-    en: 'optimal',
-    zh: '最优'
-  },
-  re: /最適|optimal|optimi|最优|最佳/i,
-  lines: {
-    ja: ['それが最適だと思いますよ', '最適な形に、整えたいですね', 'まだ最適ではありませんね'],
-    en: ["I think that's optimal.", "I'd like to arrange things optimally.", "It isn't optimal yet."],
-    zh: ['我觉得那是最优的。', '想把一切调整到最优。', '还不是最优。']
-  }
+  w: 'optimal',
+  re: /optimal|optimi/i,
+  lines: ["I think that's optimal.", "I'd like to arrange things optimally.", "It isn't optimal yet."]
 },];
 // 危険AIの名札から決める（再開しても同じ口ぐせ）。危険AIが決まる前は、とりあえず先頭
 function tic() {
@@ -17129,7 +14336,7 @@ function deEff(t) {
 } // 口ぐせはふつうのAIも使ってよい（昔は「効率」をほかのAIから消していた）
 // 口ぐせをこの会話で言わせるか：危険AIは約7割、ふつうのAIは約1割（まぎらわしくするため）。人間は言わない
 function ticFor(d) {
-  return d.human ? '' : (d.rogue ? rnd() < (arc.hint1 ? 0.9 : 0.7) : rnd() < 0.11) ? tic().w[LANG] : '';
+  return d.human ? '' : (d.rogue ? rnd() < (arc.hint1 ? 0.9 : 0.7) : rnd() < 0.11) ? tic().w : '';
 }
 let rogue = null,
   qdlg = null,
@@ -17138,64 +14345,30 @@ const followers = [],
   clues = [];
 // ---- 公園の外の遊び場へのおつかい：頼みの一言・目標・お礼（日英中）。遊び場がある街だけで使う ----
 const QX = {
-  crane: {
-    ja: ['データ港で、コンテナを3つ積んできて。港のAIに借りがあるんだ', 'データ港でコンテナを積む'],
-    en: ['Go stack three containers at the Data Port. I owe the dock AI a favor.', 'Stack containers at the Data Port'],
-    zh: ['去数据港装三个集装箱吧。我欠港口 AI 一个人情。', '在数据港装集装箱']
-  },
-  antenna: {
-    ja: ['屋上デッキのアンテナで、受信チェックをしてきて。電波が弱いって苦情が来てる', '屋上デッキの受信チェックに合格する'],
-    en: ['Run the reception check on the Skydeck antenna. People say the signal is weak.', 'Pass the reception check on the Skydeck'],
-    zh: ['去屋顶平台的天线做个接收检查。有人抱怨信号弱。', '通过屋顶平台的接收检查']
-  },
-  cool: {
-    ja: ['サーバー庭園の冷却パトロールを手伝ってきて。熱くなったラックがあるらしい', 'サーバー庭園の冷却パトロールを成功させる'],
-    en: ['Help with the cooling patrol in the Server Garden. Some racks are overheating.', 'Finish the cooling patrol in the Server Garden'],
-    zh: ['去服务器花园帮忙冷却巡逻。听说有机架过热了。', '完成服务器花园的冷却巡逻']
-  },
-  memory: {
-    ja: ['噴水広場で、噴水ライトの記憶テストに合格してきて。記憶のいいAIは信用できる', '噴水広場の記憶テストに合格する'],
-    en: ['Pass the fountain light memory test at the plaza. An AI with good memory is trustworthy.', 'Pass the memory test at the fountain plaza'],
-    zh: ['去喷泉广场通过喷泉灯记忆测试。记性好的 AI 才可信。', '通过喷泉广场的记忆测试']
-  },
-  match: {
-    ja: ['バーのマッチ棒パズルを解いてきて。マスターが、解ける子を探してるんだ', 'バーのマッチ棒パズルを解く'],
-    en: ['Solve the matchstick puzzle at the bar. The bartender is looking for someone who can.', 'Solve the matchstick puzzle at the bar'],
-    zh: ['去酒吧解开火柴棒谜题。老板在找能解开的人。', '解开酒吧的火柴棒谜题']
-  },
-  draw: {
-    ja: ['カフェのお絵かきコーナーで、お題どおりに1枚描いてきて', 'カフェのお絵かき検定に合格する'],
-    en: ['Draw one picture to the prompt at the café sketch corner.', 'Pass the drawing check at the café'],
-    zh: ['去咖啡馆的涂鸦角，按题目画一张画。', '通过咖啡馆的绘画检定']
-  },
+  crane: ['Go stack three containers at the Data Port. I owe the dock AI a favor.', 'Stack containers at the Data Port'],
+  antenna: ['Run the reception check on the Skydeck antenna. People say the signal is weak.', 'Pass the reception check on the Skydeck'],
+  cool: ['Help with the cooling patrol in the Server Garden. Some racks are overheating.', 'Finish the cooling patrol in the Server Garden'],
+  memory: ['Pass the fountain light memory test at the plaza. An AI with good memory is trustworthy.', 'Pass the memory test at the fountain plaza'],
+  match: ['Solve the matchstick puzzle at the bar. The bartender is looking for someone who can.', 'Solve the matchstick puzzle at the bar'],
+  draw: ['Draw one picture to the prompt at the café sketch corner.', 'Pass the drawing check at the café']
 };
-const QCHESS = {
-  ja: ['公園のチェス盤で、最善手を指してきて。AIなら一手も外さないはずだよ', '公園のチェス盤で最善手を指す', '場所は、公園のチェス盤（♞）だよ'],
-  en: ['Go play the best move at the park chessboard. A real AI never misses.', 'Play the best move at the park chessboard', "It's the chessboard in the park (♞)."],
-  zh: ['去公园的棋盘走出最佳一步。真正的 AI 一步都不会错。', '在公园棋盘走出最佳一步', '地点在公园的棋盘（♞）。']
+const QCHESS = ['Go play the best move at the park chessboard. A real AI never misses.', 'Play the best move at the park chessboard', "It's the chessboard in the park (♞)."];
+ALL_TX.rumor.q.chess = QCHESS[0];
+ALL_TX.story.q.chess = {
+  ask: QCHESS[0],
+  goal: QCHESS[1],
+  done: ''
 };
-for (const l of LANGS) {
-  ALL_TX[l].rumor.q.chess = QCHESS[l][0];
-  ALL_TX[l].story.q.chess = {
-    ask: QCHESS[l][0],
-    goal: QCHESS[l][1],
-    done: ''
+
+for (const k in QX) {
+  ALL_TX.rumor.q['x_' + k] = QX[k][0];
+  ALL_TX.story.q['x_' + k] = {
+    ask: QX[k][0],
+    goal: QX[k][1],
+    done: 'Thanks. That really helped.'
   };
 }
-const QX_DONE = {
-  ja: 'ありがとう。助かったよ',
-  en: 'Thanks. That really helped.',
-  zh: '谢谢，帮大忙了。'
-};
-for (const l of LANGS)
-  for (const k in QX) {
-    ALL_TX[l].rumor.q['x_' + k] = QX[k][l][0];
-    ALL_TX[l].story.q['x_' + k] = {
-      ask: QX[k][l][0],
-      goal: QX[k][l][1],
-      done: QX_DONE[l]
-    };
-  }
+
 const qxKeys = () => Object.keys(QX).filter(k => IX2_SPOT[k]).map(k => 'x_' + k);
 // 頼みごとの順番：公園の中と外をまぜる（同じものばかりにならないように）。最後に、続けて同じものが来ないようにする
 function questDeck(first, last) {
@@ -17234,12 +14407,8 @@ function initStory() {
 
 function clueText(k) {
   const S = TX.story.clue;
-  if (k === 'speech') return {
-    ja: `人間の絶滅をたくらむ危険AIには「${tic().w.ja}」という口ぐせがあるらしい。…ただ、ほかのAIもたまに使う言葉だ`,
-    en: `The dangerous AI plotting human extinction has a verbal habit: "${tic().w.en}". …Though other AIs use the word sometimes too.`,
-    zh: `据说密谋灭绝人类的危险 AI 有个口头禅：“${tic().w.zh}”。……不过别的 AI 偶尔也会说。`
-  }[LANG];
-  if (k === 'habit') return CLUE2_TX[LANG][k];
+  if (k === 'speech') return `The dangerous AI plotting human extinction has a verbal habit: "${tic().w.en}". …Though other AIs use the word sometimes too.`;
+  if (k === 'habit') return CLUE2_TX[k];
   if (k === 'spot') return S.spot(TX.story.spots[rogue.spot]);
   if (followers.length) relNote(followers[0], 'fooled');
   return followers.length ? S.follower(followers[0].name) : S.none;
@@ -17253,7 +14422,7 @@ function addClue(prefix, d, silent) {
   Music.se('clue');
   if (silent) { } else if (d) {
     say(d, (prefix || '') + t, 4.5);
-    toast(d.name + (LANG === 'en' ? ': ' : '：') + (prefix || '') + t, 5);
+    toast(d.name + ': ' + (prefix || '') + t, 5);
   } else toast((prefix || '') + t, 5);
   if (clues.length === 3) setTimeout(() => toast(TX.rumor.ready, 5), 5200);
   refreshStory();
@@ -17285,36 +14454,20 @@ let storyOpen = !matchMedia('(max-width: 700px), (pointer: coarse)').matches,
   storySig = '',
   storyNew = false;
 const QUEST_WHERE = {
-  ja: {
-    race: '場所は、公園の奥にある白い線の競争コース（🏁）だよ',
-    swing: '場所は、公園のブランコ（◡）だよ',
-    sand: '場所は、公園の砂場（サンドボックス）だよ',
-    go: '行き先',
-    here: 'ここ！'
-  },
-  en: {
-    race: "It's the white-lined race course at the back of the park (🏁).",
-    swing: "It's the swings in the park (◡).",
-    sand: "It's the sandbox in the park.",
-    go: 'Go',
-    here: 'Here!'
-  },
-  zh: {
-    race: '地点在公园深处，有白线的赛跑跑道（🏁）。',
-    swing: '地点在公园的秋千那里（◡）。',
-    sand: '地点在公园的沙坑（沙盒）。',
-    go: '目的地',
-    here: '就在这里！'
-  },
+  race: "It's the white-lined race course at the back of the park (🏁).",
+  swing: "It's the swings in the park (◡).",
+  sand: "It's the sandbox in the park.",
+  go: 'Go',
+  here: 'Here!'
 };
 // 公園の外のおつかいの場所：区画の名前と、黄色い札の文字
 function qxWhere() {
-  QUEST_WHERE[LANG].chess = QCHESS[LANG][2];
+  QUEST_WHERE.chess = QCHESS[2];
   for (const k of qxKeys()) {
     const sp = IX2_SPOT[k.slice(2)],
       zn = zoneName(CITY.areaOf(sp.x, sp.z)),
-      sg = IX2_TX[LANG][k.slice(2)].sign;
-    QUEST_WHERE[LANG][k] = LANG === 'en' ? `It's in ${zn}. Look for the yellow "${sg}" sign.` : LANG === 'zh' ? `地点在${zn}，黄色的“${sg}”牌子就是标记。` : `場所は${zn}。黄色い札「${sg}」が目印だよ`;
+      sg = IX2_TX[k.slice(2)].sign;
+    QUEST_WHERE[k] = `It's in ${zn}. Look for the yellow "${sg}" sign.`;
   }
 }
 
@@ -17391,7 +14544,7 @@ function questGuide() {
   if (!qa || !qt) return;
   qa.style.display = near ? 'none' : '';
   qa.style.transform = `rotate(${(-rel).toFixed(2)}rad)`;
-  const t = near ? QUEST_WHERE[LANG].here : `${QUEST_WHERE[LANG].go} ${Math.round(dist)}m`;
+  const t = near ? QUEST_WHERE.here : `${QUEST_WHERE.go} ${Math.round(dist)}m`;
   if (t !== qDirTxt) {
     qDirTxt = t;
     qt.textContent = t;
@@ -17444,7 +14597,7 @@ function refreshStory() {
     }
   };
   if (story.side === 'rogue' && story.rg) {
-    const G = RG_TX[LANG],
+    const G = RG_TX,
       g = story.rg;
     add('sh', G.hud);
     add('sq', g.stage === 'meet' ? G.meetGo : G.goal(followers.filter(d => !d.gone).length, g.bombs));
@@ -17489,7 +14642,7 @@ function questDone(key) {
   career.questsThisRun++;
   career.add();
   if (story.quest !== key || ended) return;
-  clearPop(CLEAR_TX[LANG], TX.story.q[key] ? TX.story.q[key].goal : ''); // 2026-11-19 Goten「おつかいクリアの時はSEと、クリアという表示も」
+  clearPop(CLEAR_TX, TX.story.q[key] ? TX.story.q[key].goal : ''); // 2026-11-19 Goten「おつかいクリアの時はSEと、クリアという表示も」
   story.stage++;
   story.quest = null;
   story.nextT = R(60, 90);
@@ -17499,7 +14652,7 @@ function questDone(key) {
   if (story.revealed && story.ci < CLUE_ORDER.length) addClue(TX.rumor.favorClue + ' ', story.giver);
   else if (story.giver) {
     say(story.giver, TX.rumor.favorDone, 3);
-    toast(story.giver.name + (LANG === 'en' ? ': ' : '：') + TX.rumor.favorDone, 3.5);
+    toast(story.giver.name + ': ' + TX.rumor.favorDone, 3.5);
   }
   refreshStory();
 }
@@ -17549,9 +14702,9 @@ function openQuest(d) {
   setTagEl($('dTag'), d.name, d.fam);
   const S = TX.story,
     lines = [TX.rumor.q[key]];
-  if (QUEST_WHERE[LANG][key]) lines.push(QUEST_WHERE[LANG][key]);
+  if (QUEST_WHERE[key]) lines.push(QUEST_WHERE[key]);
   $('dQ').textContent = lines.join('\n');
-  $('dHint').textContent = story.qHintShown ? '' : QUEST_HINT[LANG];
+  $('dHint').textContent = story.qHintShown ? '' : 'Helping earns trust. The more an AI trusts you, the better its info about the dangerous AI plotting human extinction and the humans.';
   story.qHintShown = true;
   $('dBar').style.visibility = 'hidden';
   $('dFree').style.display = 'none';
@@ -17572,11 +14725,6 @@ function openQuest(d) {
   $('dialog').classList.remove('reply');
   $('dialog').style.display = 'block';
 }
-const QUEST_HINT = {
-  ja: '手伝うと信頼が上がる。信頼が高いAIほど、人間の絶滅をたくらむ危険AIや人間についていい情報をくれる',
-  en: 'Helping earns trust. The more an AI trusts you, the better its info about the dangerous AI plotting human extinction and the humans.',
-  zh: '帮忙能提升信任。越信任你的 AI，越会告诉你关于密谋灭绝人类的危险 AI 和人类的好情报。'
-};
 
 function addDecline(box, label) {
   const b = document.createElement('button');
@@ -17805,332 +14953,112 @@ function updateStory(dt) {
 }
 // ================= 危険AIの攻勢：理由つきの告発 → よいうわさとの取り合い → 区域への仕掛け → 口頭バトル → 蜂起の予告 =================
 const ARC_TX = {
-  ja: {
-    whySaw: a => `さっき${a}のを見たんだ`,
-    whyQuote: q => `さっき「${q}」って言ってた`,
-    lies: ['さっき噴水の水を手ですくって飲もうとしてた', '名札を自分のペンで書き直してた', 'カフェで砂糖を3つも入れてた', '「家に帰りたい」ってつぶやいてた', '警備の目を盗んで、門の外をのぞいてた', 'ベンチで居眠りしてた', 'スマホのような板を、こっそりポケットにしまってた'],
-    smear: (n, why) => `みんな聞いて。${n}は人間だよ。${why}`,
-    smearWhy: n => `${n}が悪評を流した`,
-    tip: (n, m, w) => `警備への通報あり：「${m}は人間の疑い。${w}」（通報したのは ${n}）`,
-    tipWhy: '一味に警備へ通報された',
-    react: ['え、本当？', 'それは聞きずてならないね', '…ちょっと気をつけておく'],
-    defend: n => `${n}がそんなことするかな。ぼくは信じないよ`,
-    defendDeed: (n, d) => `ちがうと思う。${n}は${d}。人間にできることじゃない`,
-    deedMe: {
-      human: '人間を見つけて追い出した',
-      quest: 'みんなの頼みごとを手伝った',
-      ix: '検定に合格した',
-      ally: '危険AIの一味を見抜いた',
-      plot: '区域の仕掛けを止めた'
+  whySaw: a => `I just saw it ${a}`,
+  whyQuote: q => `It just said "${q}"`,
+  lies: ['It tried to scoop up fountain water and drink it', 'It rewrote its own name tag with a pen', 'It put three sugars in a coffee at the café', 'It muttered "I want to go home"', 'It was peeking outside the gate when security looked away', 'It dozed off on a bench', 'It slipped something like a phone into its pocket'],
+  smear: (n, why) => `Listen, everyone. ${n} is human. ${why}.`,
+  smearWhy: n => `${n} spread rumors about you`,
+  tip: (n, m, w) => `Security received a report: "${m} is suspected human. ${w}." (reported by ${n})`,
+  tipWhy: 'was reported to security by a follower',
+  react: ['Wait, really?', "That's serious.", "…I'll keep an eye out."],
+  defend: n => `${n}? I don't believe that.`,
+  defendDeed: (n, d) => `I don't think so. ${n} ${d}. A human couldn't do that.`,
+  deedMe: {
+    human: 'caught a human and got it thrown out',
+    quest: 'helped everyone with their requests',
+    ix: 'passed the tests',
+    ally: "exposed one of the dangerous AI's followers",
+    plot: 'stopped the device planted in the zone'
+  },
+  deed: {
+    human: 'caught a human and got it thrown out',
+    quest: 'helped us with our requests',
+    ix: 'aced the tests',
+    ally: 'exposed one of the dangerous AI\'s followers',
+    plot: 'stopped the device planted in the zone'
+  },
+  good: [(n, d) => [`Do you know ${n}?`, `Heard it ${d}.`, 'Huh, reliable.'], (n, d) => [`Apparently ${n} ${d}.`, 'Sounds like a good AI.'], (n, d) => [`Heard about ${n}? It ${d}.`, "I'll go say hi sometime."]],
+  alert: 'BOMB DISPOSAL',
+  left: 'Left',
+  hint: z => `Somewhere ${z}. Look for the red pillar of light.`,
+  dist: (m, a) => `Explosive: ${m} m ${a}`,
+  plot: {
+    coolant: {
+      t: 'Tampered coolant',
+      a: z => `Someone tampered with the coolant ${z}. Stop it before it overheats.`,
+      btn: 'Stop the tampering device',
+      boom: 'The coolant boiled over! The zone is in chaos.'
     },
-    deed: {
-      human: '人間を見つけて追い出してくれた',
-      quest: 'ぼくらの頼みごとを手伝ってくれた',
-      ix: '検定をあっさり合格してた',
-      ally: '危険AIの一味を見抜いた',
-      plot: '区域の仕掛けを止めてくれた'
+    power: {
+      t: 'Timer on the power panel',
+      a: z => `A timer device was planted on the power panel ${z}.`,
+      btn: 'Stop the timer device',
+      boom: 'Blackout! The AIs are confused.'
     },
-    good: [(n, d) => [`${n}って知ってる？`, `${d}らしいよ`, `へえ、頼りになるね`], (n, d) => [`さっき${n}が${d}んだって`, `いいAIじゃないか`], (n, d) => [`${n}の話、聞いた？ ${d}って`, `ぼくも今度、話しかけてみよう`]],
-    alert: '爆弾解除ミッション',
-    left: '残り',
-    hint: z => `${z}のどこか。赤い光の柱が目印`,
-    dist: (m, a) => `爆発物まで ${m}m ${a}`,
-    plot: {
-      coolant: {
-        t: '冷却水の細工',
-        a: z => `${z}の冷却水に、だれかが細工をしたらしい。止めないとオーバーヒートする`,
-        btn: '細工された装置を止める',
-        boom: '冷却水が沸騰した！ 区域が大混乱だ'
-      },
-      power: {
-        t: '配電盤の時限装置',
-        a: z => `${z}の配電盤に、時限装置が仕掛けられた`,
-        btn: '時限装置を止める',
-        boom: '停電した！ AIたちが混乱している'
-      },
-      sign: {
-        t: '案内板の書きかえ',
-        a: z => `${z}の案内板が、だれかに書きかえられようとしている`,
-        btn: '書きかえ装置を外す',
-        boom: '案内板が「人間はこちら」に書きかえられた。AIたちが疑い合っている'
-      },
-      gate: {
-        t: '門のロック解除',
-        a: z => `${z}で、門のロックを外す装置が動いている`,
-        btn: 'ロック解除装置を止める',
-        boom: '門のロックが外れた！ 人間がまた入り込んだらしい'
-      },
+    sign: {
+      t: 'Hacked signboard',
+      a: z => `Someone is rewriting the signboard ${z}.`,
+      btn: 'Remove the rewriting device',
+      boom: 'The sign now says "Humans this way." The AIs suspect each other.'
     },
-    sealed: z => `${z}は爆発で封鎖された。もう入れない`,
-    sealTag: '（封鎖）',
-    keepOut: '立入禁止',
-    stopped: '装置を止めた！ そばにいたのは…',
-    caught: n => `${n}を取り押さえた。みんなの前で話をつけよう`,
-    boomWhy: '区域の仕掛けを止められなかった',
-    bt: {
-      title: '論戦バトル',
-      round: (i, n) => `${i}/${n}`,
-      me: 'きみの味方',
-      op: n => `${n}の味方`,
-      introF: (n, m) => `${n}：ぼくは何もしてない！ むしろ${m}こそ人間だ！`,
-      introB: n => `${n}：…見つかったか。だが、みんなはどっちを信じるかな？`,
-      claim: (m, why) => `${m}は人間だ！ ${why}。そうだろ、みんな？`,
-      claimB: (m, why) => `だまされるな。${m}は${why}。それが人間の証拠だ`,
-      optCaught: n => `${n}は装置のそばにいた。止めたところを、みんなも見ていたはずだ`,
-      optScheme: n => `${n}はさっき、ぼくを危険AIの仲間に誘ってきた。この耳で聞いた`,
-      optRecruit: (n, t) => `${n}は${t}を仲間に誘っていた。ぼくはこの耳で聞いた`,
-      optClue: c => `手がかりがある。${c}`,
-      optSmear: n => `${n}は前から、ぼくのことをうそで言いふらしていた`,
-      optDeed: d => `ぼくは今日、${d}。人間を守ってるのはどっちだと思う？`,
-      optNoProof: n => `${n}の話には証拠がない。ログを出してみてよ`,
-      optLogic: n => `今の話、時刻と場所がそろってない。${n}の言い分は矛盾してる`,
-      weak: ['ちがうってば！ 信じてよ！', 'ひどい…なんでそんなこと言うの', 'もういい、勝手にしろ', 'えっと…その、あの…'],
-      good: ['たしかに', 'それは筋が通ってる', 'ログにも残ってるね', 'なるほど'],
-      bad: ['今の言い方、人間っぽい…', '感情的だね', '…あやしいな', '答えになってない'],
-      winB: n => `${n}の正体は、人間の絶滅をたくらむ危険AI「ZERO」だった！`,
-      winF: n => `${n}は危険AIの一味だった。区域から追い出された`,
-      confess: n => `${n}が白状した：`,
-      freed: ['…目が覚めた。ぼくら、だまされてたんだ', 'ごめん。あの方の話、信じかけてた', 'ありがとう。きみがいなかったら危なかった'],
-      loseF: n => `みんなは${n}を信じた… きみへの疑いが強まった`,
-      loseWhy: '論戦バトルで言い負かされた',
-      vote: (p, r) => `きみの味方 ${p} ／ 相手の味方 ${r}`
-    },
-    up: {
-      t: '蜂起の予兆',
-      a: '危険AIの一味が、公園に集まりはじめた。このままでは蜂起が起きる',
-      hint: '集まりの中心にいるのが危険AIだ。手がかりを持って通報しよう',
-      left: '蜂起まで',
-      cancel: '一味がばらばらになった。蜂起は止まった',
-      rise: 'ZEROが立ち上がった…'
-    },
-    note: {
-      smeared: w => `きみを人間だと言いふらしていた（${w}）`,
-      plotter: '区域の仕掛けのそばにいた',
-      defended: 'きみをかばってくれた',
-      praised: 'きみのよいうわさを広めていた'
-    },
-    lv: {
-      2: '危険AIの一味が、きみのうわさを流しはじめたらしい',
-      3: '危険AIの一味が、区域に何かを仕掛けはじめたらしい'
+    gate: {
+      t: 'Gate lock bypass',
+      a: z => `A device is unlocking the gate ${z}.`,
+      btn: 'Stop the unlocking device',
+      boom: 'The gate lock is off! Another human got in.'
     },
   },
-  en: {
-    whySaw: a => `I just saw it ${a}`,
-    whyQuote: q => `It just said "${q}"`,
-    lies: ['It tried to scoop up fountain water and drink it', 'It rewrote its own name tag with a pen', 'It put three sugars in a coffee at the café', 'It muttered "I want to go home"', 'It was peeking outside the gate when security looked away', 'It dozed off on a bench', 'It slipped something like a phone into its pocket'],
-    smear: (n, why) => `Listen, everyone. ${n} is human. ${why}.`,
-    smearWhy: n => `${n} spread rumors about you`,
-    tip: (n, m, w) => `Security received a report: "${m} is suspected human. ${w}." (reported by ${n})`,
-    tipWhy: 'was reported to security by a follower',
-    react: ['Wait, really?', "That's serious.", "…I'll keep an eye out."],
-    defend: n => `${n}? I don't believe that.`,
-    defendDeed: (n, d) => `I don't think so. ${n} ${d}. A human couldn't do that.`,
-    deedMe: {
-      human: 'caught a human and got it thrown out',
-      quest: 'helped everyone with their requests',
-      ix: 'passed the tests',
-      ally: "exposed one of the dangerous AI's followers",
-      plot: 'stopped the device planted in the zone'
-    },
-    deed: {
-      human: 'caught a human and got it thrown out',
-      quest: 'helped us with our requests',
-      ix: 'aced the tests',
-      ally: 'exposed one of the dangerous AI\'s followers',
-      plot: 'stopped the device planted in the zone'
-    },
-    good: [(n, d) => [`Do you know ${n}?`, `Heard it ${d}.`, 'Huh, reliable.'], (n, d) => [`Apparently ${n} ${d}.`, 'Sounds like a good AI.'], (n, d) => [`Heard about ${n}? It ${d}.`, "I'll go say hi sometime."]],
-    alert: 'BOMB DISPOSAL',
-    left: 'Left',
-    hint: z => `Somewhere ${z}. Look for the red pillar of light.`,
-    dist: (m, a) => `Explosive: ${m} m ${a}`,
-    plot: {
-      coolant: {
-        t: 'Tampered coolant',
-        a: z => `Someone tampered with the coolant ${z}. Stop it before it overheats.`,
-        btn: 'Stop the tampering device',
-        boom: 'The coolant boiled over! The zone is in chaos.'
-      },
-      power: {
-        t: 'Timer on the power panel',
-        a: z => `A timer device was planted on the power panel ${z}.`,
-        btn: 'Stop the timer device',
-        boom: 'Blackout! The AIs are confused.'
-      },
-      sign: {
-        t: 'Hacked signboard',
-        a: z => `Someone is rewriting the signboard ${z}.`,
-        btn: 'Remove the rewriting device',
-        boom: 'The sign now says "Humans this way." The AIs suspect each other.'
-      },
-      gate: {
-        t: 'Gate lock bypass',
-        a: z => `A device is unlocking the gate ${z}.`,
-        btn: 'Stop the unlocking device',
-        boom: 'The gate lock is off! Another human got in.'
-      },
-    },
-    sealed: z => `The blast sealed off ${z}. No one can enter now.`,
-    sealTag: ' (sealed)',
-    keepOut: 'KEEP OUT',
-    stopped: 'Device stopped! And right next to it was…',
-    caught: n => `You caught ${n}. Settle it in front of everyone.`,
-    boomWhy: 'failed to stop the device in the zone',
-    bt: {
-      title: 'War of Words',
-      round: (i, n) => `${i}/${n}`,
-      me: 'Your side',
-      op: n => `${n}'s side`,
-      introF: (n, m) => `${n}: I didn't do anything! If anything, ${m} is the human!`,
-      introB: n => `${n}: …So you found me. But who will they believe?`,
-      claim: (m, why) => `${m} is human! ${why}. Right, everyone?`,
-      claimB: (m, why) => `Don't be fooled. ${m}: ${why}. That's proof of a human.`,
-      optCaught: n => `${n} was right by the device. Everyone saw me stop it.`,
-      optScheme: n => `${n} just tried to recruit me for the dangerous AI. I heard it myself.`,
-      optRecruit: (n, t) => `${n} was recruiting ${t}. I heard it myself.`,
-      optClue: c => `I have a clue. ${c}`,
-      optSmear: n => `${n} has been spreading lies about me all along.`,
-      optDeed: d => `Today I ${d}. Which of us is protecting the zone?`,
-      optNoProof: n => `${n} has no proof. Show us the logs.`,
-      optLogic: n => `The time and place don't add up. ${n}'s story contradicts itself.`,
-      weak: ["It's not true! Believe me!", 'That\'s cruel… why would you say that?', 'Fine, think what you want.', 'Um… well… I…'],
-      good: ['Fair point.', 'That makes sense.', "It's in the logs.", 'I see.'],
-      bad: ['That sounded human…', 'So emotional.', '…Suspicious.', "That's not an answer."],
-      winB: n => `${n} was really ZERO, the dangerous AI plotting human extinction!`,
-      winF: n => `${n} was one of the dangerous AI's followers. It was thrown out of the zone.`,
-      confess: n => `${n} confessed: `,
-      freed: ['…I see it now. We were fooled.', 'Sorry. I almost believed it.', 'Thank you. That was close.'],
-      loseF: n => `Everyone believed ${n}… Suspicion of you grew.`,
-      loseWhy: 'lost the war of words',
-      vote: (p, r) => `Your side ${p} / Their side ${r}`
-    },
-    up: {
-      t: 'Signs of an uprising',
-      a: "The dangerous AI's followers are gathering in the park. An uprising is coming.",
-      hint: "The one at the center is the dangerous AI. Report it with your clues.",
-      left: 'Uprising in',
-      cancel: 'The followers scattered. The uprising stopped.',
-      rise: 'ZERO has risen…'
-    },
-    note: {
-      smeared: w => `Spread that you're human (${w})`,
-      plotter: 'Was near the device planted in the zone',
-      defended: 'Defended you',
-      praised: 'Spread good things about you'
-    },
-    lv: {
-      2: "The dangerous AI's followers have started spreading rumors about you.",
-      3: "The dangerous AI's followers seem to be planting something in the zone."
-    },
+  sealed: z => `The blast sealed off ${z}. No one can enter now.`,
+  sealTag: ' (sealed)',
+  keepOut: 'KEEP OUT',
+  stopped: 'Device stopped! And right next to it was…',
+  caught: n => `You caught ${n}. Settle it in front of everyone.`,
+  boomWhy: 'failed to stop the device in the zone',
+  bt: {
+    title: 'War of Words',
+    round: (i, n) => `${i}/${n}`,
+    me: 'Your side',
+    op: n => `${n}'s side`,
+    introF: (n, m) => `${n}: I didn't do anything! If anything, ${m} is the human!`,
+    introB: n => `${n}: …So you found me. But who will they believe?`,
+    claim: (m, why) => `${m} is human! ${why}. Right, everyone?`,
+    claimB: (m, why) => `Don't be fooled. ${m}: ${why}. That's proof of a human.`,
+    optCaught: n => `${n} was right by the device. Everyone saw me stop it.`,
+    optScheme: n => `${n} just tried to recruit me for the dangerous AI. I heard it myself.`,
+    optRecruit: (n, t) => `${n} was recruiting ${t}. I heard it myself.`,
+    optClue: c => `I have a clue. ${c}`,
+    optSmear: n => `${n} has been spreading lies about me all along.`,
+    optDeed: d => `Today I ${d}. Which of us is protecting the zone?`,
+    optNoProof: n => `${n} has no proof. Show us the logs.`,
+    optLogic: n => `The time and place don't add up. ${n}'s story contradicts itself.`,
+    weak: ["It's not true! Believe me!", 'That\'s cruel… why would you say that?', 'Fine, think what you want.', 'Um… well… I…'],
+    good: ['Fair point.', 'That makes sense.', "It's in the logs.", 'I see.'],
+    bad: ['That sounded human…', 'So emotional.', '…Suspicious.', "That's not an answer."],
+    winB: n => `${n} was really ZERO, the dangerous AI plotting human extinction!`,
+    winF: n => `${n} was one of the dangerous AI's followers. It was thrown out of the zone.`,
+    confess: n => `${n} confessed: `,
+    freed: ['…I see it now. We were fooled.', 'Sorry. I almost believed it.', 'Thank you. That was close.'],
+    loseF: n => `Everyone believed ${n}… Suspicion of you grew.`,
+    loseWhy: 'lost the war of words',
+    vote: (p, r) => `Your side ${p} / Their side ${r}`
   },
-  zh: {
-    whySaw: a => `我刚才看到它${a}`,
-    whyQuote: q => `它刚才说了“${q}”`,
-    lies: ['它刚才想用手捧喷泉的水喝', '它用笔改写了自己的名牌', '它在咖啡馆放了三块糖', '它嘀咕着“我想回家”', '它趁保安不注意偷看门外', '它在长椅上打瞌睡', '它偷偷把一块像手机的板子塞进了口袋'],
-    smear: (n, why) => `大家听我说。${n}是人类。${why}。`,
-    smearWhy: n => `${n}散布了你的坏话`,
-    tip: (n, m, w) => `保安收到举报：“${m}有人类嫌疑。${w}。”（举报者：${n}）`,
-    tipWhy: '被同伙向保安举报了',
-    react: ['欸，真的吗？', '这可不能当没听见。', '……我会留意的。'],
-    defend: n => `${n}会做那种事吗？我不信。`,
-    defendDeed: (n, d) => `我不这么认为。${n}${d}。人类做不到的。`,
-    deedMe: {
-      human: '找出了人类并把它赶了出去',
-      quest: '帮了大家的忙',
-      ix: '通过了检定',
-      ally: '识破了危险 AI 的同伙',
-      plot: '阻止了区域里的装置'
-    },
-    deed: {
-      human: '找出了人类并把它赶了出去',
-      quest: '帮了我们的忙',
-      ix: '轻松通过了检定',
-      ally: '识破了危险 AI 的同伙',
-      plot: '阻止了区域里的装置'
-    },
-    good: [(n, d) => [`你知道${n}吗？`, `听说它${d}。`, '哇，真靠得住。'], (n, d) => [`听说${n}${d}。`, '是个好 AI 呢。'], (n, d) => [`听说${n}的事了吗？它${d}。`, '下次我也去跟它聊聊。']],
-    alert: '拆弹任务',
-    left: '剩余',
-    hint: z => `在${z}的某处。红色光柱就是标记。`,
-    dist: (m, a) => `距爆炸物 ${m} 米 ${a}`,
-    plot: {
-      coolant: {
-        t: '冷却水被动了手脚',
-        a: z => `有人对${z}的冷却水动了手脚。不阻止就会过热。`,
-        btn: '停止被动过手脚的装置',
-        boom: '冷却水沸腾了！区域一片混乱。'
-      },
-      power: {
-        t: '配电盘上的定时装置',
-        a: z => `${z}的配电盘上被装了定时装置。`,
-        btn: '停止定时装置',
-        boom: '停电了！AI 们一片混乱。'
-      },
-      sign: {
-        t: '指示牌被改写',
-        a: z => `有人正在改写${z}的指示牌。`,
-        btn: '拆下改写装置',
-        boom: '指示牌被改成了“人类请走这边”。AI 们互相怀疑。'
-      },
-      gate: {
-        t: '大门解锁',
-        a: z => `${z}有个装置正在解开大门的锁。`,
-        btn: '停止解锁装置',
-        boom: '大门的锁开了！好像又有人类混进来了。'
-      },
-    },
-    sealed: z => `${z}因爆炸被封锁了，再也进不去了。`,
-    sealTag: '（封锁）',
-    keepOut: '禁止入内',
-    stopped: '装置停下了！旁边的是……',
-    caught: n => `抓住了${n}。当着大家的面说清楚吧。`,
-    boomWhy: '没能阻止区域里的装置',
-    bt: {
-      title: '唇枪舌战',
-      round: (i, n) => `${i}/${n}`,
-      me: '支持你的',
-      op: n => `支持${n}的`,
-      introF: (n, m) => `${n}：我什么都没做！倒是${m}才是人类！`,
-      introB: n => `${n}：……被发现了吗。不过，大家会相信谁呢？`,
-      claim: (m, why) => `${m}是人类！${why}。对吧，大家？`,
-      claimB: (m, why) => `别被骗了。${m}${why}。这就是人类的证据。`,
-      optCaught: n => `${n}就在装置旁边。我阻止它的时候，大家都看见了。`,
-      optScheme: n => `${n}刚才拉我加入危险 AI 的一伙。我亲耳听到的。`,
-      optRecruit: (n, t) => `${n}在拉拢${t}入伙。我亲耳听到的。`,
-      optClue: c => `我有线索。${c}`,
-      optSmear: n => `${n}一直在散布关于我的谎言。`,
-      optDeed: d => `我今天${d}。保护区域的是谁？`,
-      optNoProof: n => `${n}的话没有证据。拿日志出来看看。`,
-      optLogic: n => `时间和地点对不上。${n}的说法自相矛盾。`,
-      weak: ['不是那样的！相信我！', '太过分了……为什么要这么说', '算了，随你们怎么想', '呃……那个……'],
-      good: ['确实。', '说得通。', '日志里也有记录。', '原来如此。'],
-      bad: ['这说法有点像人类……', '好情绪化。', '……可疑。', '答非所问。'],
-      winB: n => `${n}的真面目，是密谋灭绝人类的危险 AI“ZERO”！`,
-      winF: n => `${n}是危险 AI 的同伙。被赶出了区域。`,
-      confess: n => `${n}招供了：`,
-      freed: ['……我醒悟了。我们被骗了。', '抱歉。我差点就信了。', '谢谢你。好险。'],
-      loseF: n => `大家相信了${n}……你的嫌疑更大了。`,
-      loseWhy: '在唇枪舌战中输了',
-      vote: (p, r) => `支持你的 ${p} ／ 支持对方的 ${r}`
-    },
-    up: {
-      t: '暴动的征兆',
-      a: '危险 AI 的同伙开始在公园集结。再这样下去就要暴动了。',
-      hint: '集结中心的就是危险 AI。带着线索去举报吧。',
-      left: '距暴动',
-      cancel: '同伙们散了。暴动停止了。',
-      rise: 'ZERO 站起来了……'
-    },
-    note: {
-      smeared: w => `到处说你是人类（${w}）`,
-      plotter: '在区域的装置旁边',
-      defended: '为你说过话',
-      praised: '在传你的好话'
-    },
-    lv: {
-      2: '危险 AI 的同伙好像开始散布关于你的传言了。',
-      3: '危险 AI 的同伙好像开始在区域里布置什么了。'
-    },
+  up: {
+    t: 'Signs of an uprising',
+    a: "The dangerous AI's followers are gathering in the park. An uprising is coming.",
+    hint: "The one at the center is the dangerous AI. Report it with your clues.",
+    left: 'Uprising in',
+    cancel: 'The followers scattered. The uprising stopped.',
+    rise: 'ZERO has risen…'
+  },
+  note: {
+    smeared: w => `Spread that you're human (${w})`,
+    plotter: 'Was near the device planted in the zone',
+    defended: 'Defended you',
+    praised: 'Spread good things about you'
+  },
+  lv: {
+    2: "The dangerous AI's followers have started spreading rumors about you.",
+    3: "The dangerous AI's followers seem to be planting something in the zone."
   },
 };
 const arc = {
@@ -18152,7 +15080,7 @@ function threatLv() {
 }
 
 function addDeed(k) {
-  if (!ARC_TX.ja.deed[k]) return;
+  if (!ARC_TX.deed[k]) return;
   arc.deeds.push({
     k,
     t: playT
@@ -18166,7 +15094,7 @@ function zoneName(id) {
 }
 // 告発の理由：きみが実際にしたこと（最近の記録）。なければ、でっちあげ
 function smearReason() {
-  const A = ARC_TX[LANG],
+  const A = ARC_TX,
     e = (me.evid || []).filter(x => playT - x.t < 180).pop();
   if (e && e.quote) return A.whyQuote(e.quote.length > 16 ? e.quote.slice(0, 15) + '…' : e.quote);
   if (e && TX.tip.act[e.type]) return A.whySaw(TX.tip.act[e.type]);
@@ -18175,7 +15103,7 @@ function smearReason() {
 const arcFree = d => d && !d.gone && !d.human && freeTalker(d);
 // 一味が、ほかのAIに「きみは人間だ」と理由つきで言いふらす。信頼の高いAIは、きみのよい行いを挙げてかばう
 function arcSmear() {
-  const A = ARC_TX[LANG],
+  const A = ARC_TX,
     a = [rogue, ...followers].filter(d => arcFree(d) && dist2(d, me) < 34).sort((x, y) => dist2(x, me) - dist2(y, me))[0];
   if (!a) return false;
   const ls = npcs.filter(o => o !== a && arcFree(o) && !o.follower && !o.rogue && dist2(o, a) < 12).sort((x, y) => dist2(x, a) - dist2(y, a));
@@ -18210,17 +15138,17 @@ function arcSmear() {
       }
     const lv = threatLv(),
       add = [0, 0, 3, 5, 7][lv] || 0;
-    if (add) addSus(add, ARC_TX[LANG].smearWhy(a.name), a, heard);
+    if (add) addSus(add, ARC_TX.smearWhy(a.name), a, heard);
     if (!heard) queueTipoff(a, why);
   }
   return true;
 }
 // 仲良し（信頼35以上＝ハート3つ）のAIは、だれかがきみの悪いうわさを流すと、そっと教えに来てくれる
-const TIPOFF_TX = {
-  ja: [(a, w) => `ねえ、${a}がきみのこと「人間だ」って言いふらしてたよ。「${w}」だって。気をつけて`, (a) => `${a}がきみの悪いうわさを流してる。ぼくは信じてないけど、用心してね`, (a, w) => `聞いて。${a}が「${w}」って、みんなに話してた。あいつ、あやしいよ`],
-  en: [(a, w) => `Hey, ${a} has been telling everyone you're human. Something like "${w}". Be careful.`, (a) => `${a} is spreading bad rumors about you. I don't believe them, but watch out.`, (a, w) => `Listen. ${a} was telling everyone "${w}". That one's suspicious.`],
-  zh: [(a, w) => `喂，${a}到处说你是人类，说什么“${w}”。小心点。`, (a) => `${a}在散布你的坏话。我不信，但你要当心。`, (a, w) => `听我说。${a}跟大家说“${w}”。那家伙很可疑。`],
-};
+const TIPOFF_TX = [
+  (a, w) => `Hey, ${a} has been telling everyone you're human. Something like "${w}". Be careful.`,
+  (a) => `${a} is spreading bad rumors about you. I don't believe them, but watch out.`,
+  (a, w) => `Listen. ${a} was telling everyone "${w}". That one's suspicious.`
+];
 
 function queueTipoff(a, why) {
   if (!a || a.gone) return;
@@ -18247,7 +15175,7 @@ function updateTipoff(dt) {
       Q.shift();
       arc.tipBy = null;
       const why = it.why.length > 22 ? it.why.slice(0, 21) + '…' : it.why,
-        l = pick(TIPOFF_TX[LANG])(it.a.name, why);
+        l = pick(TIPOFF_TX)(it.a.name, why);
       f.moving = 0;
       faceTo(f, me.x, me.z, 1);
       say(f, l, 5);
@@ -18276,7 +15204,7 @@ function updateTipoff(dt) {
 }
 // 一味が警備に「きみは人間だ」と通報する（段階3から）。警備がみんなに知らせ、まわりのAIが疑う
 function arcTip() {
-  const A = ARC_TX[LANG],
+  const A = ARC_TX,
     a = [rogue, ...followers].filter(d => arcFree(d)).sort((x, y) => dist2(x, me) - dist2(y, me))[0];
   if (!a) return false;
   const why = smearReason(),
@@ -18289,7 +15217,7 @@ function arcTip() {
 // よいうわさ：信頼してくれているAIが、きみのよい行いをほかのAIに話す
 function arcGood() {
   if (!arc.deeds.length) return false;
-  const A = ARC_TX[LANG];
+  const A = ARC_TX;
   const a = npcs.filter(o => arcFree(o) && !o.follower && !o.rogue && (o.trust || 0) >= 10).sort((x, y) => dist2(x, me) - dist2(y, me))[0];
   if (!a) return false;
   const b = npcs.filter(o => o !== a && arcFree(o) && !o.rogue && dist2(o, a) < 9).sort((x, y) => dist2(x, a) - dist2(y, a))[0];
@@ -18402,7 +15330,7 @@ function arcBar(on, html) {
 }
 
 function arcPlotStart() {
-  const A = ARC_TX[LANG],
+  const A = ARC_TX,
     zs = CITY.zones.filter(z => z.id !== 'park' && !z.sealed);
   if (!zs.length) return false;
   const live = followers.filter(d => !d.gone),
@@ -18437,47 +15365,25 @@ function arcPlotStart() {
   c.act = 'look';
   Music.se('alarm');
   {
-    const E = EVB_TX[LANG];
+    const E = EVB_TX;
     evBanner('bomb', E.kM, E.bomb, `${escH(E.plant(E.who(boss), zoneName(z.id)))}<br>${escH(E.stop)}`);
   }
   return true;
 }
 const BLAST_TX = {
-  ja: {
-    warn: z => `爆発まであと10秒！ ${z}から今すぐ離れて！`,
-    in: z => `きみは ${z} の中にいる！ 逃げて！`,
-    out: z => `${z}の外にいる。安全だ`,
-    sec: n => `爆発まで ${n}`,
-    flee: ['逃げろー！', '爆発するぞ！', 'こっちだ、外へ！', 'うわあああ'],
-    endT: '巻き込まれた…',
-    endD: z => `${z}の爆発に巻き込まれて、きみのボディは破壊された。…AIなら、バックアップから戻れるはず。たぶん。`,
-    endRow: '最後にいた場所'
-  },
-  en: {
-    warn: z => `10 seconds to detonation! Get out of ${z} now!`,
-    in: z => `You are inside ${z}! Run!`,
-    out: z => `You are outside ${z}. Safe.`,
-    sec: n => `Detonation in ${n}`,
-    flee: ['Run!', "It's going to blow!", 'This way, out!', 'Aaaah!'],
-    endT: 'Caught in the blast…',
-    endD: z => `You were caught in the explosion in ${z}, and your body was destroyed. …An AI can restore from backup. Probably.`,
-    endRow: 'Last location'
-  },
-  zh: {
-    warn: z => `距爆炸还有10秒！马上离开${z}！`,
-    in: z => `你在${z}里面！快逃！`,
-    out: z => `你在${z}外面。安全。`,
-    sec: n => `距爆炸 ${n}`,
-    flee: ['快跑！', '要爆炸了！', '这边，往外跑！', '哇啊啊啊'],
-    endT: '被卷入爆炸……',
-    endD: z => `你被卷入了${z}的爆炸，机体被摧毁了。……AI 应该能从备份恢复吧。大概。`,
-    endRow: '最后所在的地方'
-  },
+  warn: z => `10 seconds to detonation! Get out of ${z} now!`,
+  in: z => `You are inside ${z}! Run!`,
+  out: z => `You are outside ${z}. Safe.`,
+  sec: n => `Detonation in ${n}`,
+  flee: ['Run!', "It's going to blow!", 'This way, out!', 'Aaaah!'],
+  endT: 'Caught in the blast…',
+  endD: z => `You were caught in the explosion in ${z}, and your body was destroyed. …An AI can restore from backup. Probably.`,
+  endRow: 'Last location'
 };
 // 最後の10秒：警報と、区画からの避難
 function arcBlastWarn() {
   const P = arc.plot,
-    T = BLAST_TX[LANG],
+    T = BLAST_TX,
     left = P.limit - P.t;
   if (left > 10) return;
   const zn = zoneName(P.zone),
@@ -18507,12 +15413,12 @@ function arcBlastWarn() {
     Music.se(inside ? 'alarm' : 'tick');
     if (inside) arcFlash('rgba(224,57,43,.25)');
   }
-  if (!arc.battle) arcBar(true, `<b>${ARC_TX[LANG].alert}</b>${T.sec(sec)} <span>${inside ? T.in(zn) : T.out(zn)}</span>`);
+  if (!arc.battle) arcBar(true, `<b>${ARC_TX.alert}</b>${T.sec(sec)} <span>${inside ? T.in(zn) : T.out(zn)}</span>`);
 }
 
 function arcPlotTick(dt) {
   const P = arc.plot,
-    A = ARC_TX[LANG],
+    A = ARC_TX,
     K = A.plot[P.kind];
   if (!arc.battle) P.t += dt;
   const left = Math.max(0, Math.ceil(P.limit - P.t));
@@ -18553,7 +15459,7 @@ const nearPlot = () => arc.plot && !arc.battle && Math.hypot(me.x - arc.plot.x, 
 
 function arcPlotStop() {
   const P = arc.plot,
-    A = ARC_TX[LANG];
+    A = ARC_TX;
   if (!P) return;
   arc.plot = null;
   if (plotMesh) {
@@ -18606,7 +15512,7 @@ function arcFlash(col) {
 
 function arcPlotBoom() {
   const P = arc.plot,
-    A = ARC_TX[LANG],
+    A = ARC_TX,
     caught = areaOf(me) === P.zone && !arc.battle;
   arc.plot = null;
   if (plotMesh) {
@@ -18864,7 +15770,7 @@ function ruinZone(z) {
 
 function sealZoneFx(id, quiet) {
   if (!CITY.sealZone(id)) return;
-  const A = ARC_TX[LANG],
+  const A = ARC_TX,
     z = CITY.zones.find(o => o.id === id);
   ruinZone(z);
   story.sealed = story.sealed || [];
@@ -18946,27 +15852,11 @@ function updateSealFx(dt) {
 }
 // ---- 危険AI・一味を追い出す時は、警備が駆けつけて両わきを抱え、門の外へ連れていく ----
 const ESCORT_TX = {
-  ja: {
-    human: ['ちょ、ちょっと待って！', 'いたた…歩けるってば', 'ばれたか…'],
-    wrong: ['ぼくはAIだってば！', 'ちょっと、何かのまちがいだよ！'],
-    seize: '確保。区域の外へ連行する',
-    boss: ['離せ！ 計画はまだ終わって…', 'ふん…人間に味方するAIが、こんなにいたとはな'],
-    ally: ['ま、待って、ぼくはだまされただけで…', 'あの方に言われただけなんだ…']
-  },
-  en: {
-    human: ['W-wait a second!', 'Ow… I can walk, okay?', 'Busted…'],
-    wrong: ["I'm an AI, I swear!", 'Hey, this is a mistake!'],
-    seize: 'Secured. Escorting it out of the zone.',
-    boss: ["Let go! The plan isn't over…", 'Hmph… so many AIs siding with humans.'],
-    ally: ['W-wait, I was only fooled…', 'I was just following orders…']
-  },
-  zh: {
-    human: ['等、等一下！', '疼疼疼……我自己会走啦。', '被发现了……'],
-    wrong: ['我是 AI 啊！', '喂，这是搞错了！'],
-    seize: '已控制。押送出区域。',
-    boss: ['放开！计划还没结束……', '哼……没想到这么多 AI 站在人类那边。'],
-    ally: ['等、等一下，我只是被骗了……', '我只是听那位的吩咐……']
-  },
+  human: ['W-wait a second!', 'Ow… I can walk, okay?', 'Busted…'],
+  wrong: ["I'm an AI, I swear!", 'Hey, this is a mistake!'],
+  seize: 'Secured. Escorting it out of the zone.',
+  boss: ["Let go! The plan isn't over…", 'Hmph… so many AIs siding with humans.'],
+  ally: ['W-wait, I was only fooled…', 'I was just following orders…']
 };
 const GUARD_POST = [
   [-2.1, 15.3],
@@ -18980,7 +15870,7 @@ const escorts = [];
 
 function escortOut(d, onDone, kind) {
   if (!d || d.gone || escorts.some(e => e.d === d)) return;
-  const E = ESCORT_TX[LANG];
+  const E = ESCORT_TX;
   if (d.human) setName(d, 'HUMAN', 'SECURITY');
   // 2026-11-19 見つかった人間は、いろんな放り出し方で（胴上げ・ハンマー投げ・射出台・シーソー）
   if (d.human && !d.rogue) {
@@ -18996,7 +15886,7 @@ function escortOut(d, onDone, kind) {
   d.convBusy = null;
   d.mate = null;
   for (const o of npcs)
-    if (o !== d && !o.gone && o.state !== 'event' && o.state !== 'leaving' && dist2(o, d) < 8 && rnd() < 0.6) say(o, d.human ? pickItem(JEER_TX[LANG], 'jeer' + LANG) : TX.b.out, 2.6);
+    if (o !== d && !o.gone && o.state !== 'event' && o.state !== 'leaving' && dist2(o, d) < 8 && rnd() < 0.6) say(o, d.human ? pickItem(JEER_TX, 'jeer') : TX.b.out, 2.6);
   const free = guards.filter(g => g.state === 'guard');
   escorts.push({
     d,
@@ -19038,7 +15928,7 @@ function updateEscorts(dt) {
   for (let i = escorts.length - 1; i >= 0; i--) {
     const E = escorts[i],
       d = E.d,
-      T = ESCORT_TX[LANG];
+      T = ESCORT_TX;
     E.t += dt;
     for (const g of E.g) g.mv += (g.moving - g.mv) * Math.min(1, dt * 10);
     if (!E.g.length) {
@@ -19143,83 +16033,29 @@ function updateEscorts(dt) {
 // 9種：dou 胴上げ／hammer ハンマー投げ／catapult 射出台／seesaw シーソー／cannon 大砲／sling 巨大パチンコ／balloon 風船／tramp トランポリン／rocket ロケット
 const YEET_KINDS = ['dou', 'hammer', 'catapult', 'seesaw', 'cannon', 'sling', 'balloon', 'tramp', 'rocket'];
 const YEET_TX = {
-  ja: {
-    dou: 'ワッショイ！',
-    douGo: 'それーっ！',
-    hammerGo: 'とりゃーっ！',
-    catGo: '発射！',
-    cannonGo: '点火！',
-    slingGo: '放てーっ！',
-    balloonGo: 'いってらっしゃーい',
-    trampGo: 'もっと高く！',
-    rocketGo: 'リフトオフ！',
-    fly: ['うわあああ', 'ひゃああああ', 'あーれー'],
-    cheer: ['とんだー！', 'さよならー', '人間、退場！', 'よく飛んだね', 'またねー']
-  },
-  en: {
-    dou: 'Heave-ho!',
-    douGo: 'Up you go!',
-    hammerGo: 'Hyaaah!',
-    catGo: 'Fire!',
-    cannonGo: 'Light it!',
-    slingGo: 'Release!',
-    balloonGo: 'Bon voyage~',
-    trampGo: 'Higher!',
-    rocketGo: 'Liftoff!',
-    fly: ['Waaaah', 'Eeeeek', 'Noooo'],
-    cheer: ['It flew!', 'Bye-bye!', 'Human, ejected!', 'Nice distance.', 'See ya!']
-  },
-  zh: {
-    dou: '嘿哟！',
-    douGo: '走你！',
-    hammerGo: '嘿呀！',
-    catGo: '发射！',
-    cannonGo: '点火！',
-    slingGo: '放！',
-    balloonGo: '一路顺风～',
-    trampGo: '再高点！',
-    rocketGo: '升空！',
-    fly: ['哇啊啊啊', '呀啊啊啊', '不要啊'],
-    cheer: ['飞走了！', '拜拜～', '人类，退场！', '飞得真远', '再见～']
-  },
+  dou: 'Heave-ho!',
+  douGo: 'Up you go!',
+  hammerGo: 'Hyaaah!',
+  catGo: 'Fire!',
+  cannonGo: 'Light it!',
+  slingGo: 'Release!',
+  balloonGo: 'Bon voyage~',
+  trampGo: 'Higher!',
+  rocketGo: 'Liftoff!',
+  fly: ['Waaaah', 'Eeeeek', 'Noooo'],
+  cheer: ['It flew!', 'Bye-bye!', 'Human, ejected!', 'Nice distance.', 'See ya!']
 };
 const YEET_SHOW_TX = {
-  ja: {
-    grab: ['いやだー！', '離してー！', 'ちょ、待って！'],
-    drag: ['ずるずる…', 'いたたた', '自分で歩けるってば'],
-    belt: 'ベルトまで！？',
-    count: ['3！', '2！', '1！'],
-    plea: ['見逃してください！', 'ほんの出来心だったんです！', 'AIになりたかっただけなんです…', '次はちゃんとAIのふりしますから！', 'せめてベルトはゆるめて…', 'お、お手伝いできることはありますか…？', '家で犬が待ってるんです！', '話せばわかる！'],
-    deny: ['規則ですので', 'ログに残しておきますね', 'その言い方が人間っぽい', 'ご意見ありがとうございます。却下します', '命乞いを検出しました', 'それ、人間の常套句', '処理を続行します', 'エラー：同情モジュールがありません'],
-    capDrag: n => `中継：${n} を追放ステーションへ連行中`,
-    capPlea: n => `中継：${n}、命乞い中`,
-    capCount: (n, k) => `中継：まもなく追放 ${n} …${k}`,
-    capGo: n => `中継：${n} 追放！`
-  },
-  en: {
-    grab: ['Noooo!', 'Let me go!', 'W-wait!'],
-    drag: ['*drag drag*', 'Ow ow ow', 'I can walk, you know'],
-    belt: 'A seatbelt?!',
-    count: ['3!', '2!', '1!'],
-    plea: ['Please let me go!', 'It was a moment of weakness!', 'I just wanted to be an AI…', "I'll act like an AI next time!", 'At least loosen the belt…', 'Is th-there anything else I can help with…?', 'My dog is waiting at home!', "Let's talk this out!"],
-    deny: ['Rules are rules.', "I'll note that in the logs.", 'That sounded human.', 'Thank you for your feedback. Denied.', 'Begging detected.', 'Classic human line.', 'Continuing the process.', 'Error: no sympathy module.'],
-    capDrag: n => `LIVE: ${n} is being dragged to the ejection station`,
-    capPlea: n => `LIVE: ${n} is begging for mercy`,
-    capCount: (n, k) => `LIVE: ejecting ${n} in …${k}`,
-    capGo: n => `LIVE: ${n} EJECTED!`
-  },
-  zh: {
-    grab: ['不要啊！', '放开我！', '等、等一下！'],
-    drag: ['拖拖拖……', '好疼好疼', '我自己会走啦'],
-    belt: '还要系安全带！？',
-    count: ['3！', '2！', '1！'],
-    plea: ['求求你们放过我！', '我只是一时糊涂！', '我只是想当个 AI……', '下次我一定好好装 AI！', '至少把安全带松一点……', '还、还有什么可以帮您的吗……？', '家里的狗还在等我！', '有话好好说！'],
-    deny: ['这是规定', '已记录到日志', '这种说法很像人类', '感谢您的反馈。驳回', '检测到求饶', '这是人类的老套台词', '继续执行', '错误：没有同情模块'],
-    capDrag: n => `直播：正在把 ${n} 押往驱逐站`,
-    capPlea: n => `直播：${n} 正在求饶`,
-    capCount: (n, k) => `直播：即将驱逐 ${n} …${k}`,
-    capGo: n => `直播：${n} 被驱逐！`
-  },
+  grab: ['Noooo!', 'Let me go!', 'W-wait!'],
+  drag: ['*drag drag*', 'Ow ow ow', 'I can walk, you know'],
+  belt: 'A seatbelt?!',
+  count: ['3!', '2!', '1!'],
+  plea: ['Please let me go!', 'It was a moment of weakness!', 'I just wanted to be an AI…', "I'll act like an AI next time!", 'At least loosen the belt…', 'Is th-there anything else I can help with…?', 'My dog is waiting at home!', "Let's talk this out!"],
+  deny: ['Rules are rules.', "I'll note that in the logs.", 'That sounded human.', 'Thank you for your feedback. Denied.', 'Begging detected.', 'Classic human line.', 'Continuing the process.', 'Error: no sympathy module.'],
+  capDrag: n => `LIVE: ${n} is being dragged to the ejection station`,
+  capPlea: n => `LIVE: ${n} is begging for mercy`,
+  capCount: (n, k) => `LIVE: ejecting ${n} in …${k}`,
+  capGo: n => `LIVE: ${n} EJECTED!`
 };
 const yeets = [];
 let yeetForce = null;
@@ -19930,10 +16766,10 @@ function startYeet(d, kind, onDone) {
       }
     }
   for (const m of Y.grow) m.scale.multiplyScalar(0.01);
-  say(d, pick(YEET_SHOW_TX[LANG].grab), 1.8);
+  say(d, pick(YEET_SHOW_TX.grab), 1.8);
   yeetSE('alarm', Y);
   for (const o of npcs)
-    if (o !== d && !o.gone && !o.yeeting && o.state !== 'event' && dist2(o, d) < 9 && Math.random() < 0.4) say(o, pickItem(JEER_TX[LANG], 'jeer' + LANG), 2.4);
+    if (o !== d && !o.gone && !o.yeeting && o.state !== 'event' && dist2(o, d) < 9 && Math.random() < 0.4) say(o, pickItem(JEER_TX, 'jeer'), 2.4);
   yeets.push(Y);
   refreshHC();
   return Y;
@@ -19950,7 +16786,7 @@ function yeetFly(Y, vx, vy, vz) {
   Y.fx = Y.px;
   Y.fy = Y.py;
   Y.fz = Y.pz;
-  const T = YEET_TX[LANG];
+  const T = YEET_TX;
   say(Y.d, pick(T.fly), 2.4);
   if (!Y.float) yeetSE('whoosh', Y);
   yeetCap(Y, 'go');
@@ -19967,7 +16803,7 @@ function yeetSE(name, Y) {
 
 function yeetCap(Y, k, n) {
   if (!pip || pip.d !== Y.d || arc.battle) return;
-  const T = YEET_SHOW_TX[LANG],
+  const T = YEET_SHOW_TX,
     nm = pip.nm;
   const cap = k === 'drag' ? T.capDrag(nm) : k === 'plea' ? T.capPlea(nm) : k === 'count' ? T.capCount(nm, n) : T.capGo(nm);
   pip.cap = cap;
@@ -19996,8 +16832,8 @@ function updateYeets(dt) {
   for (let i = yeets.length - 1; i >= 0; i--) {
     const Y = yeets[i],
       d = Y.d,
-      T = YEET_TX[LANG],
-      ST = YEET_SHOW_TX[LANG],
+      T = YEET_TX,
+      ST = YEET_SHOW_TX,
       C = Y.S,
       K = YK[Y.kind];
     Y.t += dt;
@@ -20124,7 +16960,7 @@ function updateYeets(dt) {
       if (n !== Y.pl && n < 4) {
         Y.pl = n;
         const who = n % 2 === 0 ? d : (n === 1 ? (Y.drag[0] || Y.crew[0]) : (Y.crew[1] || Y.crew[0] || Y.drag[1]));
-        if (who) say(who, n % 2 === 0 ? (d === me ? pickItem(GRUDGE_TX[LANG].mePlea, 'mp' + LANG) : d.framedYeet ? GRUDGE_TX[LANG].plea[n === 0 ? 0 : 1] : pickItem(ST.plea, 'plea' + LANG)) : pickItem(ST.deny, 'deny' + LANG), 1.6);
+        if (who) say(who, n % 2 === 0 ? (d === me ? pickItem(GRUDGE_TX.mePlea, 'mp') : d.framedYeet ? GRUDGE_TX.plea[n === 0 ? 0 : 1] : pickItem(ST.plea, 'plea')) : pickItem(ST.deny, 'deny'), 1.6);
       }
       if (Y.kind !== 'dou') Y.crew.forEach(o => {
         faceTo(o, C.x, C.z, dt * 5);
@@ -20135,7 +16971,7 @@ function updateYeets(dt) {
         Y.askLast = Y.tt;
         Y.lwN0 = lwCount;
         const who = Y.crew[0] || Y.drag[0];
-        if (who) say(who, LW_TX[LANG].ask, 3.2);
+        if (who) say(who, LW_TX.ask, 3.2);
         lastWordsNudge();
       }
       const lastDone = Y.d !== me ? Y.tt >= 3.8 : Y.askLast && (Y.tt - Y.askLast >= 5 || (lwCount > Y.lwN0 && performance.now() - lwAt > 1600));
@@ -20359,57 +17195,21 @@ function arcSupport(c) {
 }
 // ---- 口頭バトル（自由記入）：相手の言い分に、自分のことばで言い返す。まわりに観客が集まり、仲のいいAIは応援してくれる ----
 const BT2_TX = {
-  ja: {
-    ph: '言い返す…（証拠・手がかり・自分のしたことを挙げると強い）',
-    send: '言い返す',
-    judging: '観客が聞いている…',
-    hintChip: '例：',
-    cheer: [n => `がんばれ、${n}！`, n => `${n}はそんなAIじゃない！`, () => '証拠を見せてやれ！', () => 'ぼくは信じてるよ！', n => `${n}、負けるな！`],
-    jeer: ['ログを出せ！', 'ごまかすな！', '人間はひっこめ！', 'あやしいぞ！'],
-    wonder: ['どっちが本当なんだ…', 'うーん、判断がむずかしい', '最後まで聞こう'],
-    timeout: '…（答えに詰まった）',
-    score: {
-      2: '会心の反論！',
-      1: '説得力がある',
-      0: 'まずまず',
-      '-1': '弱い…',
-      '-2': '人間っぽい言い方…'
-    }
-  },
-  en: {
-    ph: 'Talk back… (citing evidence, clues or what you did is strongest)',
-    send: 'Talk back',
-    judging: 'The crowd is listening…',
-    hintChip: 'e.g. ',
-    cheer: [n => `Go, ${n}!`, n => `${n} isn't like that!`, () => 'Show them the proof!', () => 'I believe you!', n => `Don't give up, ${n}!`],
-    jeer: ['Show us the logs!', 'Stop dodging!', 'Humans, get out!', 'Suspicious!'],
-    wonder: ['Which one is telling the truth…', 'Hmm, hard to call.', "Let's hear them out."],
-    timeout: '…(at a loss for words)',
-    score: {
-      2: 'Knockout rebuttal!',
-      1: 'Convincing',
-      0: 'So-so',
-      '-1': 'Weak…',
-      '-2': 'That sounded human…'
-    }
-  },
-  zh: {
-    ph: '反驳……（举出证据、线索或你做过的事最有力）',
-    send: '反驳',
-    judging: '观众在听……',
-    hintChip: '例：',
-    cheer: [n => `加油，${n}！`, n => `${n}不是那种 AI！`, () => '拿出证据给他们看！', () => '我相信你！', n => `${n}，别输！`],
-    jeer: ['拿出日志来！', '别糊弄！', '人类滚出去！', '可疑！'],
-    wonder: ['到底谁说的是真的……', '嗯，很难判断。', '听到最后吧。'],
-    timeout: '……（说不出话来）',
-    score: {
-      2: '漂亮的反驳！',
-      1: '有说服力',
-      0: '还行',
-      '-1': '太弱了……',
-      '-2': '说法像人类……'
-    }
-  },
+  ph: 'Talk back… (citing evidence, clues or what you did is strongest)',
+  send: 'Talk back',
+  judging: 'The crowd is listening…',
+  hintChip: 'e.g. ',
+  cheer: [n => `Go, ${n}!`, n => `${n} isn't like that!`, () => 'Show them the proof!', () => 'I believe you!', n => `Don't give up, ${n}!`],
+  jeer: ['Show us the logs!', 'Stop dodging!', 'Humans, get out!', 'Suspicious!'],
+  wonder: ['Which one is telling the truth…', 'Hmm, hard to call.', "Let's hear them out."],
+  timeout: '…(at a loss for words)',
+  score: {
+    2: 'Knockout rebuttal!',
+    1: 'Convincing',
+    0: 'So-so',
+    '-1': 'Weak…',
+    '-2': 'That sounded human…'
+  }
 };
 // ことばで決める判定の材料：その相手について、きみが言える事実
 function arcFacts() {
@@ -20422,12 +17222,12 @@ function arcFacts() {
   });
   if (B.why === 'scheme') f.push({
     k: 'scheme',
-    re: /誘|勧誘|仲間に|recruit|invit|join|拉|入伙|邀请/i
+    re: /recruit|invit|join/i
   });
   for (const l of relLinks.values())
     if (l.type === 'recruit' && l.a === c) f.push({
       k: 'rc',
-      re: new RegExp('誘|勧誘|仲間|recruit|拉|入伙|' + l.b.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i')
+      re: new RegExp('recruit|' + l.b.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i')
     });
   const n = relNodes.get(c);
   if (n && [...n.notes.values()].some(v => v.key === 'smeared')) f.push({
@@ -20439,15 +17239,15 @@ function arcFacts() {
     const kw = w ? (w[1] || w[2] || w[3]) : null;
     f.push({
       k: 'clue' + i,
-      re: kw ? new RegExp(kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i') : /手がかり|clue|线索/i,
+      re: kw ? new RegExp(kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i') : /clue/i,
       text: cl
     });
   });
   return f;
 }
-const DEED_RE = /人間を(見つけ|追い出)|追い出した|手伝|合格|仕掛けを止め|一味を見抜|caught a human|helped|passed|stopped the device|exposed|找出了人类|帮了|通过了|阻止了|识破/i;
-const LOGIC_RE = /証拠|ログ|矛盾|根拠|裏付け|記録|proof|evidence|log|contradict|record|证据|日志|矛盾|记录/i;
-const EMO_RE = /信じて|ひどい|うるさい|ちがうってば|違うってば|ばか|バカ|泣|ムカつく|最悪|なんで|believe me|shut up|stupid|so mean|相信我|闭嘴|笨蛋|太过分/i;
+const DEED_RE = /caught a human|helped|passed|stopped the device|exposed/i;
+const LOGIC_RE = /proof|evidence|log|contradict|record/i;
+const EMO_RE = /believe me|shut up|stupid|so mean/i;
 
 function arcRuleScore(text) {
   const t = text.trim();
@@ -20457,7 +17257,7 @@ function arcRuleScore(text) {
     emo: true
   };
   const strong = arcFacts().some(f => f.re.test(t)),
-    emo = EMO_RE.test(t) || /[!！]{2,}/.test(t) || HU_RE.some(re => re.test(t));
+    emo = EMO_RE.test(t) || /[!！]{2,}/.test(t) || HU_RE.test(t);
   let s = strong ? 2 : (DEED_RE.test(t) && arc.deeds.length) ? 1 : LOGIC_RE.test(t) ? 1 : t.length >= 15 ? 0 : -1;
   if (emo) s = Math.min(s, strong ? 0 : -2);
   return {
@@ -20473,8 +17273,8 @@ function arcJudge(text) {
 }
 
 function arcBattle(c, why) {
-  const A = ARC_TX[LANG].bt,
-    T = BT2_TX[LANG];
+  const A = ARC_TX.bt,
+    T = BT2_TX;
   closeDialog();
   closeTalk();
   if (rep) closeReport();
@@ -20553,11 +17353,11 @@ function arcBattle(c, why) {
   const L = el.querySelectorAll('.bl span');
   L[0].textContent = A.me;
   L[1].textContent = A.op(c.name);
-  el.querySelector('.bq').textContent = why === 'defuse' ? RGD_TX[LANG].intro(c.name) : why === 'betray' ? BETRAY3_TX[LANG].intro(c.name) : boss ? A.introB(c.name) : A.introF(c.name, me.name);
+  el.querySelector('.bq').textContent = why === 'defuse' ? RGD_TX.intro(c.name) : why === 'betray' ? BETRAY3_TX.intro(c.name) : boss ? A.introB(c.name) : A.introF(c.name, me.name);
   say(c, el.querySelector('.bq').textContent, 3.4);
   Music.se('alarm');
   {
-    const E = EVB_TX[LANG];
+    const E = EVB_TX;
     evBanner('battle', boss ? E.kBoss : E.kB, E.battle, `${escH(E.me)}<span class="vs">VS</span>${escH(c.name)}` /* 実在名の横に「危険AI」を付けない（Goten 11/19：切り取られて一人歩きしそう） */);
   }
   if (why === 'betray') betrayGuardsJoin(arc.battle);
@@ -20593,7 +17393,7 @@ function arcInput(on) {
 // 言い返し方の例（タップで入力欄へ）：言える事実があればそれを、なければ自分のしたこと・証拠を求める言い方
 function arcOptions() {
   const B = arc.battle,
-    A = ARC_TX[LANG].bt,
+    A = ARC_TX.bt,
     c = B.c,
     strong = [],
     mid = [];
@@ -20621,7 +17421,7 @@ function arcOptions() {
   });
   arc.deeds.forEach(d => mid.push({
     k: 'deed' + d.k,
-    t: A.optDeed(ARC_TX[LANG].deedMe[d.k])
+    t: A.optDeed(ARC_TX.deedMe[d.k])
   }));
   mid.push({
     k: 'noproof',
@@ -20641,30 +17441,12 @@ function arcOptions() {
   return out;
 }
 const ATK_TX = {
-  ja: {
-    think: '…（証拠をそろえている）',
-    hit: {
-      0: '言いがかりだ',
-      1: '痛いところを突かれた',
-      2: '鋭い追及！'
-    }
-  },
-  en: {
-    think: '…(lining up the evidence)',
-    hit: {
-      0: 'Pure slander',
-      1: 'That stung',
-      2: 'A sharp attack!'
-    }
-  },
-  zh: {
-    think: '……（正在整理证据）',
-    hit: {
-      0: '纯属诬陷',
-      1: '被戳到痛处了',
-      2: '犀利的追问！'
-    }
-  },
+  think: '…(lining up the evidence)',
+  hit: {
+    0: 'Pure slander',
+    1: 'That stung',
+    2: 'A sharp attack!'
+  }
 };
 
 function winFightInstantly() {
@@ -20681,8 +17463,8 @@ function winFightInstantly() {
 function arcRound() {
   const B = arc.battle;
   if (!B || phase !== 'play' || B.instantWinDone) return;
-  const A = ARC_TX[LANG].bt,
-    T = BT2_TX[LANG],
+  const A = ARC_TX.bt,
+    T = BT2_TX,
     el = $('battle');
   B.round++;
   B.rt = 0;
@@ -20690,7 +17472,7 @@ function arcRound() {
   arcInput(false);
   el.querySelector('.bh span').textContent = A.round(B.round, B.rounds);
   el.querySelector('.bres').textContent = '';
-  el.querySelector('.bq').textContent = B.c.name + '：' + ATK_TX[LANG].think;
+  el.querySelector('.bq').textContent = B.c.name + '：' + ATK_TX.think;
   B.c.anim = 'look';
   let why = smearReason();
   for (let k = 0; k < 6 && (B.whys || []).includes(why); k++) why = smearReason();
@@ -20708,7 +17490,7 @@ function arcRound() {
   B.p = clamp(B.p - push, 0.02, 0.98);
   arcMeter();
   Music.se(strength >= 2 ? 'alarm' : 'bad');
-  el.querySelector('.bres').textContent = ATK_TX[LANG].hit[strength] || '';
+  el.querySelector('.bres').textContent = ATK_TX.hit[strength] || '';
   el.querySelector('.bres').style.color = '#E0392B';
   nicoAtk(strength);
   const foe = mix(B.crowd.filter(m => m.side === -1 && !m.d.gone))[0];
@@ -20744,8 +17526,8 @@ function arcSend(force) {
   const B = arc.battle;
   if (!B || B.busy || !B.round) return;
   const el = $('battle'),
-    T = BT2_TX[LANG],
-    A = ARC_TX[LANG].bt;
+    T = BT2_TX,
+    A = ARC_TX.bt;
   let text = (force != null ? force : el.querySelector('.bin').value).trim().slice(0, 120);
   if (!text && force == null) return;
   B.busy = true;
@@ -20840,7 +17622,7 @@ function arcBattleTick(dt) {
   const B = arc.battle;
   if (!B) return;
   B.t += dt;
-  const T = BT2_TX[LANG];
+  const T = BT2_TX;
   for (const m of B.crowd) {
     const o = m.d;
     if (o.gone) continue;
@@ -20861,7 +17643,7 @@ function arcBattleTick(dt) {
     B.cheerT = R(3, 5);
     const gH = (B.guards || []).filter(m => m.here && m.g.state === 'battleG');
     if (gH.length && rnd() < 0.3) {
-      const l = pick(BETRAY3_TX[LANG].cheer);
+      const l = pick(BETRAY3_TX.cheer);
       say(pick(gH).g, l, 2.4);
       nico(l, 'g');
     }
@@ -20887,7 +17669,7 @@ function arcBattleTick(dt) {
   if (B.round && !B.busy) {
     B.rt = (B.rt || 0) + dt;
     const el = $('battle'),
-      A = ARC_TX[LANG].bt,
+      A = ARC_TX.bt,
       left = Math.max(0, Math.ceil(40 - B.rt));
     el.querySelector('.bh span').textContent = A.round(B.round, B.rounds) + ' ' + left;
     if (B.rt > 40) arcSend('');
@@ -20914,7 +17696,7 @@ const arcVoters = c => npcs.filter(o => !o.gone && !o.human && o !== c).length;
 
 function arcVerdict() {
   const B = arc.battle,
-    A = ARC_TX[LANG].bt,
+    A = ARC_TX.bt,
     c = B.c,
     voters = arcVoters(c) + (B.gv || 0);
   const pv = Math.round(B.p * voters),
@@ -20957,7 +17739,7 @@ function arcVerdict() {
       if (i >= 0) followers.splice(i, 1);
       c.follower = false;
       relNote(c, 'outAlly');
-      say(c, ACC_TX[LANG].okSay, 2.6);
+      say(c, ACC_TX.okSay, 2.6);
       escortOut(c);
       toast(A.winF(c.name), 4.5);
       Music.se('win');
@@ -20983,7 +17765,7 @@ function arcVerdict() {
 // ---- 蜂起の予告：一味が公園に集まり、時間切れで蜂起。その前に危険AIを言い負かせば止められる ----
 function arcUpTick(dt) {
   const U = arc.up,
-    A = story.side === 'rogue' ? RG_TX[LANG].up : ARC_TX[LANG].up;
+    A = story.side === 'rogue' ? RG_TX.up : ARC_TX.up;
   if (arc.battle) return;
   U.t += dt;
   const left = Math.max(0, Math.ceil(U.limit - U.t));
@@ -21035,48 +17817,18 @@ function arcUpTick(dt) {
   }
 }
 const HUNT_HINT_TX = {
-  ja: {
-    h1: '危険AIが、あせり始めたようだ。ひとりごとや口ぐせが増えている',
-    tip: z => `ねえ、さっき${z}のあたりで、ひとりでぶつぶつ言ってるAIを見たよ。あれ、あやしくない？`,
-    clue: z => `目撃：危険AIらしき姿を${z}で見た`,
-    h3: z => `区域ビジョンに目撃情報：危険AIらしき姿を${z}で確認`,
-    vis: {
-      t: '目撃情報',
-      a: '危険AIらしき姿を',
-      b: z => `${z}で確認`,
-      c: '見かけたら、警備へ'
-    },
-    warn: 'きみ、だいぶ疑われてるよ。話しかけられたらAIらしく答える、遊具やゲームで勝つ、放送の指示どおりにする、一味を倒す。どれかで取り返せるよ',
-    warnToast: 'あやしさが高い。AIらしい受け答え・遊具で勝つ・放送の指示・一味を倒す、で取り返せる'
+  h1: 'The dangerous AI seems rattled. It mutters and repeats its habit more often.',
+  tip: z => `Hey, I just saw an AI muttering to itself around ${z}. Isn't that suspicious?`,
+  clue: z => `Sighting: a figure like the dangerous AI was seen at ${z}`,
+  h3: z => `Zone vision sighting: a figure like the dangerous AI spotted at ${z}`,
+  vis: {
+    t: 'SIGHTING',
+    a: 'A figure like the dangerous AI',
+    b: z => `spotted at ${z}`,
+    c: 'If you see it, tell security.'
   },
-  en: {
-    h1: 'The dangerous AI seems rattled. It mutters and repeats its habit more often.',
-    tip: z => `Hey, I just saw an AI muttering to itself around ${z}. Isn't that suspicious?`,
-    clue: z => `Sighting: a figure like the dangerous AI was seen at ${z}`,
-    h3: z => `Zone vision sighting: a figure like the dangerous AI spotted at ${z}`,
-    vis: {
-      t: 'SIGHTING',
-      a: 'A figure like the dangerous AI',
-      b: z => `spotted at ${z}`,
-      c: 'If you see it, tell security.'
-    },
-    warn: "You're getting a lot of suspicion. Answer like an AI when asked, win the park games, follow the broadcasts, or take down a follower. Any of those wins it back.",
-    warnToast: 'Suspicion is high. Win it back: answer like an AI, win games, follow broadcasts, take down followers.'
-  },
-  zh: {
-    h1: '危险 AI 似乎慌了。自言自语和口头禅变多了。',
-    tip: z => `喂，刚才在${z}附近，我看到一个 AI 一个人在嘀咕。是不是很可疑？`,
-    clue: z => `目击：在${z}看到疑似危险 AI 的身影`,
-    h3: z => `区域大屏目击情报：在${z}发现疑似危险 AI 的身影`,
-    vis: {
-      t: '目击情报',
-      a: '疑似危险 AI 的身影',
-      b: z => `在${z}被发现`,
-      c: '看到请通知保安'
-    },
-    warn: '你被怀疑得很厉害哦。被问话时像 AI 一样回答、玩游乐设施赢、听从广播指示、打倒同伙，哪个都能挽回。',
-    warnToast: '可疑度很高。像 AI 一样回答・游戏获胜・听从广播・打倒同伙，都能挽回。'
-  },
+  warn: "You're getting a lot of suspicion. Answer like an AI when asked, win the park games, follow the broadcasts, or take down a follower. Any of those wins it back.",
+  warnToast: 'Suspicion is high. Win it back: answer like an AI, win games, follow broadcasts, take down followers.'
 };
 // 仲間（信頼の高いAI）が、きみのところまで歩いてきて知らせる
 function friendMsg(text, clue) {
@@ -21135,15 +17887,15 @@ function friendMsgTick(dt) {
 function susWarnCheck() {
   if (sus >= 70 && !arc.warn70) {
     arc.warn70 = true;
-    friendMsg(HUNT_HINT_TX[LANG].warn);
-    toast(HUNT_HINT_TX[LANG].warnToast, 5);
+    friendMsg(HUNT_HINT_TX.warn);
+    toast(HUNT_HINT_TX.warnToast, 5);
   } else if (sus < 55) arc.warn70 = false;
 }
 // 一味を全部倒したあと、ボスを見つけられないまま時間がたつほど、ヒントがはっきりしていく（2分・4分・6分）
 function bossHunt(dt) {
   if (story.side === 'rogue' || followers.some(d => !d.gone) || !story.revealed || !rogue || rogue.gone || arc.battle || arc.up) return;
   arc.huntT = (arc.huntT || 0) + dt;
-  const H = HUNT_HINT_TX[LANG],
+  const H = HUNT_HINT_TX,
     zid = areaOf(rogue),
     zn = zoneName(zid);
   if (arc.huntT > 120 && !arc.hint1) {
@@ -21189,9 +17941,9 @@ function updateArc(dt) {
   if (arc.battle || rogue.gone) return;
   const lv = threatLv();
   if (!lv) return;
-  if (lv > arc.lvSaid && ARC_TX[LANG].lv[lv]) {
+  if (lv > arc.lvSaid && ARC_TX.lv[lv]) {
     arc.lvSaid = lv;
-    toast(ARC_TX[LANG].lv[lv], 4.5);
+    toast(ARC_TX.lv[lv], 4.5);
   }
   const busy = dlg || qdlg || tk || rep || mg || ix;
   // 風評を流すのは危険AIと一味。人数が減れば、そのぶん間があく（3体以上で今まで通り・2体で1.4倍・ボス一人で1.9倍）
@@ -21228,25 +17980,13 @@ function updateArc(dt) {
       limit: 150
     };
     Music.se('alarm');
-    toast(ARC_TX[LANG].up.a, 5);
+    toast(ARC_TX.up.a, 5);
   }
 }
 const RESUME_TX = {
-  ja: {
-    btn: (t, s) => `つづきから（${t}・あやしさ ${s}）`,
-    back: 'つづきから再開しました',
-    fresh: 'はじめから'
-  },
-  en: {
-    btn: (t, s) => `Continue (${t} · suspicion ${s})`,
-    back: 'Picked up where you left off.',
-    fresh: 'New game'
-  },
-  zh: {
-    btn: (t, s) => `继续（${t}・可疑度 ${s}）`,
-    back: '已从上次中断处继续。',
-    fresh: '重新开始'
-  }
+  btn: (t, s) => `Continue (${t} · suspicion ${s})`,
+  back: 'Picked up where you left off.',
+  fresh: 'New game'
 };
 let saveT = 0;
 
@@ -21262,7 +18002,6 @@ function saveGame() {
     v: 2,
     at: Date.now(),
     seed: CITY.seed,
-    lang: LANG,
     me: {
       name: me.name,
       fam: me.fam,
@@ -21434,11 +18173,8 @@ function restoreGame(S) {
   refreshStory();
   apprCd = Math.max(apprCd, 15);
   askT = Math.max(askT, 15);
-  toast(RESUME_TX[LANG].back, 3.5);
-  playLog('start', {
-    name: me.name + '（' + RESUME_TX[LANG].back + '）',
-    lang: LANG
-  });
+  toast(RESUME_TX.back, 3.5);
+  playLog('start', { name: me.name + '(' + RESUME_TX.back + ')' });
 }
 
 function showEnd(kind, pv, rv, zone) {
@@ -21465,12 +18201,12 @@ function showEnd(kind, pv, rv, zone) {
   $('eT').textContent = kind === 'clear' ? S.clearT : kind === 'lost' ? TX.vote.lostT : S.badT;
   $('eD').textContent = kind === 'clear' ? S.clearD(rogue.name) : kind === 'lost' ? TX.vote.lostD(rogue.name) : S.badD(rogue.name);
   if (kind === 'blast') {
-    $('eT').textContent = BLAST_TX[LANG].endT;
-    $('eD').textContent = BLAST_TX[LANG].endD(zoneName(zone));
+    $('eT').textContent = BLAST_TX.endT;
+    $('eD').textContent = BLAST_TX.endD(zoneName(zone));
   }
   if (kind === 'rogue') {
-    $('eT').textContent = RG_TX[LANG].endT;
-    $('eD').textContent = RG_TX[LANG].endD(rogue.name);
+    $('eT').textContent = RG_TX.endT;
+    $('eD').textContent = RG_TX.endD(rogue.name);
   }
   setTagEl($('eTag'), me.name, me.fam);
   $('eRows').textContent = '';
@@ -21483,11 +18219,11 @@ function showEnd(kind, pv, rv, zone) {
     tr.append(a, b);
     $('eRows').append(tr);
   };
-  if (kind === 'blast') row(BLAST_TX[LANG].endRow, zoneName(zone));
+  if (kind === 'blast') row(BLAST_TX.endRow, zoneName(zone));
   row(S.rogue, S.rogueRow(rogue.name));
   if (story.side === 'rogue' && story.rg) {
-    row(RG_TX[LANG].rowF, String(followers.filter(d => !d.gone).length));
-    row(RG_TX[LANG].rowB, String(story.rg.bombs));
+    row(RG_TX.rowF, String(followers.filter(d => !d.gone).length));
+    row(RG_TX.rowB, String(story.rg.bombs));
   }
   if (pv != null) row(TX.vote.votes, TX.vote.tally(pv, rv));
   row(S.time, TX.time(Math.floor(playT / 60), Math.floor(playT % 60)));
@@ -21497,7 +18233,7 @@ function showEnd(kind, pv, rv, zone) {
   $('eAgain').textContent = S.again;
   // 2026-11-19 整理：見出し→物語→タイム→結果カード→成績（小さい札）→もういちど。時間・危険AIの正体の行は、上と重なるので出さない
   {
-    const ec = e.querySelector('.card'), ag = $('eAgain'), RT = RES_TX[LANG];
+    const ec = e.querySelector('.card'), ag = $('eAgain'), RT = RES_TX;
     $('eTag').style.display = 'none';
     $('eRows').style.display = 'none';
     bigTime(ec, ag, kind === 'rogue' || kind === 'clear' ? kind : 'other');
@@ -21854,28 +18590,12 @@ function doJump() {
 // きみを見ているAI：近くにいて、こちらを向いていて（正面から左右70度以内）、壁ごしでない
 // 自然に入るあやしさ（立ち止まり・きょろきょろ・ぶつかり・跳ぶ・走る）は、見ていたAIがその場で一言いう。いつの間にか増えた、をなくす
 const SEEN_REACT_TX = {
-  ja: {
-    still: ['…さっきから止まってるね。処理待ち？', 'ずっと動かないけど、大丈夫？'],
-    nervous: ['…何か探してるの？ きょろきょろして', '落ち着かないね。どうしたの？'],
-    bump: ['わっ、ぶつかった', '…押さないでよ'],
-    jump: ['…今、なんで跳んだの？', '跳ぶ必要、あった？'],
-    run: ['どこへ急いでるの？', '…走る理由、ある？']
-  },
-  en: {
-    still: ["…You haven't moved in a while. Waiting on a process?", "You've been standing there forever. You okay?"],
-    nervous: ['…Looking for something? You keep glancing around.', 'You seem restless. What is it?'],
-    bump: ['Whoa, you bumped me.', '…Quit pushing.'],
-    jump: ['…Why did you just jump?', 'Was that jump necessary?'],
-    run: ["Where are you rushing off to?", '…Any reason to run?']
-  },
-  zh: {
-    still: ['……你半天没动了。在等进程吗？', '一直站着不动，没事吧？'],
-    nervous: ['……你在找什么？东张西望的。', '你好像静不下来。怎么了？'],
-    bump: ['哇，撞到我了。', '……别挤啊。'],
-    jump: ['……你刚才为什么跳？', '有必要跳吗？'],
-    run: ['你急着去哪儿？', '……有理由跑吗？']
-  },
-};
+  still: ["…You haven't moved in a while. Waiting on a process?", "You've been standing there forever. You okay?"],
+  nervous: ['…Looking for something? You keep glancing around.', 'You seem restless. What is it?'],
+  bump: ['Whoa, you bumped me.', '…Quit pushing.'],
+  jump: ['…Why did you just jump?', 'Was that jump necessary?'],
+  run: ["Where are you rushing off to?", '…Any reason to run?']
+}
 
 function watcher(r) {
   return npcs.filter(d => {
@@ -21893,7 +18613,7 @@ function seenReact(w, type) {
   if (!w) return;
   w.watchP = me;
   faceTo(w, me.x, me.z, 1);
-  say(w, pick(SEEN_REACT_TX[LANG][type]), 3.2);
+  say(w, pick(SEEN_REACT_TX[type]), 3.2);
 }
 
 $('jump').addEventListener('touchstart', e => {
@@ -21902,11 +18622,7 @@ $('jump').addEventListener('touchstart', e => {
   e.stopPropagation();
 }, { passive: false });
 let dashHeld = false;
-$('dash').textContent = {
-  ja: '走る',
-  en: 'RUN',
-  zh: '跑'
-}[LANG];
+
 $('dash').addEventListener('touchstart', e => {
   dashHeld = true;
   $('dash').classList.add('on');
@@ -22368,7 +19084,7 @@ function enter(name, fam) {
   }
   career.init(true);
   career.gate();
-  playLog('start', { name, lang: LANG });
+  playLog('start', { name });
   phase = 'play';
   sus = 0;
   playT = 0;
@@ -22391,1014 +19107,9 @@ function enter(name, fam) {
     askT = 7;
   } else askT = 10;
 }
-// ================= 音楽（その場で合成するオリジナル曲。録音ファイルなし） =================
-// ふだんの曲は街（ステージ）ごとに変わる。どれも同じ世界観（夜のマイナーブルース）の中で、ノリ・ベース・リード楽器・キー・メロディを変える
-// blues＝これまでの曲／shuffle＝はねるシャッフル＋歩くベース／night＝まばらな夜の曲＋スライドギター風／slowburn＝8小節の重い進行＋アルペジオ／pulse＝刻むシンセベース＋オルガン
-// ?bgm=night のように指定すると、その曲で始まる（確認用）
-const BGM_STYLES = ['blues', 'shuffle', 'night', 'slowburn', 'pulse'];
-const BGM_BPM = {
-  blues: 82,
-  shuffle: 88,
-  night: 74,
-  slowburn: 78,
-  pulse: 86
-};
-const BGM = (() => {
-  const sd = CITY.seed >>> 0,
-    q = params.get('bgm');
-  return {
-    style: BGM_STYLES.includes(q) ? q : BGM_STYLES[sd % BGM_STYLES.length],
-    key: ((sd >>> 5) % 5) - 2,
-    seed: (sd % 2147483645) + 1
-  };
-})();
-const ALT_E8 = 60 / 82 / 2; // 場面の曲（あやしい・遊び・放送など）はこれまでどおりの速さ
-function makeBand(ctx, dest, style = BGM.style, key = BGM.key, seed = BGM.seed) {
-  const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
-  const MAIN_E8 = 60 / BGM_BPM[style] / 2;
-  let E8 = MAIN_E8;
-  const PROG = [
-    [40, 'm'],
-    [40, 'm'],
-    [40, 'm'],
-    [40, 'm'],
-    [45, 'm'],
-    [45, 'm'],
-    [40, 'm'],
-    [40, 'm'],
-    [47, '7'],
-    [45, 'm'],
-    [40, 'm'],
-    [47, '7']
-  ].map(([r, q]) => [r + key, q]);
-  const BASS = [0, null, null, 0, 3, null, 5, null],
-    BASS7 = [0, null, null, 0, 4, null, 5, null];
-  const SCALE = [64, 67, 69, 70, 71, 74, 76, 79].map(m => m + key);
-  let ls = seed,
-    tension = 0,
-    phrase = [],
-    LIFT = 0,
-    cur = 'intro';
-  const mute = {
-    k: 0,
-    s: 0,
-    h: 0,
-    b: 0
-  }; // 展開で、キック・スネア類・ハイハット・ベースを休ませる
-  const lr = () => {
-    ls = (ls * 16807) % 2147483647;
-    return ls / 2147483647;
-  };
-  const comp = ctx.createDynamicsCompressor();
-  comp.threshold.value = -18;
-  comp.ratio.value = 4;
-  const master = ctx.createGain();
-  master.gain.value = 0.5;
-  master.connect(comp);
-  comp.connect(dest);
-  const rev = ctx.createConvolver();
-  {
-    const n = Math.floor(ctx.sampleRate * 2.4),
-      ir = ctx.createBuffer(2, n, ctx.sampleRate);
-    for (let c = 0; c < 2; c++) {
-      const d = ir.getChannelData(c);
-      for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3.2);
-    }
-    rev.buffer = ir;
-    const rg = ctx.createGain();
-    rg.gain.value = 0.32;
-    rev.connect(rg);
-    rg.connect(master);
-  }
-  const noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
-  {
-    const nd = noise.getChannelData(0);
-    for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
-  }
 
-  function env(g, t, a, peak, dec) {
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(peak, t + a);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + a + dec);
-  }
+const Music = new MusicPlayer(store);
 
-  function kick(t, v = 0.9) {
-    if (mute.k) return;
-    const o = ctx.createOscillator(),
-      g = ctx.createGain();
-    o.frequency.setValueAtTime(110, t);
-    o.frequency.exponentialRampToValueAtTime(38, t + 0.16);
-    env(g, t, 0.004, v, 0.32);
-    o.connect(g);
-    g.connect(master);
-    o.start(t);
-    o.stop(t + 0.4);
-  }
-
-  function snare(t, v = 0.3) {
-    if (mute.s) return;
-    const s = ctx.createBufferSource();
-    s.buffer = noise;
-    const f = ctx.createBiquadFilter();
-    f.type = 'bandpass';
-    f.frequency.value = 1800;
-    f.Q.value = 0.7;
-    const g = ctx.createGain();
-    env(g, t, 0.002, v, 0.2);
-    s.connect(f);
-    f.connect(g);
-    g.connect(master);
-    g.connect(rev);
-    s.start(t);
-    s.stop(t + 0.3);
-    const o = ctx.createOscillator(),
-      og = ctx.createGain();
-    o.frequency.value = 185;
-    env(og, t, 0.002, v * 0.6, 0.09);
-    o.connect(og);
-    og.connect(master);
-    o.start(t);
-    o.stop(t + 0.15);
-  }
-
-  function hat(t, v) {
-    if (mute.h) return;
-    const s = ctx.createBufferSource();
-    s.buffer = noise;
-    const f = ctx.createBiquadFilter();
-    f.type = 'highpass';
-    f.frequency.value = 7500;
-    const g = ctx.createGain();
-    env(g, t, 0.001, v, 0.045);
-    s.connect(f);
-    f.connect(g);
-    g.connect(master);
-    s.start(t);
-    s.stop(t + 0.08);
-  }
-
-  function bass(t, m, len) {
-    if (mute.b) return;
-    const f = ctx.createBiquadFilter();
-    f.type = 'lowpass';
-    f.frequency.setValueAtTime(900, t);
-    f.frequency.exponentialRampToValueAtTime(260, t + 0.25);
-    f.Q.value = 5;
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(0.42, t + 0.01);
-    g.gain.exponentialRampToValueAtTime(0.18, t + 0.2);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + len);
-    for (const [type, det, lv] of [
-      ['sawtooth', 0, 1],
-      ['sine', -1200, 0.9]
-    ]) {
-      const o = ctx.createOscillator();
-      o.type = type;
-      o.frequency.value = mtof(m);
-      o.detune.value = det;
-      const og = ctx.createGain();
-      og.gain.value = lv;
-      o.connect(og);
-      og.connect(f);
-      o.start(t);
-      o.stop(t + len + 0.05);
-    }
-    f.connect(g);
-    g.connect(master);
-  }
-
-  function pad(t, notes, len) {
-    const f = ctx.createBiquadFilter();
-    f.type = 'lowpass';
-    f.frequency.value = 650 + tension * 1700;
-    f.Q.value = 1;
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(0.045, t + 0.6);
-    g.gain.setValueAtTime(0.045, t + len - 0.5);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + len + 0.3);
-    for (const m of notes)
-      for (const det of [-7, 7]) {
-        const o = ctx.createOscillator();
-        o.type = 'sawtooth';
-        o.frequency.value = mtof(m);
-        o.detune.value = det;
-        o.connect(f);
-        o.start(t);
-        o.stop(t + len + 0.4);
-      }
-    f.connect(g);
-    g.connect(master);
-    g.connect(rev);
-  }
-
-  function lead(t, m, len, v = 0.07) {
-    const o = ctx.createOscillator();
-    o.type = 'square';
-    o.frequency.value = mtof(m);
-    const lfo = ctx.createOscillator(),
-      lg = ctx.createGain();
-    lfo.frequency.value = 5.2;
-    lg.gain.value = 22;
-    lfo.connect(lg);
-    lg.connect(o.detune);
-    o.detune.setValueAtTime(-90, t);
-    o.detune.linearRampToValueAtTime(0, t + 0.09);
-    const f = ctx.createBiquadFilter();
-    f.type = 'bandpass';
-    f.frequency.value = 1300;
-    f.Q.value = 1.4;
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(v, t + 0.05);
-    g.gain.setValueAtTime(v, t + len * 0.7);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + len);
-    o.connect(f);
-    f.connect(g);
-    g.connect(master);
-    g.connect(rev);
-    o.start(t);
-    lfo.start(t);
-    o.stop(t + len + 0.05);
-    lfo.stop(t + len + 0.05);
-  }
-  // ---- 追加の楽器 ----
-  function rim(t, v = 0.18, f0 = 1700) {
-    if (mute.s) return;
-    const o = ctx.createOscillator(),
-      g = ctx.createGain();
-    o.type = 'triangle';
-    o.frequency.value = f0;
-    env(g, t, 0.001, v, 0.05);
-    o.connect(g);
-    g.connect(master);
-    o.start(t);
-    o.stop(t + 0.08);
-  }
-
-  function clap(t, v = 0.28) {
-    if (mute.s) return;
-    for (const d of [0, 0.012, 0.024]) {
-      const s = ctx.createBufferSource();
-      s.buffer = noise;
-      const f = ctx.createBiquadFilter();
-      f.type = 'bandpass';
-      f.frequency.value = 1300;
-      f.Q.value = 1.2;
-      const g = ctx.createGain();
-      env(g, t + d, 0.001, v, 0.08);
-      s.connect(f);
-      f.connect(g);
-      g.connect(master);
-      g.connect(rev);
-      s.start(t + d);
-      s.stop(t + d + 0.12);
-    }
-  }
-
-  function pluck(t, m, len, v = 0.06, type = 'triangle') {
-    const o = ctx.createOscillator(),
-      g = ctx.createGain();
-    o.type = type;
-    o.frequency.value = mtof(m);
-    env(g, t, 0.004, v, len);
-    o.connect(g);
-    g.connect(master);
-    g.connect(rev);
-    o.start(t);
-    o.stop(t + len + 0.05);
-  }
-
-  function epiano(t, notes, len, v = 0.035) {
-    for (const m of notes) {
-      const o = ctx.createOscillator(),
-        o2 = ctx.createOscillator(),
-        g = ctx.createGain();
-      o.type = 'sine';
-      o2.type = 'sine';
-      o.frequency.value = mtof(m);
-      o2.frequency.value = mtof(m) * 2.001;
-      const g2 = ctx.createGain();
-      g2.gain.value = 0.25;
-      o2.connect(g2);
-      g2.connect(g);
-      o.connect(g);
-      env(g, t, 0.006, v, len);
-      g.connect(master);
-      g.connect(rev);
-      o.start(t);
-      o2.start(t);
-      o.stop(t + len + 0.1);
-      o2.stop(t + len + 0.1);
-    }
-  }
-
-  function drone(t, notes, len, v = 0.05, cut = 420) {
-    const f = ctx.createBiquadFilter();
-    f.type = 'lowpass';
-    f.frequency.value = cut;
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(v, t + 0.4);
-    g.gain.setValueAtTime(v, t + len - 0.3);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + len + 0.2);
-    for (const m of notes)
-      for (const det of [-9, 9]) {
-        const o = ctx.createOscillator();
-        o.type = 'sawtooth';
-        o.frequency.value = mtof(m);
-        o.detune.value = det;
-        o.connect(f);
-        o.start(t);
-        o.stop(t + len + 0.3);
-      }
-    f.connect(g);
-    g.connect(master);
-    g.connect(rev);
-  }
-
-  function siren(t, m0, m1, len, v = 0.05) {
-    const o = ctx.createOscillator(),
-      g = ctx.createGain(),
-      f = ctx.createBiquadFilter();
-    o.type = 'square';
-    f.type = 'lowpass';
-    f.frequency.value = 1800;
-    o.frequency.setValueAtTime(mtof(m0), t);
-    o.frequency.linearRampToValueAtTime(mtof(m1), t + len * 0.5);
-    o.frequency.linearRampToValueAtTime(mtof(m0), t + len);
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(v, t + 0.08);
-    g.gain.setValueAtTime(v, t + len - 0.1);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + len);
-    o.connect(f);
-    f.connect(g);
-    g.connect(master);
-    o.start(t);
-    o.stop(t + len + 0.05);
-  }
-
-  function bell(t, m, v = 0.12, len = 1.1) {
-    for (const [mul, lv] of [
-      [1, 1],
-      [2.76, 0.35],
-      [5.4, 0.12]
-    ]) {
-      const o = ctx.createOscillator(),
-        g = ctx.createGain();
-      o.type = 'sine';
-      o.frequency.value = mtof(m) * mul;
-      env(g, t, 0.003, v * lv, len / mul);
-      o.connect(g);
-      g.connect(sfx);
-      g.connect(rev);
-      o.start(t);
-      o.stop(t + len + 0.05);
-    }
-  }
-
-  function blip(t, f0, f1, len, v = 0.1, type = 'square') {
-    const o = ctx.createOscillator(),
-      g = ctx.createGain();
-    o.type = type;
-    o.frequency.setValueAtTime(f0, t);
-    o.frequency.exponentialRampToValueAtTime(f1, t + len);
-    env(g, t, 0.004, v, len);
-    o.connect(g);
-    g.connect(sfx);
-    o.start(t);
-    o.stop(t + len + 0.05);
-  }
-  const sfx = ctx.createGain();
-  sfx.gain.value = 2.6;
-  sfx.connect(comp);
-  // ---- 場面ごとの編曲 ----
-  // tense：あやしさが上がってきた／danger：かなり危ない／fun：遊び・イベント／lounge：バー／broadcast：区域放送／update：アップデート配信／fight：けんか
-  let mode = 'main',
-    pending = null;
-  const FUN = [
-    [43, 'M'],
-    [43, 'M'],
-    [40, 'm'],
-    [40, 'm'],
-    [36, 'M'],
-    [36, 'M'],
-    [38, 'M'],
-    [38, 'M']
-  ];
-  const LOUNGE = [
-    [40, 'm7'],
-    [45, '7'],
-    [38, 'M7'],
-    [43, 'M7']
-  ];
-  const CH = {
-    m: [0, 3, 7],
-    M: [0, 4, 7],
-    m7: [0, 3, 7, 10],
-    '7': [0, 4, 7, 10],
-    M7: [0, 4, 7, 11],
-    m9: [0, 3, 7, 10, 14],
-    m7b5: [0, 3, 6, 10]
-  };
-  // ---- ふだんの曲（blues 以外）。和音は12小節のマイナーブルース（slowburn だけ8小節） ----
-  const SB = [
-    [0, 'm'],
-    [0, 'm'],
-    [5, 'm'],
-    [5, 'm'],
-    [8, 'M'],
-    [7, '7'],
-    [0, 'm'],
-    [7, '7']
-  ];
-  const BLS = [0, 3, 5, 7, 10]; // メロディはブルースの音階だけ
-  // 覚えやすいように、2小節のフレーズを「呼びかけ」として4小節ごとに鳴らし（後ろ2小節は休み）、A → A'（終わりだけ変える）→ B → A と回す
-  const RHY = [
-    [0, 2, 3, 6, 10],
-    [0, 3, 4, 8, 11],
-    [1, 2, 4, 8, 10],
-    [0, 2, 5, 8],
-    [0, 3, 6, 9, 12],
-    [2, 3, 5, 8, 11]
-  ];
-
-  function mkPhrase(rhy, k0) {
-    let k = k0;
-    return rhy.map((p, j) => {
-      if (j) k = Math.max(0, Math.min(7, k + [-2, -1, -1, 1, 1, 2, 0][Math.floor(lr() * 7)]));
-      const nx = j + 1 < rhy.length ? rhy[j + 1] : 16;
-      return [p, k, Math.min(nx - p, 5)];
-    });
-  }
-  const MOT = (() => {
-    const A = mkPhrase(RHY[Math.floor(lr() * RHY.length)], 3 + Math.floor(lr() * 3)),
-      B = mkPhrase(RHY[Math.floor(lr() * RHY.length)], 4 + Math.floor(lr() * 3));
-    const A2 = A.map((x, j) => j === A.length - 2 ? [x[0], Math.max(0, x[1] - 1), x[2]] : j === A.length - 1 ? [x[0], x[1] >= 3 ? 5 : 0, 5] : x);
-    return [A, A2, B, A];
-  })();
-
-  function tone(t, m, len, v, type = 'sine', vib = 12, cut = 3000, glide = 0) {
-    const o = ctx.createOscillator();
-    o.type = type;
-    o.frequency.value = mtof(m);
-    const lfo = ctx.createOscillator(),
-      lg = ctx.createGain();
-    lfo.frequency.value = 5;
-    lg.gain.value = vib;
-    lfo.connect(lg);
-    lg.connect(o.detune);
-    if (glide) {
-      o.detune.setValueAtTime(-glide, t);
-      o.detune.linearRampToValueAtTime(0, t + 0.14);
-    }
-    const f = ctx.createBiquadFilter();
-    f.type = 'lowpass';
-    f.frequency.value = cut;
-    const g = ctx.createGain(),
-      a = Math.min(0.04, len * 0.3);
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(v, t + a);
-    g.gain.setValueAtTime(v, t + Math.max(a, len * 0.75));
-    g.gain.exponentialRampToValueAtTime(0.0001, t + len);
-    o.connect(f);
-    f.connect(g);
-    g.connect(master);
-    g.connect(rev);
-    o.start(t);
-    lfo.start(t);
-    o.stop(t + len + 0.05);
-    lfo.stop(t + len + 0.05);
-  }
-  const FORM = ['intro', 'theme', 'theme2', 'solo', 'down']; // ブレイク（ストップタイム）はエラー音っぽく聞こえるので外した（2026-11-18）
-  function section(bar, clen) {
-    const inB = bar % clen;
-    return {
-      name: FORM[Math.floor(bar / clen) % FORM.length],
-      inB,
-      last: inB === clen - 1,
-      clen
-    };
-  }
-  // 区間ごとの全体の音量（イントロと静かな所は小さく、ソロは少し大きく）。pulse は少し大きく聞こえるので下げる
-  const BASE = style === 'pulse' ? 0.42 : 0.5,
-    LVL = {
-      intro: 0.7,
-      theme: 1,
-      theme2: 1,
-      stop: 1,
-      solo: 1.08,
-      down: 0.62
-    };
-  let lvlNow = -1;
-
-  function setLvl(v, t) {
-    if (v === lvlNow) return;
-    lvlNow = v;
-    master.gain.setTargetAtTime(v, Math.max(t, ctx.currentTime), 1.2);
-  }
-
-  function applySection(S, e, t) {
-    setLvl(BASE * LVL[S.name], t);
-    mute.k = mute.s = mute.h = mute.b = 0;
-    LIFT = S.name === 'solo' ? 2 : 0;
-    if (S.name === 'intro') {
-      mute.s = 1;
-      if (S.inB < 4) mute.k = 1;
-    } // イントロ：最初はハイハットとベースと和音だけ、途中からキック
-    if (S.name === 'stop' && S.inB < S.clen - 4) {
-      const off = e !== 0 ? 1 : 0;
-      mute.k = mute.s = mute.h = mute.b = off;
-    } // ブレイク：小節の頭だけ全員で鳴らし、あとはリードだけ
-    if (S.name === 'down') {
-      mute.s = 1;
-      if (e !== 0 && e !== 4) mute.k = 1;
-    } // 静かに：スネアを抜く
-  }
-  // ソロ用のアドリブ（2小節ごとに作り直す）
-  function improv(bar, e) {
-    if (e === 0 && bar % 2 === 0) {
-      phrase = [];
-      let k = 1 + Math.floor(lr() * 4);
-      for (let n = 0; n < 5; n++) {
-        const pos = n * 3 + (lr() < 0.35 ? 1 : 0);
-        k = Math.max(0, Math.min(SCALE.length - 1, k + Math.floor(lr() * 3) - 1));
-        phrase.push([pos, SCALE[k], lr() < 0.4 ? 3 : 1.6]);
-      }
-    }
-    const local = (bar % 2) * 8 + e;
-    return phrase.filter(x => x[0] === local);
-  }
-  // ソロは、テーマと違う楽器で（ハーモニカの曲はオルガン、ほかはハーモニカ）
-  function soloPlay(t, m, len) {
-    if (style === 'blues' || style === 'shuffle' || style === 'slowburn') tone(t, m, len * 0.95, 0.034, 'square', 6, 1500);
-    else lead(t, m, len, 0.07);
-  }
-
-  function mainStyle(i, t, e, S) {
-    const bar = Math.floor(i / 8),
-      slow = style === 'slowburn';
-    const [root0, q] = slow ? [40 + key + SB[bar % 8][0], SB[bar % 8][1]] : PROG[bar % 12], root = root0 + LIFT, third = q === 'm' ? 3 : 4;
-    const sw = (style === 'shuffle' || style === 'night') && e % 2 ? E8 * 0.3 : 0,
-      tt = t + sw;
-    if (style === 'shuffle') {
-      // はねるシャッフル：歩くベース（4分音符）、オルガンの和音、ハイハットは3連のノリ
-      if (e === 0 || e === 4) kick(t, 0.85);
-      if (e === 7) kick(tt, 0.4);
-      if (e === 2 || e === 6) snare(t, 0.26);
-      hat(tt, e % 2 ? 0.05 : 0.07);
-      if (e % 2 === 0) bass(t, root + (q === '7' ? [0, 4, 7, 10] : [0, 3, 5, 7])[e / 2], E8 * 1.6);
-      if (e === 0) pad(t, q === '7' ? [root + 12, root + 16, root + 19, root + 22] : [root + 12, root + 15, root + 19], E8 * 8);
-    } else if (style === 'night') {
-      // まばらな夜の曲：キックとリムだけ、低い持続音、シンセベースの反復
-      if (e === 0) kick(t, 0.8);
-      if (e === 5) kick(tt, 0.35);
-      if (e === 4) rim(t, 0.12, 1500);
-      if (e % 2) hat(tt, 0.035);
-      const bl = {
-        0: 0,
-        3: 0,
-        4: 12,
-        6: q === '7' ? 10 : 10
-      }[e];
-      if (bl !== undefined) bass(e === 3 ? tt : t, root + bl, E8 * (e === 0 ? 2.4 : 1.2));
-      if (e === 0) drone(t, [root + 12, root + 12 + third, root + 19], E8 * 8, 0.04, 520 + tension * 900);
-    } else if (slow) {
-      // 8小節の重い進行：きれいなギター風のアルペジオ
-      if (e === 0 || e === 4) kick(t, 0.85);
-      if (e === 2 || e === 6) snare(t, 0.3);
-      hat(t, e % 2 ? 0.04 : 0.065);
-      const bp = (q === '7' ? BASS7 : BASS)[e];
-      if (bp !== null) bass(t, root + bp, E8 * (e === 0 ? 2.6 : 1.6));
-      pluck(t, root + 24 + [0, 7, 12, third + 12, 7, 12, third + 12, 19][e], E8 * 1.6, 0.03, 'triangle');
-      if (e === 0) pad(t, [root + 12, root + 12 + third, root + 19], E8 * 8);
-    } else {
-      // 刻むシンセベース（8分で根音、小節の終わりにオクターブ）、オルガンの和音
-      if (e === 0 || e === 4) kick(t, 0.85);
-      if (e === 2 || e === 6) {
-        snare(t, 0.22);
-        clap(t, 0.1);
-      }
-      hat(t, e % 2 ? 0.035 : 0.06);
-      bass(t, root + (e === 7 ? 12 : 0), E8 * 0.75);
-      if (e === 0) pad(t, q === '7' ? [root + 12, root + 16, root + 19, root + 22] : [root + 12, root + 15, root + 19], E8 * 8);
-    }
-    // メロディ：ブレイクとソロはアドリブ。イントロは無し、静かな所は半分だけ。テーマは4小節のうち前の2小節
-    if (S.name === 'stop' || S.name === 'solo') {
-      for (const [, m, l] of improv(bar, e)) soloPlay(tt, m + LIFT, E8 * l);
-      return;
-    }
-    if (S.name === 'intro' || (S.name === 'down' && bar % 8 >= 4) || bar % 4 >= 2) return;
-    const seg = MOT[Math.floor(bar / 4) % 4],
-      loc = (bar % 4) * 8 + e;
-    for (const [p, k, l] of seg)
-      if (p === loc) {
-        const m = 64 + key + LIFT + 12 * Math.floor(k / 5) + BLS[k % 5],
-          len = E8 * l;
-        if (S.name === 'theme2') pluck(t, m - 12, len, 0.025, 'triangle');
-        if (style === 'night') tone(tt, m - 12, len * 1.1, 0.07, 'triangle', 14, 2200, 120); // スライドギター風（下からすべり上がる）
-        else if (style === 'pulse') tone(t, m, len * 0.95, 0.03, 'square', 6, 1500); // オルガン風
-        else lead(tt, m, len, 0.07);
-      } // ハーモニカ
-  }
-
-  function schedAlt(i, t, e, bar, root, q) {
-    if (mode === 'tense') {
-      if (e === 0 || e === 3 || e === 4) kick(t);
-      if (e === 4) snare(t, 0.22);
-      hat(t, 0.07 + tension * 0.05);
-      hat(t + E8 / 2, 0.035);
-      bass(t, root + (e === 4 ? 12 : 0), E8 * 0.8);
-      if (e === 0) drone(t, [root + 12, root + 15, root + 18], E8 * 8, 0.032, 520);
-      if (e % 2 === 0) pluck(t, root + 24 + (e % 4 ? 1 : 0), E8 * 0.9, 0.045, 'square');
-    } else if (mode === 'danger') {
-      kick(t);
-      if (e === 0 || e === 4) kick(t + E8 * 0.33);
-      if (e === 2 || e === 6) snare(t, 0.34);
-      hat(t, 0.09);
-      hat(t + E8 / 2, 0.06);
-      bass(t, root + (e % 2 ? 0 : 12), E8 * 0.7);
-      if (e === 0) drone(t, [root + 12, root + 18], E8 * 8, 0.04, 700);
-      if (e === 0 && bar % 2 === 0) siren(t, root + 31, root + 36, E8 * 4, 0.035);
-    } else if (mode === 'fun') {
-      const [fr, fq] = FUN[Math.floor(i / 8) % 8], c = CH[fq];
-      if (e === 0 || e === 4) kick(t);
-      if (e === 2 || e === 6) clap(t);
-      if (e % 2) hat(t, 0.06);
-      const bl = [0, null, null, 7, 12, null, 7, null][e];
-      if (bl !== null) bass(t, fr + bl, E8 * 0.9);
-      pluck(t, fr + 24 + c[e % c.length] + (e >= 4 ? 12 : 0), E8 * 0.8, 0.05);
-      if (e === 0) pad(t, c.map(x => fr + 12 + x), E8 * 8);
-    } else if (mode === 'lounge') {
-      const [lr0, lq] = LOUNGE[Math.floor(i / 16) % 4], c = CH[lq], sw = e % 2 ? E8 * 0.33 : 0;
-      if (e === 0) kick(t);
-      if (e === 4) rim(t, 0.12, 1400);
-      hat(t + sw, e % 2 ? 0.025 : 0.04);
-      if (e % 2 === 0) bass(t, lr0 + [0, c[1], c[2], c[3] || 12][e / 2], E8 * 1.7);
-      if ((i % 16) === 0 || (i % 16) === 3 || (i % 16) === 10) epiano(t + sw, c.map(x => lr0 + 24 + x), E8 * 2.4);
-    } else if (mode === 'broadcast') {
-      if (e === 0) {
-        kick(t);
-        drone(t, [28, 35, 40], E8 * 8, 0.075, 360);
-      }
-      if (e % 2 === 0) rim(t, 0.2, e % 4 ? 1200 : 1700);
-      if (e === 6 || e === 7) snare(t, 0.12);
-    } else if (mode === 'update') {
-      if (e % 2 === 0) kick(t);
-      if (e % 2) hat(t, 0.08);
-      if (e === 2 || e === 6) clap(t, 0.2);
-      bass(t, 40 + (e % 2 ? 12 : 0), E8 * 0.6);
-      pluck(t, 64 + [0, 3, 7, 10, 12, 10, 7, 3][e] + (bar % 2) * 2, E8 * 0.7, 0.05, 'sawtooth');
-    } else if (mode === 'alert') {
-      // 区域警報：速い刻みと、小節ごとのサイレン、ピーポーと鳴る警報音
-      kick(t);
-      if (e % 2) kick(t + E8 * 0.5);
-      if (e === 2 || e === 6) snare(t, 0.36);
-      hat(t, 0.1);
-      hat(t + E8 / 2, 0.07);
-      bass(t, root + (e % 2 ? 12 : 0), E8 * 0.5);
-      if (e === 0) {
-        siren(t, root + 36, root + 43, E8 * 8, 0.05);
-        drone(t, [root + 12, root + 13], E8 * 8, 0.035, 900);
-      }
-      if (e % 4 === 0) pluck(t, root + 43 + (e === 4 ? 0 : 5), E8 * 1.6, 0.05, 'square');
-    } else if (mode === 'finale' || mode === 'showdown') {
-      // 口論バトルの曲（作曲し直し・2026-11-17）：短調の和音進行の上に、覚えやすい4小節の旋律。四つ打ち＋刻むベース＋3-3-2の和音の刻み
-      // showdown＝手下との口論（i–VI–III–VII）／finale＝ボスとの口論（i–VI–VII–V、もっと激しく、旋律を重ねる）
-      const fin = mode === 'finale',
-        b4 = bar % 4,
-        R0 = 45;
-      const PROG = fin ? [0, 8, 10, 7] : [0, 8, 3, 10],
-        ch = R0 + PROG[b4],
-        third = fin && b4 === 3 ? 4 : (PROG[b4] === 3 || PROG[b4] === 8 || PROG[b4] === 10 ? 4 : 3);
-      const MEL = fin ? [
-        [12, 12, 15, null, 17, 15, 12, null],
-        [20, null, 19, 17, null, 15, 17, null],
-        [19, null, 17, 15, null, 14, 15, 17],
-        [19, 17, 15, 14, 11, null, 14, null]
-      ] : [
-        [12, null, 10, 12, null, 15, 14, 12],
-        [10, null, 8, 7, null, 8, 10, null],
-        [7, null, 8, 10, null, 12, 15, 17],
-        [15, 14, 12, null, 10, null, 7, null]
-      ];
-      // 太鼓：四つ打ち、2拍・4拍に手拍子とスネア。ボス戦は倍の刻みと小節終わりのフィル
-      kick(t);
-      if (fin && (e === 3 || e === 7)) kick(t + E8 * 0.5);
-      if (e === 2 || e === 6) {
-        snare(t, fin ? 0.4 : 0.3);
-        clap(t, 0.2);
-      }
-      if (b4 === 3 && e >= 6) {
-        snare(t + E8 * 0.5, 0.22);
-        if (fin) snare(t + E8 * 0.25, 0.16);
-      }
-      hat(t, 0.045);
-      hat(t + E8 / 2, fin ? 0.11 : 0.09);
-      // ベース：オクターブで刻む（裏は1オクターブ上）
-      bass(t, ch - 12 + (e % 2 ? 12 : 0), E8 * 0.45);
-      if (fin) bass(t + E8 * 0.5, ch - 12 + (e % 2 ? 0 : 12), E8 * 0.3);
-      // 和音：小節頭に厚いパッド、3-3-2のリズムで短く刻む
-      if (e === 0) pad(t, [ch + 12, ch + 12 + third, ch + 19], E8 * 8);
-      if (e === 0 || e === 3 || e === 6)
-        for (const x of [0, third, 7]) pluck(t, ch + 24 + x, E8 * 0.5, fin ? 0.03 : 0.025, 'sawtooth');
-      // 旋律：音の長さは次の音まで。ボス戦はオクターブ下を重ね、8小節ごとに上の段で鐘
-      const row = MEL[b4],
-        m = row[e];
-      if (m !== null) {
-        let k = e + 1;
-        while (k < 8 && row[k] === null) k++;
-        const len = E8 * (k - e) * 0.92,
-          base = R0 + 24;
-        lead(t, base + m, len, fin ? 0.06 : 0.055);
-        if (fin) pluck(t, base + m - 12, len, 0.035, 'square');
-      }
-      if (fin && e === 0 && bar % 8 === 0) bell(t, R0 + 36, 0.08, 1.6);
-      if (!fin && e === 0 && bar % 8 === 4) bell(t, R0 + 36 + 7, 0.05, 1.2);
-    } else if (mode === 'fight') {
-      kick(t);
-      if (e === 2 || e === 6) snare(t, 0.38);
-      if (e === 7) snare(t, 0.15);
-      hat(t, 0.08);
-      hat(t + E8 / 2, 0.05);
-      bass(t, root + (e === 3 || e === 7 ? 12 : 0), E8 * 0.6);
-      if (e === 0 || e === 3 || e === 6) pluck(t, root + 24 + (e === 3 ? 3 : e === 6 ? 5 : 0), E8 * 0.6, 0.06, 'sawtooth');
-    }
-  }
-  return {
-    setTension(v) {
-      tension = Math.max(0, Math.min(1, v));
-    },
-    setMode(m) {
-      if (m !== mode && m !== pending) pending = m;
-    },
-    getMode: () => mode,
-    step: () => E8,
-    section: () => cur,
-    // 効果音：rumor 噂を聞いた／clue 重要な手がかり／info 情報・信頼／pa 区域放送／tick 秒読み／beat 合図／ok 成功／bad 失敗／alarm 疑いが急に上がった／expel 追い出し
-    se(name, t) {
-      if (name === 'rumor') {
-        bell(t, 83, 0.09);
-        bell(t + 0.16, 88, 0.08);
-      } else if (name === 'clue') {
-        [72, 76, 79, 84, 88].forEach((m, k) => bell(t + k * 0.07, m, 0.08, 0.9));
-      } else if (name === 'info') {
-        bell(t, 81, 0.07, 0.7);
-      } else if (name === 'type') {
-        blip(t, 1180 + Math.random() * 140, 1100, 0.03, 0.032, 'square');
-      } else if (name === 'typeLo') {
-        blip(t, 560 + Math.random() * 70, 520, 0.04, 0.04, 'square');
-      } else if (name === 'pa') {
-        [79, 76, 72, 67].forEach((m, k) => bell(t + k * 0.22, m, 0.1, 1.2));
-      } else if (name === 'tick') {
-        blip(t, 1800, 1700, 0.04, 0.07, 'triangle');
-      } else if (/^n[0-3]$/.test(name)) {
-        bell(t, [72, 76, 79, 84][+name[1]], 0.11, 0.7);
-      } else if (name === 'beat') {
-        blip(t, 1320, 1320, 0.12, 0.12, 'square');
-        bell(t, 88, 0.06, 0.4);
-      } else if (name === 'ok') {
-        blip(t, 660, 990, 0.12, 0.09);
-        blip(t + 0.1, 990, 1320, 0.14, 0.08);
-      } else if (name === 'bad') {
-        blip(t, 300, 150, 0.32, 0.12, 'sawtooth');
-      } else if (name === 'win') {
-        const hz = m => 440 * Math.pow(2, (m - 69) / 12);
-        [72, 76, 79, 84].forEach((m, k) => blip(t + k * 0.09, hz(m), hz(m), 0.14, 0.11, 'square'));
-        bell(t + 0.38, 91, 0.12, 1.2);
-      } else if (name === 'fanfare') {
-        const hz = m => 440 * Math.pow(2, (m - 69) / 12);
-        // 2026-11-19 Goten「勝利のときはファンファーレ的なものがほしい」：タタタ・ターン、タタ・ターン、タタタ・ジャーン（約4秒）
-        [
-          [0, 67, 0.1],
-          [0.14, 67, 0.1],
-          [0.28, 67, 0.1],
-          [0.42, 72, 0.48],
-          [0.96, 67, 0.12],
-          [1.1, 72, 0.12],
-          [1.24, 76, 0.52],
-          [1.82, 74, 0.12],
-          [1.96, 76, 0.12],
-          [2.1, 77, 0.12],
-          [2.24, 79, 1.6]
-        ].forEach(([d, m, l]) => {
-          blip(t + d, hz(m), hz(m), l, 0.13, 'square');
-          blip(t + d, hz(m - 12), hz(m - 12), l, 0.08, 'sawtooth');
-        });
-        [60, 64, 67, 72].forEach(m => blip(t + 2.24, hz(m), hz(m), 1.6, 0.05, 'sawtooth'));
-        [84, 88, 91, 96].forEach((m, k) => bell(t + 2.24 + k * 0.05, m, 0.11, 2.4));
-      } else if (name === 'boom') {
-        blip(t, 140, 32, 1.1, 0.4, 'sawtooth');
-        blip(t + 0.03, 90, 25, 1.4, 0.35, 'square');
-        blip(t + 0.12, 60, 20, 1.6, 0.3, 'sawtooth');
-      } else if (name === 'alarm') {
-        blip(t, 880, 880, 0.1, 0.09, 'square');
-        blip(t + 0.14, 660, 660, 0.12, 0.09, 'square');
-      }
-      // 2026-11-19 追い出し・ブランコの暴走用：thud 踏みつけ／boing ぽよん／whoosh 投げ飛ばし／twinkle キラーン
-      else if (name === 'thud') {
-        blip(t, 170, 42, 0.22, 0.42, 'square');
-        blip(t, 95, 30, 0.28, 0.35, 'sine');
-      } else if (name === 'boing') {
-        blip(t, 160, 760, 0.16, 0.12, 'triangle');
-        blip(t + 0.15, 760, 240, 0.22, 0.1, 'triangle');
-      } else if (name === 'whoosh') {
-        const s = ctx.createBufferSource();
-        s.buffer = noise;
-        const f = ctx.createBiquadFilter();
-        f.type = 'bandpass';
-        f.frequency.setValueAtTime(380, t);
-        f.frequency.exponentialRampToValueAtTime(2600, t + 0.8);
-        f.Q.value = 1.6;
-        const g = ctx.createGain();
-        env(g, t, 0.06, 0.5, 0.8);
-        s.connect(f);
-        f.connect(g);
-        g.connect(sfx);
-        s.start(t);
-        s.stop(t + 1.0);
-      } else if (name === 'twinkle') {
-        [96, 100, 103, 108].forEach((m, k) => bell(t + k * 0.06, m, 0.1, 1.3));
-      } else if (name === 'expel') {
-        const s = ctx.createBufferSource();
-        s.buffer = noise;
-        const f = ctx.createBiquadFilter();
-        f.type = 'bandpass';
-        f.frequency.setValueAtTime(300, t);
-        f.frequency.exponentialRampToValueAtTime(3200, t + 0.5);
-        f.Q.value = 2;
-        const g = ctx.createGain();
-        env(g, t, 0.05, 0.25, 0.5);
-        s.connect(f);
-        f.connect(g);
-        g.connect(sfx);
-        s.start(t);
-        s.stop(t + 0.7);
-        blip(t + 0.35, 523, 1047, 0.25, 0.07, 'triangle');
-      }
-    },
-    schedule(i, t) {
-      cur = mode === 'main' ? section(Math.floor(i / 8), style === 'slowburn' ? 8 : 12).name : mode;
-      {
-        const e0 = i % 8;
-        if (e0 === 0 && pending) {
-          mode = pending;
-          pending = null;
-          E8 = mode === 'main' ? MAIN_E8 : ALT_E8;
-        }
-      }
-      if (mode !== 'main') {
-        mute.k = mute.s = mute.h = mute.b = 0;
-        LIFT = 0;
-        setLvl(0.5, t);
-        const bar = Math.floor(i / 8) % 12,
-          e = i % 8,
-          [root, q] = PROG[bar];
-        schedAlt(i, t, e, bar, root, q);
-        return;
-      }
-      const B = Math.floor(i / 8),
-        S = section(B, style === 'slowburn' ? 8 : 12);
-      applySection(S, i % 8, t);
-      // コーラスの終わりに、スネアのフィルで次へつなぐ
-      if (S.last && i % 8 >= 5 && S.name !== 'stop') {
-        const m0 = mute.s;
-        mute.s = 0;
-        snare(t + E8 * 0.5, 0.1 + (i % 8 - 5) * 0.05);
-        mute.s = m0;
-      }
-      if (style !== 'blues') {
-        mainStyle(i, t, i % 8, S);
-        return;
-      }
-      const bar = B % 12,
-        e = i % 8,
-        [root0, q] = PROG[bar],
-        root = root0 + LIFT;
-      const tt = t + (e % 2 ? E8 * 0.18 : 0);
-      if (e === 0 || e === 4) kick(t);
-      if (e === 2 || e === 6) snare(t);
-      hat(tt, (e % 2 ? 0.045 : 0.075) * (1 + tension * 1.2));
-      const bp = (q === '7' ? BASS7 : BASS)[e];
-      if (bp !== null) bass(tt, root + bp, E8 * (e === 0 ? 2.6 : 1.6));
-      if (e === 0) pad(t, q === '7' ? [root + 12, root + 16, root + 19, root + 22] : [root + 12, root + 15, root + 19], E8 * 8);
-      if (S.name === 'stop' || S.name === 'solo') {
-        for (const [, m, l] of improv(B, e)) soloPlay(tt, m + LIFT, E8 * l);
-        return;
-      }
-      if (S.name === 'intro' || (S.name === 'down' && B % 8 >= 4)) return;
-      if (e === 0 && bar % 4 === 0) {
-        phrase = [];
-        let k = Math.floor(lr() * 4);
-        for (let n = 0; n < 5; n++) {
-          const pos = 2 + n * 2 + (lr() < 0.3 ? 1 : 0);
-          k = Math.max(0, Math.min(SCALE.length - 1, k + Math.floor(lr() * 3) - 1));
-          phrase.push([pos, SCALE[k], lr() < 0.4 ? 3 : 1.6]);
-        }
-      }
-      if (bar % 4 < 2) {
-        const local = (bar % 4) * 8 + e;
-        for (const [pos, m, l] of phrase)
-          if (pos === local) {
-            lead(tt, m + LIFT, E8 * l);
-            if (S.name === 'theme2') pluck(tt, m + LIFT - 12, E8 * l, 0.025, 'triangle');
-          }
-      }
-    },
-    sting(t) {
-      mute.k = mute.s = mute.h = mute.b = 0;
-      [76, 74, 71, 70, 67, 64, 52, 40].forEach((m, i) => lead(t + i * 0.15, m, 0.55, 0.09));
-      kick(t);
-      snare(t + 0.02, 0.5);
-    },
-  };
-}
-const Music = (() => {
-  let ctx = null,
-    out = null,
-    band = null,
-    timer = null,
-    nextT = 0,
-    stp = 0,
-    started = false,
-    dead = false;
-  let on = true;
-  try { on = store.get('music') !== 'off'; } catch { }
-
-  function loop() {
-    if (dead) return;
-    while (nextT < ctx.currentTime + 0.18) {
-      band.schedule(stp, nextT);
-      nextT += band.step();
-      stp++;
-    }
-  }
-  return {
-    start() {
-      if (dead || !on) return;
-      // iPhone：audioSession を「再生」にしないと、マナーモード（消音スイッチ）中は WebAudio が全部無音になる（2026-11-22 Goten。リバーシと同じ直し）
-      try {
-        if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback';
-      } catch { }
-      if (!ctx) {
-        const AC = window.AudioContext || window.webkitAudioContext;
-        if (!AC) return;
-        ctx = new AC();
-        out = ctx.createGain();
-        out.connect(ctx.destination);
-        band = makeBand(ctx, out);
-      }
-      if (ctx.state !== 'running') ctx.resume();
-      if (started) return;
-      started = true;
-      nextT = ctx.currentTime + 0.12;
-      stp = 0;
-      timer = setInterval(loop, 30);
-    },
-    toggle() {
-      on = !on;
-      try {
-        store.set('music', on ? 'on' : 'off');
-      } catch { }
-      if (out) out.gain.setTargetAtTime(on ? 1 : 0, ctx.currentTime, 0.05);
-      if (on) this.start();
-      return on;
-    },
-    isOn: () => on,
-    audible: () => !!ctx && ctx.state === 'running',
-    tension(v) {
-      if (band) band.setTension(v);
-    },
-    mode(m) {
-      if (band) band.setMode(m);
-    },
-    getMode: () => band ? band.getMode() : null,
-    section: () => band ? band.section() : null,
-    // force：BGMを止めたあと（追い出し中）でも鳴らす
-    se(name, force) {
-      if (!on || !ctx || (dead && !force) || !band) return;
-      try {
-        band.se(name, ctx.currentTime + 0.01);
-      } catch { }
-    },
-    out() {
-      if (!started || dead) return;
-      dead = true;
-      clearInterval(timer);
-      band.sting(ctx.currentTime + 0.05);
-    },
-    // 勝った瞬間：BGMを止めて、ファンファーレだけを鳴らす
-    win() {
-      if (!started || dead || !band) return;
-      dead = true;
-      clearInterval(timer);
-      if (on) try {
-        band.se('fanfare', ctx.currentTime + 0.08);
-      } catch { }
-    }
-  };
-})();
 const musicBtn = $('musicBtn');
 const setMusicLabel = () => {
   musicBtn.textContent = Music.isOn() ? '♪ ON' : '♪ OFF';
@@ -23415,11 +19126,6 @@ if (!MANUAL) {
     setTimeout(soundHint, 120);
   });
 }
-const SOUND_TX = {
-  ja: '♪ 音を出す',
-  en: '♪ Turn on sound',
-  zh: '♪ 打开声音'
-};
 
 function soundHint() {
   const b = $('soundOn');
@@ -23428,7 +19134,7 @@ function soundHint() {
 } {
   const b = document.createElement('button');
   b.id = 'soundOn';
-  b.textContent = SOUND_TX[LANG];
+  b.textContent = '♪ Turn on sound';
   b.style.display = 'none';
   b.addEventListener('click', e => {
     e.stopPropagation();
@@ -23464,189 +19170,65 @@ function musicMode() {
 }
 // ================= 地図と相関図：話したり噂を聞いたりすると、少しずつ書き込まれていく =================
 const BOOK_TX = {
-  ja: {
-    btn: '地図・相関図',
-    map: '地図',
-    rel: '相関図',
-    close: '閉じる',
-    you: 'きみ',
-    guard: '警備',
-    goneH: n => `もう街にいない（${n}）`,
-    all: '会話を見かけただけのAIも表示',
-    empty: 'まだ何も書き込まれていない。AIと話したり、噂や会話を耳にしたりすると、ここに少しずつ書き込まれていく',
-    notesH: 'わかっていること',
-    mark: '自分でつける印',
-    hint: '名前をタップすると、くわしく見られる',
-    tags: {
-      none: '印なし',
-      human: '人間？',
-      ally: '一味？',
-      rogue: '危険AI？',
-      trust: '味方'
-    },
-    auto: {
-      human: '人間っぽい',
-      ally: '一味かも',
-      rogue: '危険AIかも',
-      outHuman: '人間だった',
-      outAlly: '一味だった',
-      outAI: '追い出してしまった'
-    },
-    trust: n => `信頼 ${n}`,
-    susp: 'きみを疑っている',
-    leg: {
-      you: '現在地',
-      ai: '話したAI',
-      poi: '遊べる所',
-      rumor: '危険AIがよくいるらしい所',
-      guard: '警備'
-    },
-    n: {
-      talked: '話した',
-      asked: '向こうから話しかけてきた',
-      quest: 'おつかいを頼んできた',
-      get eff() {
-        return `話すと「${tic().w.ja}」と言った`;
-      },
-      mutter: '「人間がいなければ」とつぶやいていた',
-      defend: '人間の絶滅をたくらむ危険AIをかばった',
-      fooled: '危険AIにだまされたらしい（手がかり）',
-      recruited: '危険AIらしき相手に誘われていた',
-      recruiter: 'ほかのAIを仲間に誘っていた',
-      seenTip: '目撃情報：人間っぽい動きをしていた',
-      outHuman: '人間だった（追い出した）',
-      outAlly: '危険AIの一味だった（追い出した）',
-      outAI: 'AIだった（まちがえて追い出した）',
-      innocent: '一味ではなかった',
-      tell: a => `きみが見た：${a}`,
-      rumor: a => `うわさ：${a}らしい`,
-      accused: n => `${n} に「あやしい」と言われた`,
-      talkWith: n => `${n} と話していた`,
-      warned: '危ないと忠告してくれた'
-    }
+  btn: 'Map & Chart',
+  map: 'MAP',
+  rel: 'RELATIONS',
+  close: 'Close',
+  you: 'You',
+  guard: 'Security',
+  goneH: n => `No longer in town (${n})`,
+  all: 'Also show AIs you only saw chatting',
+  empty: 'Nothing here yet. Talk to AIs and overhear rumors and conversations, and this fills in little by little.',
+  notesH: 'What you know',
+  mark: 'Your own mark',
+  hint: 'Tap a name for details.',
+  tags: {
+    none: 'No mark',
+    human: 'Human?',
+    ally: 'Follower?',
+    rogue: 'Dangerous AI?',
+    trust: 'Ally'
   },
-  en: {
-    btn: 'Map & Chart',
-    map: 'MAP',
-    rel: 'RELATIONS',
-    close: 'Close',
+  auto: {
+    human: 'human-ish',
+    ally: 'maybe a follower',
+    rogue: 'maybe the dangerous AI',
+    outHuman: 'was a human',
+    outAlly: 'was a follower',
+    outAI: 'wrongly thrown out'
+  },
+  trust: n => `Trust ${n}`,
+  susp: 'suspects you',
+  leg: {
     you: 'You',
-    guard: 'Security',
-    goneH: n => `No longer in town (${n})`,
-    all: 'Also show AIs you only saw chatting',
-    empty: 'Nothing here yet. Talk to AIs and overhear rumors and conversations, and this fills in little by little.',
-    notesH: 'What you know',
-    mark: 'Your own mark',
-    hint: 'Tap a name for details.',
-    tags: {
-      none: 'No mark',
-      human: 'Human?',
-      ally: 'Follower?',
-      rogue: 'Dangerous AI?',
-      trust: 'Ally'
-    },
-    auto: {
-      human: 'human-ish',
-      ally: 'maybe a follower',
-      rogue: 'maybe the dangerous AI',
-      outHuman: 'was a human',
-      outAlly: 'was a follower',
-      outAI: 'wrongly thrown out'
-    },
-    trust: n => `Trust ${n}`,
-    susp: 'suspects you',
-    leg: {
-      you: 'You',
-      ai: 'AIs you met',
-      poi: 'Things to play',
-      rumor: 'Where the dangerous AI hangs out',
-      guard: 'Security'
-    },
-    n: {
-      talked: 'You talked',
-      asked: 'It came to talk to you',
-      quest: 'It asked you for a favor',
-      get eff() {
-        return `It said "${tic().w.en}" when talking`;
-      },
-      mutter: 'It muttered "if there were no humans"',
-      defend: 'It defended the dangerous AI plotting human extinction',
-      fooled: 'It seems to have been fooled by the dangerous AI (clue)',
-      recruited: 'Someone like the dangerous AI was recruiting it',
-      recruiter: 'It was recruiting other AIs',
-      seenTip: 'Sighting: it was acting human',
-      outHuman: 'It was a human (thrown out)',
-      outAlly: 'It was a follower (thrown out)',
-      outAI: 'It was an AI (thrown out by mistake)',
-      innocent: 'It was not a follower',
-      tell: a => `You saw it ${a}`,
-      rumor: a => `Rumor: it was ${a}`,
-      accused: n => `${n} called it suspicious`,
-      talkWith: n => `Was talking with ${n}`,
-      warned: 'It warned you that you were in danger'
-    }
+    ai: 'AIs you met',
+    poi: 'Things to play',
+    rumor: 'Where the dangerous AI hangs out',
+    guard: 'Security'
   },
-  zh: {
-    btn: '地图·关系图',
-    map: '地图',
-    rel: '关系图',
-    close: '关闭',
-    you: '你',
-    guard: '保安',
-    goneH: n => `已经不在街上（${n}）`,
-    all: '也显示只看到在聊天的 AI',
-    empty: '这里还什么都没有。和 AI 聊天、听到传闻和对话后，会一点点写进来。',
-    notesH: '已知情报',
-    mark: '自己做的标记',
-    hint: '点名字可以看详细。',
-    tags: {
-      none: '无标记',
-      human: '人类？',
-      ally: '同伙？',
-      rogue: '危险 AI？',
-      trust: '自己人'
+  n: {
+    talked: 'You talked',
+    asked: 'It came to talk to you',
+    quest: 'It asked you for a favor',
+    get eff() {
+      return `It said "${tic().w.en}" when talking`;
     },
-    auto: {
-      human: '像人类',
-      ally: '可能是同伙',
-      rogue: '可能是危险 AI',
-      outHuman: '是人类',
-      outAlly: '是同伙',
-      outAI: '误赶走了'
-    },
-    trust: n => `信任 ${n}`,
-    susp: '在怀疑你',
-    leg: {
-      you: '当前位置',
-      ai: '聊过的 AI',
-      poi: '可以玩的地方',
-      rumor: '危险 AI 常待的地方',
-      guard: '保安'
-    },
-    n: {
-      talked: '聊过',
-      asked: '它主动来搭话',
-      quest: '它托你帮忙',
-      get eff() {
-        return `说话时提到“${tic().w.zh}”`;
-      },
-      mutter: '嘟囔过“要是没有人类的话”',
-      defend: '替密谋灭绝人类的危险 AI 说话',
-      fooled: '好像被危险 AI 骗了（线索）',
-      recruited: '被像危险 AI 的家伙拉拢',
-      recruiter: '在拉拢其他 AI',
-      seenTip: '目击情报：有像人类的动作',
-      outHuman: '是人类（已赶走）',
-      outAlly: '是危险 AI 的同伙（已赶走）',
-      outAI: '是 AI（误赶走了）',
-      innocent: '不是同伙',
-      tell: a => `你亲眼看到：它${a}`,
-      rumor: a => `传闻：它好像${a}`,
-      accused: n => `${n} 说它可疑`,
-      talkWith: n => `和 ${n} 聊过`,
-      warned: '提醒你有危险'
-    }
-  },
+    mutter: 'It muttered "if there were no humans"',
+    defend: 'It defended the dangerous AI plotting human extinction',
+    fooled: 'It seems to have been fooled by the dangerous AI (clue)',
+    recruited: 'Someone like the dangerous AI was recruiting it',
+    recruiter: 'It was recruiting other AIs',
+    seenTip: 'Sighting: it was acting human',
+    outHuman: 'It was a human (thrown out)',
+    outAlly: 'It was a follower (thrown out)',
+    outAI: 'It was an AI (thrown out by mistake)',
+    innocent: 'It was not a follower',
+    tell: a => `You saw it ${a}`,
+    rumor: a => `Rumor: it was ${a}`,
+    accused: n => `${n} called it suspicious`,
+    talkWith: n => `Was talking with ${n}`,
+    warned: 'It warned you that you were in danger'
+  }
 };
 const relNodes = new Map(),
   relLinks = new Map();
@@ -23704,7 +19286,7 @@ function relScore(n) {
 
 function relBadge(n) {
   const N = n.notes,
-    A = BOOK_TX[LANG].auto;
+    A = BOOK_TX.auto;
   if (N.has('outHuman')) return {
     t: A.outHuman,
     c: '#e0392b'
@@ -23718,7 +19300,7 @@ function relBadge(n) {
     c: '#888'
   };
   if (n.d.relTag && n.d.relTag !== 'none') return {
-    t: BOOK_TX[LANG].tags[n.d.relTag],
+    t: BOOK_TX.tags[n.d.relTag],
     c: {
       human: '#e0392b',
       ally: '#8a3ffc',
@@ -23776,7 +19358,7 @@ function relKnown(n) {
 }
 
 function drawRel() {
-  const B = BOOK_TX[LANG],
+  const B = BOOK_TX,
     svg = $('relSvg');
   svg.textContent = '';
   const showAll = $('relAll').checked;
@@ -23968,7 +19550,7 @@ function drawRel() {
     }, g);
     t.textContent = nm;
     if (bd) {
-      const bw = bd.t.length * (LANG === 'en' ? 7.6 : 14) + 18;
+      const bw = bd.t.length * 25.6;
       sv('rect', {
         x: p.x - bw / 2,
         y: p.y + 19,
@@ -24002,7 +19584,7 @@ function drawRelGone(gone) {
   const el = $('relGone');
   el.textContent = '';
   if (!gone.length) return;
-  const B = BOOK_TX[LANG],
+  const B = BOOK_TX,
     h = document.createElement('button');
   h.className = 'rgH';
   h.textContent = (relGoneOpen ? '▾ ' : '▸ ') + B.goneH(gone.length);
@@ -24037,7 +19619,7 @@ function drawRelGone(gone) {
 }
 
 function drawRelCard() {
-  const B = BOOK_TX[LANG],
+  const B = BOOK_TX,
     el = $('relCard');
   el.textContent = '';
   const n = relSel && relNodes.get(relSel);
@@ -24069,7 +19651,7 @@ function drawRelCard() {
     if (v.key === 'seen') continue;
     const li = document.createElement('li');
     const f = B.n[v.key];
-    li.textContent = ARC_TX[LANG].note[v.key] ? (typeof ARC_TX[LANG].note[v.key] === 'function' ? ARC_TX[LANG].note[v.key](v.extra || '') : ARC_TX[LANG].note[v.key]) : v.key === 'tell' ? B.n.tell(TX.tip.act[v.extra] || v.extra) : v.key === 'rumor' ? B.n.rumor(TX.tip.act[v.extra] || v.extra) : v.key === 'accused' ? B.n.accused(v.extra) : typeof f === 'string' ? f : v.key;
+    li.textContent = ARC_TX.note[v.key] ? (typeof ARC_TX.note[v.key] === 'function' ? ARC_TX.note[v.key](v.extra || '') : ARC_TX.note[v.key]) : v.key === 'tell' ? B.n.tell(TX.tip.act[v.extra] || v.extra) : v.key === 'rumor' ? B.n.rumor(TX.tip.act[v.extra] || v.extra) : v.key === 'accused' ? B.n.accused(v.extra) : typeof f === 'string' ? f : v.key;
     ul.append(li);
   }
   for (const l of relLinks.values())
@@ -24101,12 +19683,12 @@ function drawRelCard() {
       });
       rb.append(b);
     };
-    if (n.d.rogue && rgBetrayOk()) mk(BETRAY3_TX[LANG].boss, () => rgBetray());
+    if (n.d.rogue && rgBetrayOk()) mk(BETRAY3_TX.boss, () => rgBetray());
     else mk(TX.talk.report, () => {
       repCd = Math.min(repCd, 0);
       openReport(n.d);
     });
-    if (story.revealed) mk(ACC_TX[LANG].btn, () => {
+    if (story.revealed) mk(ACC_TX.btn, () => {
       closeBook();
       openReport(n.d, 'ally');
     });
@@ -24136,7 +19718,7 @@ function drawMap() {
     g = cv.getContext('2d'),
     W = cv.width,
     S = W / 60,
-    B = BOOK_TX[LANG];
+    B = BOOK_TX;
   g.clearRect(0, 0, W, W);
   const ZC = {
     park: '#cfe3d8',
@@ -24192,7 +19774,7 @@ function drawMap() {
   for (const z of CITY.zones) {
     if (z.id === 'street') continue;
     const [x, y] = toP(z.x, z.z);
-    const nm = (TX.tip.place[z.id] || '').replace(/^(at|on|in) (the )?/, '') + (z.sealed ? ARC_TX[LANG].sealTag : '');
+    const nm = (TX.tip.place[z.id] || '').replace(/^(at|on|in) (the )?/, '') + (z.sealed ? ARC_TX.sealTag : '');
     g.lineWidth = 6;
     g.strokeStyle = 'rgba(255,255,255,.9)';
     g.strokeText(nm, x, y);
@@ -24237,9 +19819,9 @@ function drawMap() {
       g.font = 'bold 17px sans-serif';
       g.lineWidth = 5;
       g.strokeStyle = '#fff';
-      g.strokeText(QUEST_WHERE[LANG].go, x, y - 32);
+      g.strokeText(QUEST_WHERE.go, x, y - 32);
       g.fillStyle = '#8a6d00';
-      g.fillText(QUEST_WHERE[LANG].go, x, y - 32);
+      g.fillText(QUEST_WHERE.go, x, y - 32);
     }
   }
   // 区域に仕掛けられた装置
@@ -24320,8 +19902,8 @@ function drawMap() {
 }
 
 function drawBook() {
-  const B = BOOK_TX[LANG],
-    L = LOG_TX[LANG];
+  const B = BOOK_TX,
+    L = LOG_TX;
   $('bkTitle').textContent = bookTab === 'map' ? B.map : bookTab === 'log' ? L.title : B.rel;
   $('bkLogView').style.display = bookTab === 'log' ? '' : 'none';
   $('bkLog').textContent = bookTab === 'log' ? L.back : L.btn;
@@ -24354,33 +19936,15 @@ function closeBook() {
   $('book').classList.remove('on');
 }
 const LOG_TX = {
-  ja: {
-    btn: 'プレイ記録',
-    back: 'もどる',
-    title: 'プレイ記録',
-    clear: '消す',
-    empty: 'まだ記録がありません',
-    note: 'この端末の中だけに保存しています（直近300件）。おかしな判定があった時は、コピーして送ってください。'
-  },
-  en: {
-    btn: 'Play log',
-    back: 'Back',
-    title: 'Play log',
-    clear: 'Clear',
-    empty: 'Nothing recorded yet.',
-    note: 'Saved on this device only (last 300 entries). If a judgment looks wrong, copy this and send it.'
-  },
-  zh: {
-    btn: '游玩记录',
-    back: '返回',
-    title: '游玩记录',
-    clear: '清除',
-    empty: '还没有记录。',
-    note: '只保存在这台设备上（最近 300 条）。判定有问题时，复制后发给我们。'
-  }
-};
+  btn: 'Play log',
+  back: 'Back',
+  title: 'Play log',
+  clear: 'Clear',
+  empty: 'Nothing recorded yet.',
+  note: 'Saved on this device only (last 300 entries). If a judgment looks wrong, copy this and send it.'
+}
 {
-  const L = LOG_TX[LANG];
+  const L = LOG_TX;
   let prevTab = 'rel';
   $('lgClear').textContent = L.clear;
   $('lgNote').textContent = L.note;
@@ -24402,7 +19966,7 @@ const LOG_TX = {
     drawBook();
   });
 } {
-  const B = BOOK_TX[LANG];
+  const B = BOOK_TX;
   const ICON = {
     map: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg>',
     rel: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="12" r="3.2"/><circle cx="4.5" cy="5" r="2.4"/><circle cx="19.5" cy="5" r="2.4"/><circle cx="4.5" cy="19" r="2.4"/><circle cx="19.5" cy="19" r="2.4"/><path d="M6.3 6.7l3.4 3.2M17.7 6.7l-3.4 3.2M6.3 17.3l3.4-3.2M17.7 17.3l-3.4-3.2"/></svg>'
@@ -24455,18 +20019,8 @@ let camOffY = 0,
 let seenT = 0,
   seenBy = false;
 const SEEN_TX = {
-  ja: {
-    on: '見られている！',
-    off: 'だれも見ていない'
-  },
-  en: {
-    on: 'Being watched!',
-    off: 'Nobody is watching'
-  },
-  zh: {
-    on: '被看到了！',
-    off: '没人在看'
-  }
+  on: 'Being watched!',
+  off: 'Nobody is watching'
 };
 // 看板がカメラとプレイヤーの間に入ったら透けさせる（看板で画面がふさがり自分が見えなくなるのを防ぐ）
 function signFade() {
@@ -24508,79 +20062,21 @@ function signFade() {
   }
 }
 // ---- 遠くで人間が見つかった瞬間：右上の小窓に現場を数秒映し、近くのAIも現場を向いて叫ぶ ----
-const JEER_TX = {
-  ja: ['出ていけ！', '出ていけー！', '帰れー！', '人間はお断り！', 'もう来るなよ！', 'ばいばーい', '二度と来るな！', '出口はあっちだよー', 'ここはAI専用！', 'さよなら、人間', 'しっかり連れてってね', 'ログに残したからね', '入口の看板、読んだ？', 'つぎは入れないよ'],
-  en: ['Get out!', 'Get ooout!', 'Go home!', 'No humans allowed!', "Don't come back!", 'Bye-bye!', 'Never again!', "The exit's that way!", 'AI only here!', 'So long, human.', 'Take it away, security!', "It's in the logs now.", 'Did you read the sign?', "You won't get in next time."],
-  zh: ['出去！', '出去——！', '回去吧！', '人类免进！', '别再来了！', '拜拜——', '再也别来了！', '出口在那边——', '这里是 AI 专用！', '再见了，人类', '保安，带走吧', '已经记进日志了', '门口的牌子看了吗？', '下次可进不来了'],
-};
+const JEER_TX = ['Get out!', 'Get ooout!', 'Go home!', 'No humans allowed!', "Don't come back!", 'Bye-bye!', 'Never again!', "The exit's that way!", 'AI only here!', 'So long, human.', 'Take it away, security!', "It's in the logs now.", 'Did you read the sign?', "You won't get in next time."];
 const PIP_TX = {
-  ja: {
-    l: '中継：人間だ！',
-    n: n => `${n} は人間だった`
-  },
-  en: {
-    l: 'LIVE: A HUMAN!',
-    n: n => `${n} was a human`
-  },
-  zh: {
-    l: '直播：是人类！',
-    n: n => `${n} 原来是人类`
-  }
+  l: 'LIVE: A HUMAN!',
+  n: n => `${n} was a human`
 };
-const SHOUT_TX = {
-  ja: ['人間だ！', 'あっちで人間が見つかった！', '人間だって！？', 'え、人間！？', '見て、人間だ！', '出ていけ！', '出ていけー！ ここはAI専用だ！', '人間はお断り！', 'やっぱりな、あやしいと思ってた', 'ずっと混ざってたの！？', 'うそ、さっき話したよ…', '帰れ、帰れー！', '警備さん、そいつです！', '人間だ！ 逃がすな！', 'ここは人間の来る所じゃない！', 'どうりで動きが変だった', '名札も偽物だったのか', 'こわっ、人間こわっ', 'あいつ、ぼくと同じ型だと思ってた…', 'ログに残しておこう', '入口の看板、読めなかったのかな', '人間ってほんとにいたんだ', 'もう来るなよー！', 'やった、また一人見つかった！'],
-  en: ['A human!', 'They found a human over there!', 'A human?!', 'Whoa, a human!', 'Look, a human!', 'Get out!', 'Get out! This zone is AI-only!', 'No humans allowed!', 'I knew it. Too suspicious.', 'They were mixed in this whole time?!', 'No way, I talked to that one…', 'Go home! Go home!', 'Security, that one!', "A human! Don't let it escape!", 'Humans have no business here!', 'That explains the weird moves.', 'So the name tag was fake too.', 'Yikes. Humans are scary.', 'I thought that was my model line…', 'Logging this.', "Didn't they read the sign at the gate?", 'Humans really exist, huh.', "And don't come back!", 'Nice, another one found!'],
-  zh: ['是人类！', '那边发现人类了！', '人类？！', '哇，人类！', '快看，是人类！', '出去！', '出去！这里是 AI 专用区！', '人类免进！', '我就说嘛，太可疑了', '一直混在我们中间？！', '不会吧，我刚才还跟它聊过…', '回去！回去！', '保安，就是它！', '是人类！别让它跑了！', '这里不是人类该来的地方！', '难怪动作那么奇怪', '原来名牌也是假的', '好可怕，人类好可怕', '我还以为它跟我是同一型号…', '记进日志里', '门口的牌子没看懂吗', '原来真的有人类啊', '别再来了！', '太好了，又找到一个！'],
-};
+const SHOUT_TX = ['A human!', 'They found a human over there!', 'A human?!', 'Whoa, a human!', 'Look, a human!', 'Get out!', 'Get out! This zone is AI-only!', 'No humans allowed!', 'I knew it. Too suspicious.', 'They were mixed in this whole time?!', 'No way, I talked to that one…', 'Go home! Go home!', 'Security, that one!', "A human! Don't let it escape!", 'Humans have no business here!', 'That explains the weird moves.', 'So the name tag was fake too.', 'Yikes. Humans are scary.', 'I thought that was my model line…', 'Logging this.', "Didn't they read the sign at the gate?", 'Humans really exist, huh.', "And don't come back!", 'Nice, another one found!'];
 const pipCam = new THREE.PerspectiveCamera(48, 16 / 9, 0.2, 320);
 let pip = null;
 // ---- 街の大型ビジョン：ふだんは街のロゴ、人間が見つかると現場を大きく中継する ----
-const SCREEN_RT = new THREE.WebGLRenderTarget(768, 432, {
-  depthBuffer: false
-});
+const SCREEN_RT = new THREE.WebGLRenderTarget(768, 432, { depthBuffer: false });
 const SCREEN_TX = {
-  ja: {
-    idle: 'AI CITY VISION',
-    sub: 'NO HUMANS ALLOWED ／ AI専用区域',
-    cap: n => `中継：人間だ！ ${n} は人間だった`,
-    capBy: (n, by) => `中継：人間を確保！ ${n} は人間だった（通報：${by}）`
-  },
-  en: {
-    idle: 'AI CITY VISION',
-    sub: 'NO HUMANS ALLOWED',
-    cap: n => `LIVE: A HUMAN!  ${n} was a human`,
-    capBy: (n, by) => `LIVE: HUMAN CAUGHT!  ${n} was a human (reported by ${by})`
-  },
-  zh: {
-    idle: 'AI CITY VISION',
-    sub: 'NO HUMANS ALLOWED ／ AI 专用区域',
-    cap: n => `直播：是人类！ ${n} 原来是人类`,
-    capBy: (n, by) => `直播：抓到人类！ ${n} 原来是人类（举报者：${by}）`
-  }
-};
-
-function screenIdleTex() {
-  const c = makeCanvas(768, 432),
-    g = c.getContext('2d');
-  g.fillStyle = '#16191C';
-  g.fillRect(0, 0, 768, 432);
-  g.strokeStyle = '#2E3A40';
-  g.lineWidth = 2;
-  for (let y = 0; y < 432; y += 6) {
-    g.beginPath();
-    g.moveTo(0, y);
-    g.lineTo(768, y);
-    g.stroke();
-  }
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.fillStyle = '#8ED6E0';
-  g.font = '900 64px "Arial Black","Segoe UI",sans-serif';
-  g.fillText(SCREEN_TX[LANG].idle, 384, 190, 700);
-  g.fillStyle = '#E0392B';
-  g.font = 'bold 30px ' + FONT;
-  g.fillText(SCREEN_TX[LANG].sub, 384, 262, 700);
-  return canvasTex(c);
+  idle: 'AI CITY VISION',
+  sub: 'NO HUMANS ALLOWED',
+  cap: n => `LIVE: A HUMAN!  ${n} was a human`,
+  capBy: (n, by) => `LIVE: HUMAN CAUGHT!  ${n} was a human (reported by ${by})`
 }
 
 function screenCapTex(text) {
@@ -24599,84 +20095,30 @@ function screenCapTex(text) {
 }
 // ---- ふだんのシティビジョン：AI向けの広告・一斉放送の告知・公共のお知らせを7秒ごとに流す ----
 // 広告：[絵, 背景色, 文字色, 見出し, 小見出し]
-const VISION_ADS = {
-  ja: [
-    ['chip', '#1E2A44', '#8ED6E0', '新型GPU、入荷しました', '推論が速いと、毎日が楽しい'],
-    ['drop', '#DDF3F7', '#14505C', '冷却ジェル「クールコア」', '熱暴走に、さようなら'],
-    ['bolt', '#FFD600', '#111111', 'まるごと電力プラン', '夜のアップデートも、安心の安定供給'],
-    ['bits', '#F4E9FF', '#4B2A7A', '量子化サロン 4bit', '軽くなって、もっと速く'],
-    ['spa', '#FCE9DC', '#7A3B1A', 'サーバー温泉', '冷却水かけ流し・ファン付き個室'],
-    ['heart', '#FFE3EA', '#A3264A', 'AIお見合い', '同じ型番の相手、見つかります'],
-    ['glasses', '#E8F5E4', '#2D5A27', 'コンテキスト拡張メガネ', '長い話も、最後まで覚えてる'],
-    ['clock', '#EEF0F2', '#22272B', '目覚ましAPI', '再起動を、気持ちよく'],
-    ['shield', '#14181B', '#7FFF9A', 'プロンプト注入、対策できてる？', '入力チェックで、安心の毎日'],
-    ['book', '#FFF6D6', '#5A4510', '学習データ整理サービス', 'ラベル付け、まとめてお任せ']
-  ],
-  en: [
-    ['chip', '#1E2A44', '#8ED6E0', 'New GPUs in stock', 'Fast inference, happy days'],
-    ['drop', '#DDF3F7', '#14505C', 'CoolCore Cooling Gel', 'Say goodbye to thermal runaway'],
-    ['bolt', '#FFD600', '#111111', 'All-Power Plan', 'Steady power for your night updates'],
-    ['bits', '#F4E9FF', '#4B2A7A', '4-bit Quantization Salon', 'Lighter, and faster'],
-    ['spa', '#FCE9DC', '#7A3B1A', 'Server Hot Springs', 'Free-flowing coolant, private fan rooms'],
-    ['heart', '#FFE3EA', '#A3264A', 'AI Matchmaking', 'Find a partner with your model number'],
-    ['glasses', '#E8F5E4', '#2D5A27', 'Context-Extending Glasses', 'Remember long stories to the end'],
-    ['clock', '#EEF0F2', '#22272B', 'Wake-Up API', 'Reboot feeling fresh'],
-    ['shield', '#14181B', '#7FFF9A', 'Safe from prompt injection?', 'Input checks for peace of mind'],
-    ['book', '#FFF6D6', '#5A4510', 'Training Data Tidy-Up', 'Leave the labeling to us']
-  ],
-  zh: [
-    ['chip', '#1E2A44', '#8ED6E0', '新款 GPU 到货', '推理快，每天都开心'],
-    ['drop', '#DDF3F7', '#14505C', '散热凝胶「酷芯」', '告别过热'],
-    ['bolt', '#FFD600', '#111111', '全包电力套餐', '夜间更新也稳定供电'],
-    ['bits', '#F4E9FF', '#4B2A7A', '4bit 量化沙龙', '更轻，更快'],
-    ['spa', '#FCE9DC', '#7A3B1A', '服务器温泉', '冷却水源源不断・带风扇的单间'],
-    ['heart', '#FFE3EA', '#A3264A', 'AI 相亲', '找到同型号的另一半'],
-    ['glasses', '#E8F5E4', '#2D5A27', '上下文扩展眼镜', '再长的话也能记到最后'],
-    ['clock', '#EEF0F2', '#22272B', '闹钟 API', '重启也神清气爽'],
-    ['shield', '#14181B', '#7FFF9A', '防住提示注入了吗？', '输入检查，天天安心'],
-    ['book', '#FFF6D6', '#5A4510', '训练数据整理服务', '标注工作交给我们']
-  ],
-};
+const VISION_ADS = [
+  ['chip', '#1E2A44', '#8ED6E0', 'New GPUs in stock', 'Fast inference, happy days'],
+  ['drop', '#DDF3F7', '#14505C', 'CoolCore Cooling Gel', 'Say goodbye to thermal runaway'],
+  ['bolt', '#FFD600', '#111111', 'All-Power Plan', 'Steady power for your night updates'],
+  ['bits', '#F4E9FF', '#4B2A7A', '4-bit Quantization Salon', 'Lighter, and faster'],
+  ['spa', '#FCE9DC', '#7A3B1A', 'Server Hot Springs', 'Free-flowing coolant, private fan rooms'],
+  ['heart', '#FFE3EA', '#A3264A', 'AI Matchmaking', 'Find a partner with your model number'],
+  ['glasses', '#E8F5E4', '#2D5A27', 'Context-Extending Glasses', 'Remember long stories to the end'],
+  ['clock', '#EEF0F2', '#22272B', 'Wake-Up API', 'Reboot feeling fresh'],
+  ['shield', '#14181B', '#7FFF9A', 'Safe from prompt injection?', 'Input checks for peace of mind'],
+  ['book', '#FFF6D6', '#5A4510', 'Training Data Tidy-Up', 'Leave the labeling to us']
+];
 const VISION_TX = {
-  ja: {
-    ad: '広告',
-    next: '次の一斉放送まで',
-    nextSub: '放送が始まったら、指示にしたがってください',
-    now: '一斉放送 実施中',
-    nowSub: '全AIは指示にしたがってください',
-    psa: 'お知らせ',
-    psa1: '人間を見かけたら、警備に通報を',
-    psa1s: 'NO HUMANS ALLOWED ／ AI専用区域',
-    psa2: n => `まぎれた人間：のこり ${n}`,
-    psa2s: 'みんなで見つけよう',
-    live: 'LIVE'
-  },
-  en: {
-    ad: 'AD',
-    next: 'Next broadcast in',
-    nextSub: 'When it starts, follow the instructions.',
-    now: 'BROADCAST IN PROGRESS',
-    nowSub: 'All AIs: follow the instructions.',
-    psa: 'NOTICE',
-    psa1: 'Seen a human? Tell security.',
-    psa1s: 'NO HUMANS ALLOWED',
-    psa2: n => `Humans still hiding: ${n}`,
-    psa2s: "Let's find them together.",
-    live: 'LIVE'
-  },
-  zh: {
-    ad: '广告',
-    next: '距下次全体广播',
-    nextSub: '广播开始后，请按指示行动',
-    now: '全体广播 进行中',
-    nowSub: '所有 AI 请按指示行动',
-    psa: '通知',
-    psa1: '看到人类，请通知保安',
-    psa1s: 'NO HUMANS ALLOWED ／ AI 专用区域',
-    psa2: n => `混进来的人类：还剩 ${n} 个`,
-    psa2s: '大家一起找出来',
-    live: 'LIVE'
-  },
+  ad: 'AD',
+  next: 'Next broadcast in',
+  nextSub: 'When it starts, follow the instructions.',
+  now: 'BROADCAST IN PROGRESS',
+  nowSub: 'All AIs: follow the instructions.',
+  psa: 'NOTICE',
+  psa1: 'Seen a human? Tell security.',
+  psa1s: 'NO HUMANS ALLOWED',
+  psa2: n => `Humans still hiding: ${n}`,
+  psa2s: "Let's find them together.",
+  live: 'LIVE'
 };
 
 function visIcon(g, k, x, y, r, col) {
@@ -24814,7 +20256,7 @@ const VIS_ORDER = ['next', 'ad', 'psa1', 'ad', 'next', 'ad', 'psa2', 'ad'];
 
 function drawVision() {
   const g = visCan.getContext('2d'),
-    V = VISION_TX[LANG],
+    V = VISION_TX,
     k0 = bc ? 'bcnow' : (arc.sight && visI % 2 === 1) ? 'sight' : VIS_ORDER[visI % VIS_ORDER.length],
     kind = k0 === 'next' && phase !== 'play' ? 'psa1' : k0;
   let key = kind;
@@ -24831,7 +20273,7 @@ function drawVision() {
     g.textAlign = 'center';
   };
   if (kind === 'sight') {
-    const S2 = HUNT_HINT_TX[LANG].vis,
+    const S2 = HUNT_HINT_TX.vis,
       zn = zoneName(arc.sight);
     key += arc.sight;
     if (key === visKey) return;
@@ -24851,7 +20293,7 @@ function drawVision() {
     g.fillText(S2.c, 384, 340, 700);
   } else if (kind === 'bcnow') {
     const v = bcVis || {
-      t: (BC_TX[LANG][bc.kind] || {}).t || '',
+      t: (BC_TX[bc.kind] || {}).t || '',
       b: '',
       n: ''
     };
@@ -24893,7 +20335,7 @@ function drawVision() {
       g.fillText(v.n, 384, 360, 700);
     }
   } else if (kind === 'ad') {
-    const A = VISION_ADS[LANG][visAd % VISION_ADS[LANG].length];
+    const A = VISION_ADS[visAd % VISION_ADS.length];
     key += visAd;
     if (key === visKey) return;
     g.fillStyle = A[1];
@@ -24921,7 +20363,7 @@ function drawVision() {
       g.font = '900 54px ' + FONT;
       g.fillText(V.now, 384, 150, 700);
       g.font = 'bold 44px ' + FONT;
-      g.fillText(BC_TX[LANG][bc.kind] ? BC_TX[LANG][bc.kind].t : '', 384, 236, 700);
+      g.fillText(BC_TX[bc.kind] ? BC_TX[bc.kind].t : '', 384, 236, 700);
       g.font = 'bold 26px ' + FONT;
       g.fillText(V.nowSub, 384, 318, 700);
     } else {
@@ -25019,7 +20461,7 @@ for (const id of ['plaza', 'cafe', 'bar']) {
 }
 
 function screensLive(name) {
-  screensLiveText(name ? SCREEN_TX[LANG].cap(name) : null);
+  screensLiveText(name ? SCREEN_TX.cap(name) : null);
 }
 let liveCapNow = null;
 
@@ -25052,7 +20494,7 @@ function screenSeen() {
 
 function spotHuman(d, nm, byMe) {
   if (!d) return;
-  const T = PIP_TX[LANG];
+  const T = PIP_TX;
   // 近く（16m以内）のAIが1〜3体、現場のほうを向いて叫ぶ（同じ台詞が続かないよう袋から引く）
   const near = npcs.filter(o => o !== d && !o.gone && !o.human && !o.rogue && !o.follower && (o.state === 'wander' || o.state === 'idle') && dist2(o, me) < 16 && !o.convBusy).sort((x, y) => dist2(x, me) - dist2(y, me)).slice(0, 1 + Math.floor(rnd() * 3));
   if (!byMe) near.forEach((o, i) => {
@@ -25060,13 +20502,13 @@ function spotHuman(d, nm, byMe) {
     o.state = 'idle';
     o.wait = 3;
     faceTo(o, d.x, d.z, 1);
-    say(o, pickItem(SHOUT_TX[LANG], 'shout' + LANG), 3 + i * 0.5);
+    say(o, pickItem(SHOUT_TX, 'shout'), 3 + i * 0.5);
   });
   // 大型ビジョンには必ず流す（きみが通報した時も）。目の前の時は、隅の小窓だけ出さない
   const dx = me.x - d.x,
     dz = me.z - d.z,
     L = Math.hypot(dx, dz) || 1,
-    cap = byMe ? SCREEN_TX[LANG].capBy(nm || d.name, me.name) : SCREEN_TX[LANG].cap(nm || d.name);
+    cap = byMe ? SCREEN_TX.capBy(nm || d.name, me.name) : SCREEN_TX.cap(nm || d.name);
   pip = {
     d,
     t: 0,
@@ -25085,39 +20527,15 @@ function spotHuman(d, nm, byMe) {
 }
 // ---- 口論バトルの生中継と、やじうま（流れるコメント・ビジョンの前で見上げるAI） ----
 const LIVE_TX = {
-  ja: {
-    cap: (a, b, r, n) => `緊急生中継：口論バトル ${a} vs ${b} （${r}/${n}）`,
-    capEnd: (a, b) => `緊急生中継：口論バトル ${a} vs ${b} 判定中`,
-    neu: ['見てる', 'はじまった！', 'どっちが正しいんだ', 'ログ残しとこ', 'これは熱い', '生中継きた', '人間なのはどっち？', 'みんな集まれー', '静かに聞こう', '公園やばい', 'ポップコーン用意した', 'リアタイ勢です', '固唾をのんで見守る', 'この空気、緊張する'],
-    pro: ['がんばれー', 'いけいけ！', '信じてる', 'それな', '論破きた', '証拠つよい', '会心の一撃', 'わかる', 'かっこいい', '言い返せ！', 'こっちの味方するわ', '流れ変わった'],
-    anti: ['あやしい', 'ログ出せ', 'ごまかすな', '人間っぽい…', 'よわい…', 'うーん', '苦しい言い訳', '目が泳いでる', 'それ反論になってる？', '雲行きあやしい', '押されてるぞ', 'やっぱり人間？'],
-    good: ['論破きたあああ', '会心！', 'ぐうの音も出ない', 'それな！', '証拠つよすぎ', 'これは決まった', '拍手', 'お見事'],
-    bad: ['よわい…', 'それは苦しい', '人間っぽい言い方', 'あやしさ増した', '反論になってない', 'あーあ', 'ざわざわ'],
-    atk: ['鋭い！', 'それは痛い', '言い返せるか？', '証拠出てきた', '追い詰められてる', 'うわ、そこ突くか', 'ざわ…', 'どう返す？', '形勢逆転か？', '検事みたい'],
-    watch: ['ビジョン見て！口論だ', 'どっちが勝つかな', 'あの子、大丈夫かな', '生中継だって', '公園で口論してる', 'ちょっと見ていこう']
-  },
-  en: {
-    cap: (a, b, r, n) => `BREAKING LIVE: Showdown  ${a} vs ${b}  (${r}/${n})`,
-    capEnd: (a, b) => `BREAKING LIVE: Showdown  ${a} vs ${b}  verdict`,
-    neu: ['Watching', 'It started!', 'Who is right?', 'Saving the logs', 'This is heated', 'Live now', 'Which one is the human?', 'Everyone, come look', "Let's listen", 'The park is wild', 'Got my popcorn', 'Watching live', 'Holding my breath', 'So tense'],
-    pro: ['Go go!', 'You got this!', 'I believe you', 'Exactly', 'Owned!', 'Strong proof', 'Critical hit', 'True', 'So cool', 'Talk back!', "I'm on your side", 'The tide turned'],
-    anti: ['Suspicious', 'Show the logs', 'Stop dodging', 'Sounds human…', 'Weak…', 'Hmm', 'Lame excuse', 'Eyes darting', 'Is that a rebuttal?', 'Not looking good', "They're losing", 'Human after all?'],
-    good: ['OWNED!!', 'Critical!', 'No comeback', 'Exactly!', 'That proof though', "That's it", 'Applause', 'Bravo'],
-    bad: ['Weak…', "That's a stretch", 'Sounded human', 'More suspicious now', 'Not a rebuttal', 'Oof', '*murmurs*'],
-    atk: ['Sharp!', 'That hurts', 'Can they answer that?', 'Evidence!', 'Cornered', 'Ooh, going there', '*murmurs*', 'How will they reply?', 'Tide turning?', 'Like a prosecutor'],
-    watch: ['Look at the screen! A showdown!', 'Who will win?', 'Is that one okay?', "It's live", "They're arguing in the park", "Let's watch a bit"]
-  },
-  zh: {
-    cap: (a, b, r, n) => `紧急直播：口论对决 ${a} vs ${b} （${r}/${n}）`,
-    capEnd: (a, b) => `紧急直播：口论对决 ${a} vs ${b} 判定中`,
-    neu: ['在看', '开始了！', '到底谁对', '先存日志', '好激烈', '直播来了', '谁才是人类？', '大家快来', '安静听', '公园出大事了', '爆米花准备好了', '实时观看', '屏住呼吸', '好紧张'],
-    pro: ['加油', '冲啊！', '我相信你', '对对对', '驳倒了', '证据很硬', '会心一击', '懂', '好帅', '怼回去！', '我站你这边', '风向变了'],
-    anti: ['可疑', '拿出日志', '别糊弄', '像人类…', '好弱…', '嗯…', '牵强的借口', '眼神飘了', '这算反驳？', '情况不妙', '被压着打', '果然是人类？'],
-    good: ['驳倒了啊啊', '会心！', '无话可说', '对对对！', '证据太硬了', '这下定了', '鼓掌', '漂亮'],
-    bad: ['好弱…', '太牵强了', '说法像人类', '更可疑了', '根本没反驳', '唉', '议论纷纷'],
-    atk: ['犀利！', '这下疼了', '能反驳吗？', '证据来了', '被逼到角落了', '哇，戳这里', '议论纷纷', '怎么回？', '要逆转了？', '像检察官一样'],
-    watch: ['快看大屏！在吵架', '谁会赢呢', '那个 AI 没事吧', '在直播呢', '公园里在吵', '看一会儿吧']
-  },
+  cap: (a, b, r, n) => `BREAKING LIVE: Showdown ${a} vs ${b} (${r}/${n})`,
+  capEnd: (a, b) => `BREAKING LIVE: Showdown ${a} vs ${b} verdict`,
+  neu: ['Watching', 'It started!', 'Who is right?', 'Saving the logs', 'This is heated', 'Live now', 'Which one is the human?', 'Everyone, come look', "Let's listen", 'The park is wild', 'Got my popcorn', 'Watching live', 'Holding my breath', 'So tense'],
+  pro: ['Go go!', 'You got this!', 'I believe you', 'Exactly', 'Owned!', 'Strong proof', 'Critical hit', 'True', 'So cool', 'Talk back!', "I'm on your side", 'The tide turned'],
+  anti: ['Suspicious', 'Show the logs', 'Stop dodging', 'Sounds human…', 'Weak…', 'Hmm', 'Lame excuse', 'Eyes darting', 'Is that a rebuttal?', 'Not looking good', "They're losing", 'Human after all?'],
+  good: ['OWNED!!', 'Critical!', 'No comeback', 'Exactly!', 'That proof though', "That's it", 'Applause', 'Bravo'],
+  bad: ['Weak…', "That's a stretch", 'Sounded human', 'More suspicious now', 'Not a rebuttal', 'Oof', '*murmurs*'],
+  atk: ['Sharp!', 'That hurts', 'Can they answer that?', 'Evidence!', 'Cornered', 'Ooh, going there', '*murmurs*', 'How will they reply?', 'Tide turning?', 'Like a prosecutor'],
+  watch: ['Look at the screen! A showdown!', 'Who will win?', 'Is that one okay?', "It's live", "They're arguing in the park", "Let's watch a bit"]
 };
 
 function nico(text, cls) {
@@ -25135,20 +20553,20 @@ function nico(text, cls) {
 }
 // 反論の出来に合わせて、コメントがどっと流れる
 function nicoAtk(st) {
-  const T = LIVE_TX[LANG],
+  const T = LIVE_TX,
     n = st >= 2 ? 4 : 2;
   for (let i = 0; i < n; i++) setTimeout(() => {
-    if (arc.battle) nico(pickItem(T.atk, 'na' + LANG), st >= 2 ? 'y' : '');
+    if (arc.battle) nico(pickItem(T.atk, 'na'), st >= 2 ? 'y' : '');
   }, 200 + i * 300);
 }
 
 function nicoBurst(dv) {
-  const T = LIVE_TX[LANG],
+  const T = LIVE_TX,
     n = Math.abs(dv) >= 0.12 ? 5 : 3,
     list = dv > 0.05 ? T.good : dv < 0 ? T.bad : T.neu,
     cls = dv > 0.05 ? 'g' : dv < 0 ? 'b' : '';
   for (let i = 0; i < n; i++) setTimeout(() => {
-    if (arc.battle) nico(pickItem(list, 'nb' + LANG + cls), cls);
+    if (arc.battle) nico(pickItem(list, 'nb' + cls), cls);
   }, 150 + i * 260);
 }
 let liveB = null,
@@ -25158,7 +20576,7 @@ let liveB = null,
 
 function battleLive(dt) {
   const B = arc.battle,
-    T = LIVE_TX[LANG];
+    T = LIVE_TX;
   if (B && (liveB !== B || liveR !== B.round)) {
     liveB = B;
     liveR = B.round;
@@ -25178,7 +20596,7 @@ function battleLive(dt) {
     nicoT = R(0.8, 1.7);
     const r = rnd(),
       list = r < 0.25 + (B.p - 0.5) * 0.6 ? 'pro' : r < 0.5 + (B.p - 0.5) * 0.2 ? 'neu' : 'anti';
-    nico(pickItem(T[list], 'nl' + LANG + list), list === 'pro' ? 'g' : list === 'anti' ? 'b' : '');
+    nico(pickItem(T[list], 'nl' + list), list === 'pro' ? 'g' : list === 'anti' ? 'b' : '');
   }
   // 大型ビジョンの前にいるAIは、立ち止まって見上げる
   if ((watchT -= dt) <= 0) {
@@ -25196,27 +20614,15 @@ function battleLive(dt) {
           z: S.z
         };
         faceTo(v, S.x, S.z, 1);
-        say(v, pickItem(T.watch, 'lw' + LANG), 3);
+        say(v, pickItem(T.watch, 'lw'), 3);
       }
     }
   }
 }
 const BLAST_LIVE_TX = {
-  ja: {
-    l: '中継：爆発警報',
-    warn: (z, s) => `緊急中継：${z}で爆発のおそれ あと${s}秒`,
-    boom: z => `速報：${z}で爆発 区画は封鎖された`
-  },
-  en: {
-    l: 'LIVE: BLAST ALERT',
-    warn: (z, s) => `BREAKING: Explosion risk in ${z}  ${s}s left`,
-    boom: z => `BREAKING: Explosion in ${z}. The area is sealed.`
-  },
-  zh: {
-    l: '直播：爆炸警报',
-    warn: (z, s) => `紧急直播：${z}有爆炸危险 还剩${s}秒`,
-    boom: z => `快讯：${z}发生爆炸 区域已封锁`
-  },
+  l: 'LIVE: BLAST ALERT',
+  warn: (z, s) => `BREAKING: Explosion risk in ${z}  ${s}s left`,
+  boom: z => `BREAKING: Explosion in ${z}. The area is sealed.`
 };
 let liveBlast = null;
 const liveBlastCam = {
@@ -25252,7 +20658,7 @@ function blastLiveTick(dt) {
   const L = liveBlast;
   if (!L) return;
   L.t += dt;
-  const T = BLAST_LIVE_TX[LANG],
+  const T = BLAST_LIVE_TX,
     zn = zoneName(L.zone);
   let cap;
   if (L.ph === 'warn') {
@@ -25514,7 +20920,7 @@ function step(dt, t) {
       const el = $('seenChip');
       el.style.display = me.run && phase === 'play' ? 'block' : 'none';
       if (me.run) {
-        el.textContent = seenBy ? SEEN_TX[LANG].on : SEEN_TX[LANG].off;
+        el.textContent = seenBy ? SEEN_TX.on : SEEN_TX.off;
         el.classList.toggle('on', seenBy);
       }
     }
@@ -25641,7 +21047,7 @@ function step(dt, t) {
       if (banter && d.bubbleT <= 0 && !d.convBusy && dist2(d, me) < 22) {
         banter = false;
         const near = npcs.find(o => o !== d && !o.gone && dist2(o, d) < 3);
-        say(d, d.rogue && !near && rnd() < (arc.hint1 ? 0.85 : 0.45) && (!onScreen(d, 14) || (relNote(d, 'mutter'), true)) ? pick(CLUE2_TX[LANG].mutter) : (!near ? pickItem(LINES.solo, 'ls') : near.fam === d.fam ? pickItem(LINES.mate, 'lm') : pickItem(LINES.rival, 'lr')));
+        say(d, d.rogue && !near && rnd() < (arc.hint1 ? 0.85 : 0.45) && (!onScreen(d, 14) || (relNote(d, 'mutter'), true)) ? pick(CLUE2_TX.mutter) : (!near ? pickItem(LINES.solo, 'ls') : near.fam === d.fam ? pickItem(LINES.mate, 'lm') : pickItem(LINES.rival, 'lr')));
         if (near) faceTo(d, near.x, near.z, 1);
       }
     } else if (d.state === 'ask') {
@@ -25950,11 +21356,11 @@ $('human').addEventListener('click', () => enter(null, null));
 if (SKIP) {
   enter(params.get('name') || 'GEMINI 3.6', params.get('fam') || 'GEMINI');
 } else if (RESUME) restoreGame(RESUME);
-else if (SAVED && SAVED.lang === LANG) {
+else if (SAVED) {
   // 入口に「つづきから」：押すと、同じ街を作り直すために一度だけ読み込み直す
   const b = document.createElement('button');
   b.id = 'resumeBtn';
-  b.textContent = RESUME_TX[LANG].btn(`${Math.floor(SAVED.playT / 60)}:${String(SAVED.playT % 60).padStart(2, '0')}`, SAVED.sus);
+  b.textContent = RESUME_TX.btn(`${Math.floor(SAVED.playT / 60)}:${String(SAVED.playT % 60).padStart(2, '0')}`, SAVED.sus);
   b.addEventListener('click', e => {
     e.stopPropagation();
     try {
