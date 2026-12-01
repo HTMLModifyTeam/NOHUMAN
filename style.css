@@ -5,7 +5,8 @@
   --mono: "Consolas", "Menlo", "MS Gothic", monospace
 }
 
-html, body {
+html,
+body {
   margin: 0;
   height: 100%;
   overflow: hidden;
@@ -26,7 +27,14 @@ canvas {
   outline: none
 }
 
-#dQ, .ch span, .lead, .how, #toast, #out td, #mgH, #mgMsg {
+#dQ,
+.ch span,
+.lead,
+.how,
+#toast,
+#out td,
+#mgH,
+#mgMsg {
   word-break: auto-phrase;
   line-break: strict;
   overflow-wrap: anywhere
@@ -155,6 +163,57 @@ button {
   text-align: center;
   font: 700 9px/1.2 sans-serif;
   color: #555
+}
+
+
+.careerGate {
+  font-size: 16px;
+  font-weight: 800;
+  text-align: center;
+  margin: 8px 0
+}
+
+.careerPanel {
+  margin: 12px 0 10px;
+  padding: 12px;
+  background: #F6F6F2;
+  border: 3px solid #111;
+  border-radius: 10px;
+  text-align: center;
+  font-size: 16px
+}
+
+.careerPanel b {
+  display: block;
+  font-size: 15px
+}
+
+.careerPanel strong {
+  display: block;
+  font-size: 25px;
+  margin: 4px 0
+}
+
+.careerPanel .careerUp {
+  background: #E0392B;
+  color: #fff;
+  padding: 7px;
+  border-radius: 6px
+}
+
+.careerBar {
+  display: block;
+  height: 14px;
+  border: 3px solid #111;
+  border-radius: 9px;
+  overflow: hidden;
+  margin: 5px 0
+}
+
+.careerBar i {
+  display: block;
+  height: 100%;
+  background: #8ED6E0
 }
 
 #resumeBtn {
@@ -3321,13 +3380,15 @@ Choices .tkActs {
   background: #e0392b;
   color: #fff;
 }
+
 #extraMenu #followerEspBtn[aria-pressed="true"] {
-  background:#178a5a;
-  color:#fff;
+  background: #178a5a;
+  color: #fff;
 }
+
 #extraMenu #cheatAnsBtn[aria-pressed="true"] {
-  background:#178a5a;
-  color:#fff;
+  background: #178a5a;
+  color: #fff;
 }
 
 #battle .bwin {
