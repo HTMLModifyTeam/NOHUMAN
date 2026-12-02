@@ -2060,6 +2060,7 @@ let phase = 'gate',
   outT = 0,
   outBy = null;
 
+let found = 0;
 const career = new Career(MANUAL, playT, found, playLog);
 career.gate();
 
@@ -11498,7 +11499,6 @@ function tryHelp() {
 const humanNPCs = npcs.filter(d => d.human);
 let rep = null,
   repCd = 0,
-  found = 0,
   framed = 0,
   missed = 0,
   actKind = null;
