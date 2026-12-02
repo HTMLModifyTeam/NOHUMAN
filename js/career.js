@@ -43,10 +43,11 @@ export default class Career {
   questsThisRun = 0;
   rankStart = 0;
 
-  constructor(manual, playT, found) {
+  constructor(manual, playT, found, playLog) {
     this.MANUAL = manual;
     this.playT = playT;
     this.found = found;
+    this.playLog = playLog;
   }
 
   load() {
@@ -137,7 +138,7 @@ export default class Career {
       el.append(bar, label);
     }
 
-    if (promoted) playLog('rank', { r: rank });
+    if (promoted) this.playLog('rank', { r: rank });
     return el;
   }
 

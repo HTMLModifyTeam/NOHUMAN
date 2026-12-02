@@ -2060,7 +2060,7 @@ let phase = 'gate',
   outT = 0,
   outBy = null;
 
-const career = new Career(MANUAL, playT);
+const career = new Career(MANUAL, playT, found, playLog);
 career.gate();
 
 let apprCd = 22,
