@@ -1,4 +1,3 @@
-// Existing plaza/cafe/alley translations come from AREA_TX, not copies here.
 export const CITY_TX = {
   barNeon: 'BAR 0x00',
   aiOnly: 'AI ONLY',

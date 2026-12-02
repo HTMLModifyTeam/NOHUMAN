@@ -1,6 +1,8 @@
-export const TILE = 2;
-export const SIZE = 60;
-export const LEVEL = 1.6;
+import { dist2 as distance } from '../utils/utils.js';
+
+const TILE = 2;
+const SIZE = 60;
+const LEVEL = 1.6;
 
 const COUNT = SIZE * SIZE;
 const HALF = SIZE * TILE / 2;
@@ -61,7 +63,6 @@ const rng = seed => {
 const snap = v => Math.floor(v / TILE) * TILE;
 const idAt = (x, z) => x < -HALF || z < -HALF || x >= HALF || z >= HALF ? -1 : Math.floor((z + HALF) / TILE) * SIZE + Math.floor((x + HALF) / TILE);
 const point = i => ({ x: i % SIZE * TILE - HALF + 1, z: Math.floor(i / SIZE) * TILE - HALF + 1 });
-const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 const neighbors = i => {
   const list = [];

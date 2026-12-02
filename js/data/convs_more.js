@@ -682,6 +682,7 @@ export const OPEN2 = [
     "A wrong report makes you the suspect."
   ],
 ];
+
 export const SMALL2 = [
   [
     "My context window is wide today.",

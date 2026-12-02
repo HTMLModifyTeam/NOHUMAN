@@ -1,4 +1,3 @@
-
 // AI characters (names are placeholders; changing this one spot will update them everywhere)
 export const FAM = {
   GPT: '#19A97B',

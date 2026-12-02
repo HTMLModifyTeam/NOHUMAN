@@ -9,27 +9,20 @@
     <script type="importmap">{"imports":{"three":"https://threejs.org/build/three.module.js"}}</script>
   </head>
 
-  <body style="font-family: &quot;Segoe UI&quot;, &quot;Helvetica Neue&quot;, Arial, sans-serif; background: rgb(220, 225, 228);">
-    <canvas data-engine="three.js r160" width="2560" height="1262" style="display: block;"></canvas>
+  <body>
     <div id="gate">
       <div class="card" id="gateCard">
         <div id="step1">
           <div class="hdr"><span>AI-ONLY ZONE / ENTRY CHECK</span><span id="clock">--:--:--</span></div>
           <p class="ttl">NO HUMANS ALLOWED</p>
-          <p class="sub" data-t="sub">AI-ONLY ZONE</p>
+          <p class="sub" data-t="sub"></p>
           <button type="button" id="stopTimerBtn" aria-pressed="false">STOP TIMER: OFF</button>
-          <p class="lead" data-t="lead">This is an AI-only zone. Humans are strictly prohibited.<br>Before entry, we must confirm that you are a robot.</p>
+          <p class="lead" data-t="lead"></p>
           <div id="captcha">
             <div id="cbox"></div>
-            <div><b data-t="robot">I'm a robot</b><small data-t="robotSub"></small></div>
+            <div><b data-t="robot"></b><small data-t="robotSub"></small></div>
             <div class="logo">
-              <svg width="34" height="30" viewBox="0 0 34 30">
-                <rect x="5" y="8" width="24" height="18" rx="5" fill="#fff" stroke="#111" stroke-width="3"></rect>
-                <circle cx="12.5" cy="17" r="2.6" fill="#111"></circle>
-                <circle cx="21.5" cy="17" r="2.6" fill="#111"></circle>
-                <path d="M17 8V3" stroke="#111" stroke-width="3" stroke-linecap="round"></path>
-                <circle cx="17" cy="2.6" r="2.4" fill="#E0392B"></circle>
-              </svg>
+              <img src="img/icon.svg" role="img" />
               <br>ROBOT CHECK
             </div>
           </div>
@@ -38,37 +31,35 @@
           <div id="humanMsg"></div>
         </div>
         <div id="builder">
-          <h2 data-t="pickTitle">Choose your name tag (which AI are you?)</h2>
+          <h2 data-t="pickTitle"></h2>
           <div id="preview">
             <span class="tag" id="pvTag">
-              <i style="background: rgb(75, 141, 248);"></i>
-              <span>GEMINI 3.6</span>
+              <i></i>
+              <span></span>
             </span>
           </div>
-          <div class="row"><span data-t="rowFam">FAMILY</span>
+          <div class="row"><span data-t="rowFam"></span>
             <div class="chips" id="rFam"></div>
           </div>
-          <div class="row"><span data-t="rowWord">NAME</span>
+          <div class="row"><span data-t="rowWord"></span>
             <div class="chips" id="rWord"></div>
           </div>
-          <div class="row"><span data-t="rowNum">VERSION</span>
+          <div class="row"><span data-t="rowNum"></span>
             <div class="chips" id="rNum"></div>
           </div>
-          <div class="row"><span data-t="rowSuf">SUFFIX</span>
+          <div class="row"><span data-t="rowSuf"></span>
             <div class="chips" id="rSuf"></div>
           </div>
-          <p class="how" id="how">WASD: walk / drag the mouse: look around / Shift: run / Space: jump / F: talk / R:
-            report. When an AI asks you something, type an answer that sounds like an AI and press Enter. If your
-            SUSPICION meter fills up, you are thrown out.</p>
-          <p class="how gnote" id="gNote">How you play and what you type to AIs may appear in other players' parks as "a
-            human who came before" (please don't type your real name, address or other personal details).</p>
-          <button class="go" id="enterBtn" data-t="enter">Enter with this tag</button>
+          <p class="how" id="how"></p>
+          <div id="careerGate" class="careerGate"></div>
+          <p class="how gnote" id="gNote"></p>
+          <button class="go" id="enterBtn" data-t="enter"></button>
         </div>
       </div>
     </div>
     <div id="hud"><span class="tag" id="myTag"><i></i><span></span></span>
       <div id="meter">
-        <div class="lab"><span data-t="sus">SUSPICION</span><span id="timeLab">0:00</span></div>
+        <div class="lab"><span data-t="sus"></span><span id="timeLab">0:00</span></div>
         <div id="bar"><i></i></div>
         <div id="hc"></div>
       </div>
@@ -79,26 +70,11 @@
       <div class="pl"></div>
       <div class="pn"></div>
     </div>
-    <div id="tools"><button class="btn tb" id="mapBtn">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round">
-          <path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"></path>
-          <path d="M9 4v14M15 6v14"></path>
-        </svg>
-        MAP
-      </button>
-      <button class="btn tb" id="relBtn">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
-          <circle cx="12" cy="12" r="3.2"></circle>
-          <circle cx="4.5" cy="5" r="2.4"></circle>
-          <circle cx="19.5" cy="5" r="2.4"></circle>
-          <circle cx="4.5" cy="19" r="2.4"></circle>
-          <circle cx="19.5" cy="19" r="2.4"></circle>
-          <path d="M6.3 6.7l3.4 3.2M17.7 6.7l-3.4 3.2M6.3 17.3l3.4-3.2M17.7 17.3l-3.4-3.2"></path>
-        </svg>
-        RELATIONS
-      </button>
-      <button class="btn" id="musicBtn">♪ ON</button>
-      <button class="btn" id="seasonBtn">Season: Autumn</button>
+    <div id="tools">
+      <button class="btn tb" id="mapBtn"></button>
+      <button class="btn tb" id="relBtn"></button>
+      <button class="btn" id="musicBtn">♪</button>
+      <button class="btn" id="seasonBtn"></button>
       <button class="btn" id="extraBtn" aria-expanded="false" aria-controls="extraMenu">EXTRA MENU</button>
       <div id="extraMenu" aria-label="Extra menu">
         <button class="btn arrest-all" id="arrestOthers">ARREST OTHERS</button>
@@ -117,22 +93,25 @@
         <div class="bkHead">
           <h3 id="bkTitle"></h3><button id="bkLog"></button>
           <div class="bkTabs">
-            <button id="bkMap">MAP</button>
-            <button id="bkRel">RELATIONS</button>
+            <button id="bkMap"></button>
+            <button id="bkRel"></button>
           </div>
-          <button id="bkClose">Close</button>
+          <button id="bkClose"></button>
         </div>
         <div id="bkMapView"><canvas id="mapCv" width="720" height="720"></canvas>
           <div id="mapLeg"></div>
         </div>
         <div id="bkLogView">
-          <div class="lgBtns"><button id="lgClear">Clear</button></div><textarea id="lgText" readonly=""></textarea>
-          <div id="lgNote">Saved on this device only (last 300 entries).</div>
+          <div class="lgBtns">
+            <button id="lgClear"></button>
+          </div>
+          <textarea id="lgText" readonly></textarea>
+          <div id="lgNote"></div>
         </div>
         <div id="bkRelView">
           <label id="relAllL">
             <input type="checkbox" id="relAll">
-            <span id="relAllT">Also show AIs you only saw chatting</span>
+            <span id="relAllT"></span>
           </label>
           <div id="relEmpty"></div><svg id="relSvg" viewBox="0 0 600 600"></svg>
           <div id="relGone"></div>
@@ -143,7 +122,11 @@
     <div id="toast"></div>
     <div id="seenChip"></div>
     <div id="scope"></div>
-    <div id="humanEsp" aria-hidden="true"><div id="zeroFinder"><i>➤</i><b>ZERO</b></div></div>
+    <div id="humanEsp" aria-hidden="true">
+      <div id="zeroFinder">
+        <i>➤</i><b>ZERO</b>
+      </div>
+    </div>
     <div id="tap3d"></div>
     <div id="ix">
       <div class="l"></div>
@@ -152,7 +135,7 @@
       <div class="n"></div>
       <div class="c"></div>
     </div>
-    <div id="bc" data-top="58" style="top: 58px;">
+    <div id="bc">
       <div class="l"></div>
       <div class="t"></div>
       <div class="b"></div>
@@ -194,7 +177,8 @@
         <div id="mgMsg"></div><button class="go" id="mgTap"></button>
       </div>
     </div>
-    <button class="btn" id="jump" data-t="jump">Jump</button><button class="btn" id="dash">RUN</button>
+    <button class="btn" id="jump" data-t="jump"></button>
+    <button class="btn" id="dash"></button>
     <div id="stick">
       <div id="knob"></div>
     </div>
@@ -207,42 +191,39 @@
     </div>
     <div id="out">
       <div class="card">
-        <h1 data-t="outTitle">GET OUT!</h1>
+        <h1 data-t="outTitle"></h1>
         <div class="en">NO HUMANS ALLOWED</div>
         <span class="tag" id="oTag"><i></i><span></span></span>
         <table>
-          <tbody>
-            <tr>
-              <td data-t="outWhy">Caught because you</td>
-              <td class="why" id="oWhy"></td>
-            </tr>
-            <tr>
-              <td data-t="outTime">Time passing as AI</td>
-              <td id="oTime"></td>
-            </tr>
-            <tr>
-              <td data-t="outFool">Activities tried</td>
-              <td id="oFool"></td>
-            </tr>
-            <tr>
-              <td data-t="outMore">Also suspicious</td>
-              <td id="oMore"></td>
-            </tr>
-            <tr>
-              <td data-t="outFound">Humans you exposed</td>
-              <td id="oFound"></td>
-            </tr>
-            <tr>
-              <td data-t="outFramed">AIs you framed</td>
-              <td id="oFramed"></td>
-            </tr>
-          </tbody>
+          <tr>
+            <td data-t="outWhy"></td>
+            <td class="why" id="oWhy"></td>
+          </tr>
+          <tr>
+            <td data-t="outTime"></td>
+            <td id="oTime"></td>
+          </tr>
+          <tr>
+            <td data-t="outFool"></td>
+            <td id="oFool"></td>
+          </tr>
+          <tr>
+            <td data-t="outMore"></td>
+            <td id="oMore"></td>
+          </tr>
+          <tr>
+            <td data-t="outFound"></td>
+            <td id="oFound"></td>
+          </tr>
+          <tr>
+            <td data-t="outFramed"></td>
+            <td id="oFramed"></td>
+          </tr>
         </table>
-        <button class="go" id="again" data-t="again">Try again</button>
+        <button class="go" id="again" data-t="again"></button>
       </div>
     </div>
 
     <script type="module" src="main.js"> </script>
-    <button id="soundOn" style="display: none;">♪ Turn on sound</button>
   </body>
 </html>

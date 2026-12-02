@@ -1,4 +1,7 @@
-import { dressCity, bakeCity } from './city_dress.js';
+import * as THREE from 'three';
+import { CITY_TX as CTX } from '../data/city_tx.js';
+import { AREA_TX as TXA } from '../data/tx.js';
+import { bakeCity, dressCity } from './city_dress.js';
 
 const GRID = 60;
 const CELL_COUNT = GRID * GRID;
@@ -31,7 +34,7 @@ const cellCenter = i => [i % GRID * TILE - HALF_SPAN + 1, Math.floor(i / GRID) *
 
 export function buildCity(city, H) {
   const originalChildren = new Set(H.sceneGeo.children);
-  const { THREE, sceneGeo, box, cyl, mat, board, boardTexture, TXA, CTX } = H;
+  const { sceneGeo, box, cyl, mat, board, boardTexture } = H;
   const C = COLORS;
   const B = box;
   const jets = [];
@@ -468,7 +471,7 @@ export function buildCity(city, H) {
     r.far.traverse(o => animated.add(o));
   }
   const seasonal = new Set((H.crowns ?? []).map(c => c.m));
-  bakeCity(THREE, sceneGeo, originalChildren, o => animated.has(o) || seasonal.has(o.material));
+  bakeCity(sceneGeo, originalChildren, o => animated.has(o) || seasonal.has(o.material));
 
   return {
     update(camera, t) {
@@ -483,7 +486,7 @@ export function buildCity(city, H) {
   };
 }
 
-export function createCityBatcher(THREE, scene) {
+export function createCityBatcher(scene) {
   const groups = new Map();
   const known = new WeakSet();
   const signatures = new WeakMap();

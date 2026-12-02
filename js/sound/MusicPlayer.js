@@ -26,9 +26,7 @@ export default class MusicPlayer {
   loadPreference() {
     try {
       return this.store.get(MUSIC_STORE_KEY) !== 'off';
-    } catch {
-      return true;
-    }
+    } catch { return true; }
   }
 
   savePreference() {
