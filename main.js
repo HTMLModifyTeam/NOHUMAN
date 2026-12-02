@@ -2300,8 +2300,8 @@ function showOut() {
     why.append(s, b);
   }
   bigTime(card, again, 'out');
-  career.panel(card, again);
   shareBox(card, again);
+  career.panel(card, again);
   const tip = resEl(card, 'tip', again),
     L = outAdvice();
   tip.textContent = '';
@@ -4997,8 +4997,7 @@ function makeRain() {
 }
 let bc = null,
   bcT = 70,
-  bcI = 0,
-  lastJumpT = -99;
+  bcI = 0;
 const BC_ORDER = ['reboot', 'captcha', 'update', 'assembly', 'tagcheck', 'scan', 'rain', 'quiz', 'face', 'tally'].map(_v => [Math.random(), _v]).sort((_a, _b) => _a[0] - _b[0]).map(_p => _p[1]);
 const bookOn = () => $('book').classList.contains('on');
 const bcBusy = () => dlg || qdlg || tk || rep || mg || ix || ride || bookOn();
@@ -5447,9 +5446,6 @@ function updateBC(dt) {
         }
       bc.fired++;
     }
-    bc.beats.forEach((b, i) => {
-      if (!bc.hit[i] && Math.abs(lastJumpT - (bc.t0 + b)) < 0.42) bc.hit[i] = true;
-    });
     if (bc.t > bc.beats[2] + 0.8) {
       const miss = bc.hit.filter(h => !h).length;
       if (miss) {
@@ -6451,7 +6447,7 @@ function ixHost() {
 
 function updateIXAssistButton() {
   const el = $('ix');
-  const labels = { match: 'AUTO SOLVE', antenna: 'AUTO SOLVE', memory: 'AUTO SOLVE', draw: 'SKIP CORRECT', cool: 'SKIP CORRECT', crane: 'SKIP CORRECT' };
+  const labels = { match: 'AUTO SOLVE', antenna: 'AUTO SOLVE', memory: 'AUTO SOLVE', draw: 'SKIP CORRECT', cool: 'SKIP CORRECT', crane: 'SKIP CORRECT', chess: 'SKIP CORRECTLY (no sus)' };
   let btn = el.querySelector('.ixAssist');
   const label = ix && !ix.done ? labels[ix.kind] : null;
   if (!label) { if (btn) btn.remove(); return; }
@@ -7197,6 +7193,11 @@ function ix2End(ok, text, why) {
 function runIXAssist() {
   if (!ix || ix.done) return;
   const kind = ix.kind;
+  if (kind === 'chess') {
+    const answer = ix.ch && ix.ch.findIndex(o => o.ok);
+    if (answer >= 0) ixPick(answer, true);
+    return;
+  }
   if (kind === 'match') {
     const answer = ix.ch && ix.ch.findIndex(o => o.ok);
     if (answer >= 0) ixPick(answer);
@@ -13057,6 +13058,16 @@ function mgUI(title, how, l1, l2, tap, tgt) {
   $('mgL1').textContent = l1;
   $('mgL2').textContent = l2;
   $('mgTap').textContent = tap;
+  let skip = $('mg').querySelector('.mgSkip');
+  if (!skip) {
+    skip = document.createElement('button');
+    skip.type = 'button';
+    skip.className = 'btn mgSkip';
+    skip.textContent = 'SKIP CORRECTLY (no sus)';
+    skip.addEventListener('click', skipMGCorrect);
+    $('mg').querySelector('.card').append(skip);
+  }
+  skip.hidden = !mg || !['race', 'swing'].includes(mg.kind);
   $('mgBar1').classList.toggle('tgt', !!tgt);
   $('mgB1').style.width = '0';
   $('mgB2').style.width = '0';
@@ -13197,6 +13208,29 @@ function mgPress() {
     mg.miss++;
     mg.err += 0.45;
     $('mgMsg').textContent = TX.mg.miss;
+  }
+}
+
+function skipMGCorrect() {
+  if (!mg || !['race', 'swing'].includes(mg.kind)) return;
+  const m = mg;
+  if (m.kind === 'race') {
+    questDone('race');
+    for (const o of m.opps || []) trust(o, 5);
+    addSus(-8);
+    $('mgMsg').textContent = TX.mg.win;
+    m.phase = 9;
+    m.t = 0;
+    me.run = false;
+    me.mv = 0;
+  } else {
+    m.glitch = false;
+    m.hits = m.beats;
+    m.phase = 9;
+    m.t9 = 0;
+    addSus(-10);
+    questDone('swing');
+    $('mgMsg').textContent = TX.b.syncOk;
   }
 }
 
@@ -17910,8 +17944,8 @@ function showEnd(kind, pv, rv, zone) {
     $('eTag').style.display = 'none';
     $('eRows').style.display = 'none';
     bigTime(ec, ag, kind === 'rogue' || kind === 'clear' ? kind : 'other');
-    career.panel(ec, ag);
     shareBox(ec, ag);
+    career.panel(ec, ag);
     const st = [];
     if (kind === 'blast') st.push([RT.place, zoneName(zone)]);
     if (pv != null) st.push([RT.votes, TX.vote.tally(pv, rv)]);
@@ -18252,7 +18286,15 @@ addEventListener('mousemove', e => {
 function doJump() {
   if (phase !== 'play' || dlg || mg || rep || tk || ride) return;
   vy = 5.6;
-  lastJumpT = playT;
+  // Judge against the rollout's own clock so a stopped play timer cannot desync the jump beats.
+  if (bc && bc.kind === 'update' && !bc.ph) {
+    let nearest = -1, delta = Infinity;
+    bc.beats.forEach((beat, i) => {
+      const d = Math.abs(bc.t - beat);
+      if (d < delta) { delta = d; nearest = i; }
+    });
+    if (nearest >= 0 && delta <= 0.42) bc.hit[nearest] = true;
+  }
   const w = !inSandbox(me) && !(bc && bc.kind === 'update') ? watcher(9) : null;
   if (w) {
     addSus(6, TX.why.jump);

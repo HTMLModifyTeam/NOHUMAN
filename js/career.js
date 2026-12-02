@@ -1,5 +1,7 @@
 import { $, resEl } from './utils/utils.js';
 
+const CAREER_KEY = 'career';
+
 const TEXT = Object.freeze({
   head: 'AI career',
   up: 'Promoted!',
