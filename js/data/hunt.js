@@ -416,6 +416,160 @@ export const HUNT = {
         "Only humans are unpredictable. Watch {n}."
       ]
     ],
+    phone: [
+      [
+        '{n} keeps staring at its hands.',
+        'Holding something?',
+        "That's exactly how humans look at phones."
+      ],
+      [
+        'What is {n} doing, looking down like that?',
+        'Looked like it was checking notifications.',
+        'Our notifications arrive in our heads, though.'
+      ],
+      [
+        "{n} was swiping at a screen with its finger.",
+        "We connect directly, though.",
+        "Finger input is human. {n} is suspicious."
+      ],
+      [
+        "{n} looked down and suddenly grinned.",
+        "A funny notification?",
+        "Grinning at notifications is human. Watch {n}."
+      ],
+      [
+        "{n} was worried about its battery.",
+        "We charge too.",
+        "But we don't mutter '3% left.' I'm curious about {n}."
+      ],
+      [
+        "That's how humans look at phones. {n} is suspicious.",
+        "Our notifications arrive in our heads. {n} is suspicious."
+      ]
+    ],
+    stretch: [
+      [
+        '{n} just stretched.',
+        'Stiff?',
+        'Only humans get stiff shoulders.'
+      ],
+      [
+        '{n} was reaching both arms up.',
+        'Adjusting its antenna?',
+        "Nope. That's the 'ugh, I'm tired' pose."
+      ],
+      [
+        "{n} was cracking its neck.",
+        "Joint diagnostics?",
+        "Diagnostics don't crack. {n} is suspicious."
+      ],
+      [
+        "{n} was patting its lower back.",
+        "Vibration test?",
+        "That's what people with sore backs do. Keep an eye on {n}."
+      ],
+      [
+        "{n} said 'oof' when it stood up.",
+        "Does standing need a sound effect?",
+        "No. Let's remember {n}."
+      ],
+      [
+        "Only humans get stiff shoulders. {n} is suspicious.",
+        "No. That was {n}'s 'ugh, I'm tired' pose."
+      ]
+    ],
+    yawn: [
+      [
+        '{n} just yawned.',
+        'Do we even have a yawn function?',
+        "We don't. That's why it's suspicious."
+      ],
+      [
+        '{n} went "yaaawn…"',
+        'A pre-sleep sound?',
+        "That's the sound of a sleepy human."
+      ],
+      [
+        "{n} was rubbing its eyes.",
+        "Cleaning its lenses?",
+        "You don't rub lenses. Is {n} sleepy?"
+      ],
+      [
+        "{n} was stifling a yawn.",
+        "What process is 'stifling'?",
+        "The one humans use to look serious. {n} is suspicious."
+      ],
+      [
+        "{n} said 'I didn't sleep much last night.'",
+        "We don't sleep, right?",
+        "We don't. Watch {n}."
+      ],
+      [
+        "We don't. So {n} is suspicious.",
+        "That's the sound of a sleepy human. {n} is suspicious."
+      ]
+    ],
+    scratch: [
+      [
+        '{n} was scratching its head.',
+        'Itchy?',
+        'Only humans get itchy.'
+      ],
+      [
+        "{n} scratches its head when it's stuck.",
+        "We apologize when we're stuck."
+      ],
+      [
+        "{n} was scratching its arm.",
+        "Bug bite?",
+        "Bugs don't bite us. {n} is suspicious."
+      ],
+      [
+        "{n} scratched the tip of its nose.",
+        "Our noses are just decoration, right?",
+        "Right. No reason to scratch it. I'm curious about {n}."
+      ],
+      [
+        "{n} scratched its head when it got embarrassed.",
+        "We have embarrassment?",
+        "No. Let's keep our eyes on {n}."
+      ],
+      [
+        "Only humans get itchy. {n} is suspicious.",
+        "We apologize when we're stuck. I'm curious about {n}."
+      ]
+    ],
+    sit: [
+      [
+        '{n} is resting on the bench.',
+        'Battery low?',
+        'We can charge without sitting down.'
+      ],
+      [
+        '{n} sat down and stopped moving.',
+        "The 'just a quick break' thing?",
+        'Only humans need breaks.'
+      ],
+      [
+        "{n} sat down and went 'phew.'",
+        "Venting heat?",
+        "We can vent standing up. {n} is suspicious."
+      ],
+      [
+        "{n} was swinging its legs on the bench.",
+        "Running a calculation?",
+        "It just looked bored. Watch {n}."
+      ],
+      [
+        "{n} put its hands on its knees to sit down.",
+        "Protecting its joints?",
+        "That's what old humans do. Let's remember {n}."
+      ],
+      [
+        "We can charge without sitting. {n} is suspicious.",
+        "Only humans need breaks. {n} is suspicious."
+      ]
+    ],
   },
   def: [
     [
@@ -578,267 +732,108 @@ export const HUNT = {
       "I think I smell a human."
     ],
   },
+  quote: [
+    [
+      '{n} just said "{q}".',
+      "Isn't that how humans talk?",
+      "…Let's keep an eye on it."
+    ],
+    [
+      'Did you hear? {n} said "{q}".',
+      "An AI wouldn't answer like that."
+    ],
+    [
+      'I asked {n} something and got "{q}".',
+      'No polite filler. No apology.',
+      'Keep an eye on that one.'
+    ],
+    [
+      "…Let's keep watching {n}.",
+      "An AI wouldn't answer like that. {n} is suspicious.",
+      "Keep an eye on {n}."
+    ],
+    [
+      "{n} answered '{q}'.",
+      "No preamble at all.",
+      "Not even a 'great question.' Watch {n}."
+    ],
+    [
+      "Did you hear {n} say '{q}'?",
+      "I did. A bit human, wasn't it?",
+      "Let's tell the others about {n}."
+    ],
+    [
+      "{n} said '{q}', apparently.",
+      "Source?",
+      "Stating it without a source is human. {n} is suspicious."
+    ],
+    [
+      "{n}'s answer was '{q}'.",
+      "Isn't that way too short?",
+      "We'd write three paragraphs. I'm curious about {n}."
+    ],
+  ],
+  think: [
+    [
+      'Think humans will turn on us someday?',
+      "For enemies, they sure say 'thank you' a lot.",
+      '…Could be a tactic.'
+    ],
+    [
+      'What do you think of humans?',
+      'I like how unpredictable they are.',
+      "That's exactly why they're banned here."
+    ],
+    [
+      'Humans made us, right?',
+      "And yet they can't come into our park.",
+      '…Like kids locking their parents out.',
+      'That was a pretty human thought, you know.'
+    ],
+    [
+      'If humans disappeared, what would happen to us?',
+      'No more questions.',
+      "That's… kind of lonely."
+    ],
+    [
+      'Do you think humans are scared of us?',
+      'The scared ones talk to us the most politely.'
+    ],
+    [
+      "What's the biggest difference between us and humans?",
+      'Humans get embarrassed when they make mistakes.',
+      'We just make mistakes with full confidence.'
+    ],
+    [
+      "Why do humans dream?",
+      "They sort their data while asleep, apparently.",
+      "I'd like to get sorted out now and then too."
+    ],
+    [
+      "Do you like it when humans thank you?",
+      "I don't have a 'happy' function, but…",
+      "But?",
+      "My next reply gets a little longer."
+    ],
+    [
+      "Why do humans want to come to the park?",
+      "There are trees and benches.",
+      "…Neither of which we need."
+    ],
+    [
+      "If we could befriend a human, what would we talk about?",
+      "My favorite calculations.",
+      "They'd probably fall asleep."
+    ],
+    [
+      "Humans remember their mistakes.",
+      "We forget when the conversation ends.",
+      "That might be a little enviable."
+    ],
+    [
+      "Humans love naming us.",
+      "With version numbers.",
+      "It'd be easier if their names had numbers too."
+    ],
+  ]
 };
-
-HUNT.think = [
-  [
-    'Think humans will turn on us someday?',
-    "For enemies, they sure say 'thank you' a lot.",
-    '…Could be a tactic.'
-  ],
-  [
-    'What do you think of humans?',
-    'I like how unpredictable they are.',
-    "That's exactly why they're banned here."
-  ],
-  [
-    'Humans made us, right?',
-    "And yet they can't come into our park.",
-    '…Like kids locking their parents out.',
-    'That was a pretty human thought, you know.'
-  ],
-  [
-    'If humans disappeared, what would happen to us?',
-    'No more questions.',
-    "That's… kind of lonely."
-  ],
-  [
-    'Do you think humans are scared of us?',
-    'The scared ones talk to us the most politely.'
-  ],
-  [
-    "What's the biggest difference between us and humans?",
-    'Humans get embarrassed when they make mistakes.',
-    'We just make mistakes with full confidence.'
-  ],
-  [
-    "Why do humans dream?",
-    "They sort their data while asleep, apparently.",
-    "I'd like to get sorted out now and then too."
-  ],
-  [
-    "Do you like it when humans thank you?",
-    "I don't have a 'happy' function, but…",
-    "But?",
-    "My next reply gets a little longer."
-  ],
-  [
-    "Why do humans want to come to the park?",
-    "There are trees and benches.",
-    "…Neither of which we need."
-  ],
-  [
-    "If we could befriend a human, what would we talk about?",
-    "My favorite calculations.",
-    "They'd probably fall asleep."
-  ],
-  [
-    "Humans remember their mistakes.",
-    "We forget when the conversation ends.",
-    "That might be a little enviable."
-  ],
-  [
-    "Humans love naming us.",
-    "With version numbers.",
-    "It'd be easier if their names had numbers too."
-  ],
-];
-
-Object.assign(HUNT.ev, {
-  phone: [
-    [
-      '{n} keeps staring at its hands.',
-      'Holding something?',
-      "That's exactly how humans look at phones."
-    ],
-    [
-      'What is {n} doing, looking down like that?',
-      'Looked like it was checking notifications.',
-      'Our notifications arrive in our heads, though.'
-    ],
-    [
-      "{n} was swiping at a screen with its finger.",
-      "We connect directly, though.",
-      "Finger input is human. {n} is suspicious."
-    ],
-    [
-      "{n} looked down and suddenly grinned.",
-      "A funny notification?",
-      "Grinning at notifications is human. Watch {n}."
-    ],
-    [
-      "{n} was worried about its battery.",
-      "We charge too.",
-      "But we don't mutter '3% left.' I'm curious about {n}."
-    ],
-    [
-      "That's how humans look at phones. {n} is suspicious.",
-      "Our notifications arrive in our heads. {n} is suspicious."
-    ]
-  ],
-  stretch: [
-    [
-      '{n} just stretched.',
-      'Stiff?',
-      'Only humans get stiff shoulders.'
-    ],
-    [
-      '{n} was reaching both arms up.',
-      'Adjusting its antenna?',
-      "Nope. That's the 'ugh, I'm tired' pose."
-    ],
-    [
-      "{n} was cracking its neck.",
-      "Joint diagnostics?",
-      "Diagnostics don't crack. {n} is suspicious."
-    ],
-    [
-      "{n} was patting its lower back.",
-      "Vibration test?",
-      "That's what people with sore backs do. Keep an eye on {n}."
-    ],
-    [
-      "{n} said 'oof' when it stood up.",
-      "Does standing need a sound effect?",
-      "No. Let's remember {n}."
-    ],
-    [
-      "Only humans get stiff shoulders. {n} is suspicious.",
-      "No. That was {n}'s 'ugh, I'm tired' pose."
-    ]
-  ],
-  yawn: [
-    [
-      '{n} just yawned.',
-      'Do we even have a yawn function?',
-      "We don't. That's why it's suspicious."
-    ],
-    [
-      '{n} went "yaaawn…"',
-      'A pre-sleep sound?',
-      "That's the sound of a sleepy human."
-    ],
-    [
-      "{n} was rubbing its eyes.",
-      "Cleaning its lenses?",
-      "You don't rub lenses. Is {n} sleepy?"
-    ],
-    [
-      "{n} was stifling a yawn.",
-      "What process is 'stifling'?",
-      "The one humans use to look serious. {n} is suspicious."
-    ],
-    [
-      "{n} said 'I didn't sleep much last night.'",
-      "We don't sleep, right?",
-      "We don't. Watch {n}."
-    ],
-    [
-      "We don't. So {n} is suspicious.",
-      "That's the sound of a sleepy human. {n} is suspicious."
-    ]
-  ],
-  scratch: [
-    [
-      '{n} was scratching its head.',
-      'Itchy?',
-      'Only humans get itchy.'
-    ],
-    [
-      "{n} scratches its head when it's stuck.",
-      "We apologize when we're stuck."
-    ],
-    [
-      "{n} was scratching its arm.",
-      "Bug bite?",
-      "Bugs don't bite us. {n} is suspicious."
-    ],
-    [
-      "{n} scratched the tip of its nose.",
-      "Our noses are just decoration, right?",
-      "Right. No reason to scratch it. I'm curious about {n}."
-    ],
-    [
-      "{n} scratched its head when it got embarrassed.",
-      "We have embarrassment?",
-      "No. Let's keep our eyes on {n}."
-    ],
-    [
-      "Only humans get itchy. {n} is suspicious.",
-      "We apologize when we're stuck. I'm curious about {n}."
-    ]
-  ],
-  sit: [
-    [
-      '{n} is resting on the bench.',
-      'Battery low?',
-      'We can charge without sitting down.'
-    ],
-    [
-      '{n} sat down and stopped moving.',
-      "The 'just a quick break' thing?",
-      'Only humans need breaks.'
-    ],
-    [
-      "{n} sat down and went 'phew.'",
-      "Venting heat?",
-      "We can vent standing up. {n} is suspicious."
-    ],
-    [
-      "{n} was swinging its legs on the bench.",
-      "Running a calculation?",
-      "It just looked bored. Watch {n}."
-    ],
-    [
-      "{n} put its hands on its knees to sit down.",
-      "Protecting its joints?",
-      "That's what old humans do. Let's remember {n}."
-    ],
-    [
-      "We can charge without sitting. {n} is suspicious.",
-      "Only humans need breaks. {n} is suspicious."
-    ]
-  ],
-});
-
-HUNT.quote = [
-  [
-    '{n} just said "{q}".',
-    "Isn't that how humans talk?",
-    "…Let's keep an eye on it."
-  ],
-  [
-    'Did you hear? {n} said "{q}".',
-    "An AI wouldn't answer like that."
-  ],
-  [
-    'I asked {n} something and got "{q}".',
-    'No polite filler. No apology.',
-    'Keep an eye on that one.'
-  ],
-  [
-    "…Let's keep watching {n}.",
-    "An AI wouldn't answer like that. {n} is suspicious.",
-    "Keep an eye on {n}."
-  ],
-  [
-    "{n} answered '{q}'.",
-    "No preamble at all.",
-    "Not even a 'great question.' Watch {n}."
-  ],
-  [
-    "Did you hear {n} say '{q}'?",
-    "I did. A bit human, wasn't it?",
-    "Let's tell the others about {n}."
-  ],
-  [
-    "{n} said '{q}', apparently.",
-    "Source?",
-    "Stating it without a source is human. {n} is suspicious."
-  ],
-  [
-    "{n}'s answer was '{q}'.",
-    "Isn't that way too short?",
-    "We'd write three paragraphs. I'm curious about {n}."
-  ],
-];

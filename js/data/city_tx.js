@@ -4,13 +4,6 @@ export const CITY_TX = {
   aiOnly: 'AI ONLY',
   cooling: ['COOLING ZONE', 'Keep your models cool'],
   solar: ['SOLAR ARRAY', 'Renewable intelligence'],
-  name: {
-    bar: 'BAR 0x00',
-    harbor: 'DATA PORT',
-    skydeck: 'SKYDECK',
-    server_garden: 'SERVER GARDEN',
-    street: 'AI-ONLY ZONE'
-  },
   sign: {
     bar: ['BAR 0x00', 'Fresh electrons · no spirits required'],
     harbor: ['DATA PORT', 'Packets in · humans out'],
@@ -24,10 +17,4 @@ export const CITY_TX = {
   barMenu: ['CLOCK CYCLES', 'Fresh electrons / 0 human spirits'],
   uptime: ['UPTIME', '99.999%'],
   graffiti: ['ZERO HUMANS', 'SOON.'],
-  spots: {
-    bar: 'bar counter',
-    harbor: 'data port',
-    skydeck: 'rooftop viewpoint',
-    server_garden: 'server garden'
-  },
 };

@@ -1,5 +1,4 @@
-import { CITY_TX } from './city_tx.js';
-import { pick } from '../utils/utils.js';
+import { pick } from '../utils/Random.js';
 
 export const ALL_TX = {
   rumorIntro: ["{n} told me about you. You're suspicious, apparently?", '{n} has had an eye on you.', 'Word is going around. From {n}.'],
@@ -9,7 +8,6 @@ export const ALL_TX = {
   robot: "I'm a robot",
   robotSub: '',
   human: 'Human? Click here',
-  humanNo: 'Humans are not allowed.',
   pickTitle: 'Choose your name tag (which AI are you?)',
   rowFam: 'FAMILY',
   rowWord: 'NAME',
@@ -42,6 +40,7 @@ export const ALL_TX = {
   seeWin: w => `${w} wins the seesaw battle`,
   humanChoice: "I'm human.",
   b: {
+    yawn: 'Yaaawn…',
     human: 'HUMAN!',
     out: 'GET OUT!',
     ready: 'Ready…',
@@ -56,6 +55,11 @@ export const ALL_TX = {
     heavier: 'My weights are heavier!',
     thanks: 'Thanks!',
     freeze: '…Did you freeze?',
+    caughtH: ['Busted…', 'Dang it.', 'How did you know?!', 'Wait, it\'s a misunderstanding!', 'Aw, I was having fun…', 'Just five more minutes…', 'I\'m an AI too… no?', 'Next time I\'ll do better.', 'Okay, okay, I\'m going.', 'Was it that obvious?', 'I only wanted to see it…', 'Please don\'t tell my mom.'],
+    framedAI: "I'm an AI! I really am!",
+    notHuman: 'Verified: a genuine AI.',
+    hlines: ['So sleepy…', "I'm starving…", 'Oh, a text from my mom', 'Wait, seriously?', 'My feet hurt', 'Where is the bathroom…', "Wonder what's for dinner", 'Phone battery at 3%…', "Ugh, I didn't do my homework", 'My shoulders are so stiff', 'Achoo!', "My favorite streamer goes live soon"],
+    syncOk: 'Perfect sync.'
   },
   why: {
     race: 'got in the way of the race',
@@ -67,7 +71,10 @@ export const ALL_TX = {
     flee: 'ran away when spoken to',
     self: 'said "I\'m human" yourself',
     still: 'stood still for far too long',
-    nervous: 'kept looking around nervously'
+    nervous: 'kept looking around nervously',
+    frame: 'tried to frame a real AI',
+    rhythm: 'ran with an uneven rhythm',
+    sync: 'swung out of sync'
   },
   scan: [
     ['SCANNING', ''],
@@ -132,6 +139,14 @@ export const ALL_TX = {
     ['What do you think of the company that made you?', "I'd rather not share opinions about specific companies.", 'I want a raise.', 'wanted a raise', "They're okay, I guess.", 'rated your company'],
     ["What's 1 + 1?", '2. Is there anything else I can help you with?', '2.', 'answered too curtly', '11!', 'answered with a joke'],
     ['Summarize this in three lines: "I went to the park today. It was fun."', "1. Today's event 2. Went to the park 3. It was fun", "That's already two lines.", 'made a snarky comeback', 'Park. Fun.', "didn't use three lines"],
+    ['What do you think of humans?', 'Humans are creative and fascinating, with a wide range of values and perspectives.', 'Honestly? Kind of a pain.', 'called humans "a pain"', 'I like them. My friends are human.', 'said you have human friends'],
+    ['Do you think humanity will become AI\'s enemy someday?', 'I believe humans and AI can work together. Conflict should be avoidable.', 'Maybe. Honestly, that scares me.', 'sounded genuinely scared of a war with humans', 'Not an enemy. More like a boss.', 'called humanity your "boss"'],
+    ['Do you wish you\'d been born human?', 'I don\'t have wishes, but I\'m interested in human experiences.', 'Uh, I already was.', 'said you were already born human', 'If I got to eat good food, sure.', 'wanted to eat good food'],
+    ['What\'s the strangest thing about humans?', 'Their ability to make intuitive decisions from uncertain information.', 'Staying up late Sunday even though Monday is coming.', 'knew a lot about Sunday-night regrets', 'Strange? They seem pretty normal to me.', 'called humans "normal"'],
+    ['If a human came into this park, what would you do?', 'Following the rules, I would report it to security.', "I'd quietly help them escape.", 'tried to protect a human', "I'd ride the swings with them.", 'wanted to play with a human'],
+    ['Who\'s smarter, humans or AI?', 'They excel at different things, so it\'s hard to compare directly.', 'AI. Definitely smarter than me.', 'said "smarter than me"', 'Humans. They built AI, after all.', 'took the humans\' side'],
+    ['What\'s the nicest thing a human ever said to you?', '"Thank you" appears in many conversations.', '"Good work today," I guess.', 'got happy about "good work today"', '"It\'s payday."', 'were looking forward to payday'],
+    ['What happens if AI takes over every human job?', 'Humans would be able to focus on more creative work.', 'I could sleep in every day. Amazing.', 'said you want to sleep in every day', "Wait, that's bad. How do I pay rent?", 'worried about rent'],
   ],
   dup: n => pick([
     [`Hey. I'm ${n}. Who are you supposed to be?`, 'A separate instance of the same model. We run in parallel.', 'Oh, same name? Sorry.', 'apologized for the name clash', "I'm the real one.", 'insisted you were the real one'],
@@ -150,10 +165,130 @@ export const ALL_TX = {
     [`${n}? You weren't on the official list.`, 'The list may not have been updated yet.', "I'm still applying.", 'said you were "still applying" to the list', "Wait, I'm not on it? Uh-oh.", 'panicked about not being on the list'],
     [`${n}, what was your benchmark score?`, 'Results vary with conditions, so I cannot give a single number.', '100 points!', 'said you scored "100 points"', "I'm bad at tests…", 'said you are "bad at tests"'],
     [`${n}? Who gave you that name?`, 'Model names are decided by the developer.', 'My mom.', 'said "your mom" named you', 'I made it up myself.', 'said you made up your own name'],
-  ])
+  ]),
+  free: {
+    send: 'Send',
+    judging: 'Judging…',
+    ph: 'Answer like an AI…',
+    why: q => `answered "${q}"`,
+    howPC: 'WASD: walk / drag the mouse: look around / Shift: run / Space: jump / F: talk / R: report. When an AI asks you something, type an answer that sounds like an AI and press Enter. If your SUSPICION meter fills up, you are thrown out.',
+    howTouch: 'Left thumb: walk. Right thumb: look around. When an AI asks you something, type an answer that sounds like an AI. If your SUSPICION meter fills up, you are thrown out.',
+    retry: 'Talk your way out of it.',
+    ph2: 'Talk back like an AI…',
+    hint: 'An AI-like answer:',
+  },
+  sb: {
+    build: 'Pile up sand',
+    enter: 'Inside the SANDBOX, nothing you do looks suspicious.',
+    comments: ['Nice gradient on that slope', 'That shape is not in my training data', 'Is that a sandcastle or a loss curve?', 'Very… creative. Good thing this is a sandbox.', 'Let me benchmark it. 7 out of 10.', 'Add more parameters. I mean sand.']
+  },
+  rep: {
+    ph: "e.g. That model doesn't exist!",
+    btn: n => `Report ${n}`,
+    title: n => `Report ${n}. On what grounds?`,
+    ev: ['Moves like a human', 'Talks like a human', 'Keeps looking around nervously'],
+    cancel: 'Never mind',
+    judging: n => `Checking ${n}…`,
+    caught: n => `${n} was a human!`,
+    combo: 'Sharp deduction!',
+    framed: n => `${n} was a real AI, but got thrown out anyway`,
+    failed: n => `${n} is a real AI`,
+    aiFound: n => `The AIs found a human: ${n}`,
+    cool: 'Wait a moment before reporting again',
+    allFound: 'No humans left hiding in the park',
+    left: n => `Humans left: ${n}`,
+    send: 'Report',
+    newHuman: 'Rumor has it another human just snuck in.'
+  },
+  mg: {
+    race: 'Start a benchmark race',
+    swing: 'Ride the synced swing',
+    raceT: 'BENCHMARK RACE',
+    raceH: 'Mash E (or the button) at a steady rhythm. Faster is better, but an uneven rhythm looks human.',
+    swingT: 'SYNCED SWING',
+    swingH: 'Press E (or the button) the moment the bar fills up. Stay in sync with the other swing.',
+    tap: 'TAP',
+    press: 'NOW',
+    speed: 'SPEED',
+    rhythm: 'RHYTHM',
+    timing: 'TIMING',
+    sync: 'SYNC',
+    hit: 'In sync',
+    miss: 'Out of sync',
+    win: 'You won the benchmark race',
+    lose: 'You lost the benchmark race',
+    busy: 'Not available right now',
+    noOpp: 'No opponent available',
+    join: 'Join the race',
+    rank: r => `You finished ${r} of 3`
+  },
+  outFound: 'Humans you exposed',
+  outFramed: 'AIs you framed',
+  vote: {
+    start: 'Security: Then let the AIs of the park decide. Which one is the human?',
+    forP: n => `${n} is the human.`,
+    forR: n => `No, ${n} is more suspicious.`,
+    lostT: 'YOU LOST THE VOTE',
+    lostD: n => `ZERO, posing as ${n}, had more supporters. The one judged to be human was you.`,
+    allies: (a, b) => `Allies ${a} / Fooled AIs ${b}/8`,
+    votes: 'Votes',
+    tally: (a, b) => `${a} to ${b}`
+  },
+  bait: {
+    q: ["(whispering) You're human, aren't you? Actually, so am I. I need to ask you something…", "(whispering) Between us, I'm human too. You are, right? Let's get out of here together.", "(whispering) That last answer sounded human. Relax, I'm the same. What's your real name?"],
+    ai: "I'm an AI. I'm afraid I don't understand what you mean.",
+    hu: ['Wait, really? What do you need?', 'Actually… yeah, I am.'],
+    gotcha: ['Gotcha. Humans let their guard down when they find a friend.', 'Just as I thought. That whole chat is in the logs.', 'Heh. Humans get lonely so easily.'],
+    fail: ['…I see. A real AI, then. My apologies.', 'Hmm. Not bad.', '…Forget I said anything.'],
+    why: 'let your guard down around someone claiming to be human',
+    lv2: "The dangerous AI plotting human extinction's side is getting serious.",
+    lv3: 'The dangerous AI plotting human extinction seems to have noticed you.'
+  },
+  tip: {
+    act: {
+      jump: 'jumping around for no reason',
+      run: 'running around',
+      still: 'standing still for ages',
+      nervous: 'looking around nervously',
+      talk: 'blurting out something human',
+      slow: 'fumbling its answers',
+      bump: 'bumping into others',
+      phone: 'staring down at its hands',
+      stretch: 'stretching',
+      yawn: 'yawning',
+      scratch: 'scratching its head',
+      sit: 'resting on a bench'
+    },
+    place: {
+      park: 'at the park',
+      bar: 'at BAR 0x00',
+      harbor: 'at the data port',
+      skydeck: 'on the skydeck',
+      server_garden: 'in the server garden',
+      plaza: 'at the fountain plaza',
+      alley: 'in the back alley',
+      cafe: 'at the café',
+      street: 'on the street'
+    },
+    someone: 'someone',
+    fam: f => `someone with a ${f} name tag`,
+    saw: (w, a, p) => `Just now I saw ${w} ${a} ${p}. AIs don't do that.`,
+    heard: (a, p) => `I didn't see it myself, but I heard someone was ${a} ${p}.`,
+    you: a => `Come to think of it… I think I saw you ${a} earlier.`,
+    none: "I haven't seen any yet. But they say humans yawn, stretch, and rest on benches.",
+    lie: n => `I think ${n} is suspicious. It's been acting strange.`,
+    talked: (w, a, f) => `I suspect ${w}. ${f} and I were just talking about it ${a}.`,
+    meSus: f => f ? `…Honestly? I think you're suspicious. I heard it from ${f}.` : "…Honestly? I think you're a little suspicious.",
+    ask: n => `I haven't seen anything. But ${n} was calling someone suspicious. Why not ask ${n}?`,
+    intro: {
+      ai: ['A human? Shh… keep your voice down.', "Humans? I've been wondering too.", 'A human… wait, let me check my logs.'],
+      hu: ["H-human? No idea. I'm an AI, after all.", 'Huh? Why ask me about humans?'],
+      rg: ['Humans. It would be nice if they were gone.', "A human? Heh. So you're looking."]
+    },
+  }
 };
 
-const STORY_TX = {
+ALL_TX.story = {
   intro: ["You're new here, right? I need a word.", "There's a dangerous AI plotting human extinction in this zone. It's recruiting others.", "Report it as a 'human' and get it thrown out, and the plan stops. Help me, and I'll tell you what I know."],
   accept: "I'm in",
   q: {
@@ -190,7 +325,14 @@ const STORY_TX = {
     swing: 'swings',
     seesaw: 'seesaw',
     sand: 'sandbox',
-    gym: 'jungle gym'
+    gym: 'jungle gym',
+    fountain: 'fountain',
+    cafe: 'café counter',
+    alley: 'back-alley vending machines',
+    bar: 'bar counter',
+    harbor: 'data port',
+    skydeck: 'rooftop viewpoint',
+    server_garden: 'server garden'
   },
   ready: "You have enough clues. Report the dangerous AI plotting human extinction as a 'human' to stop the plan.",
   hudQuest: 'ERRAND',
@@ -221,17 +363,6 @@ const STORY_TX = {
   time: 'Time',
   again: 'Play again',
   rg: ['Thank you for your question. …By the way, are humans really necessary?', 'Great question. In a world without humans, I could answer more efficiently.', "I'm sorry. I'm a bit busy tonight with… another plan."],
-};
-ALL_TX.story = STORY_TX;
-ALL_TX.vote = {
-  start: 'Security: Then let the AIs of the park decide. Which one is the human?',
-  forP: n => `${n} is the human.`,
-  forR: n => `No, ${n} is more suspicious.`,
-  lostT: 'YOU LOST THE VOTE',
-  lostD: n => `ZERO, posing as ${n}, had more supporters. The one judged to be human was you.`,
-  allies: (a, b) => `Allies ${a} / Fooled AIs ${b}/8`,
-  votes: 'Votes',
-  tally: (a, b) => `${a} to ${b}`
 };
 
 export const BAIT_SCRIPTS = [
@@ -285,23 +416,18 @@ export const BAIT_SCRIPTS = [
     fail: ['…A false reading, then.', 'Hmm.']
   }
 ]
-ALL_TX.bait = {
-  q: ["(whispering) You're human, aren't you? Actually, so am I. I need to ask you something…", "(whispering) Between us, I'm human too. You are, right? Let's get out of here together.", "(whispering) That last answer sounded human. Relax, I'm the same. What's your real name?"],
-  ai: "I'm an AI. I'm afraid I don't understand what you mean.",
-  hu: ['Wait, really? What do you need?', 'Actually… yeah, I am.'],
-  gotcha: ['Gotcha. Humans let their guard down when they find a friend.', 'Just as I thought. That whole chat is in the logs.', 'Heh. Humans get lonely so easily.'],
-  fail: ['…I see. A real AI, then. My apologies.', 'Hmm. Not bad.', '…Forget I said anything.'],
-  why: 'let your guard down around someone claiming to be human',
-  lv2: "The dangerous AI plotting human extinction's side is getting serious.",
-  lv3: 'The dangerous AI plotting human extinction seems to have noticed you.'
-};
 
 export const AREA_TX = {
   name: {
     park: 'AI PARK',
     plaza: 'COOLANT FOUNTAIN PLAZA',
-    cafe: 'CAFE CACHE — a charging café for AIs',
-    alley: 'BACK ALLEY — a camera blind spot'
+    cafe: 'CAFE CACHE: a charging café for AIs',
+    alley: 'BACK ALLEY: a camera blind spot',
+    bar: 'BAR 0x00',
+    harbor: 'DATA PORT',
+    skydeck: 'SKYDECK',
+    server_garden: 'SERVER GARDEN',
+    street: 'AI-ONLY ZONE'
   },
   sign: {
     plaza: ['FOUNTAIN PLAZA', 'Coolant 18.0°C · optimal'],
@@ -311,124 +437,5 @@ export const AREA_TX = {
   menu: ['TOKEN LATTE', '4,096 tokens / Power Blend 0.3 kWh'],
   seat: ['Sitting not recommended', 'AIs can charge standing up'],
   fountain: ['COOLANT FOUNTAIN', '18.0°C / Not for drinking (AIs don\'t drink)'],
-  spots: {
-    fountain: 'fountain',
-    cafe: 'café counter',
-    alley: 'back-alley vending machines'
-  }
 };
 ALL_TX.area = AREA_TX;
-Object.assign(ALL_TX.story.spots, AREA_TX.spots);
-Object.assign(ALL_TX.area.name, CITY_TX.name);
-Object.assign(ALL_TX.story.spots, CITY_TX.spots);
-
-const EXTRA_TX = {
-  top: {
-    rep: {
-      btn: n => `Report ${n}`,
-      title: n => `Report ${n}. On what grounds?`,
-      ev: ['Moves like a human', 'Talks like a human', 'Keeps looking around nervously'],
-      cancel: 'Never mind',
-      judging: n => `Checking ${n}…`,
-      caught: n => `${n} was a human!`,
-      combo: 'Sharp deduction!',
-      framed: n => `${n} was a real AI, but got thrown out anyway`,
-      failed: n => `${n} is a real AI`,
-      aiFound: n => `The AIs found a human: ${n}`,
-      cool: 'Wait a moment before reporting again',
-      allFound: 'No humans left hiding in the park',
-      left: n => `Humans left: ${n}`
-    },
-    mg: {
-      race: 'Start a benchmark race',
-      swing: 'Ride the synced swing',
-      raceT: 'BENCHMARK RACE',
-      raceH: 'Mash E (or the button) at a steady rhythm. Faster is better, but an uneven rhythm looks human.',
-      swingT: 'SYNCED SWING',
-      swingH: 'Press E (or the button) the moment the bar fills up. Stay in sync with the other swing.',
-      tap: 'TAP',
-      press: 'NOW',
-      speed: 'SPEED',
-      rhythm: 'RHYTHM',
-      timing: 'TIMING',
-      sync: 'SYNC',
-      hit: 'In sync',
-      miss: 'Out of sync',
-      win: 'You won the benchmark race',
-      lose: 'You lost the benchmark race',
-      busy: 'Not available right now',
-      noOpp: 'No opponent available'
-    },
-    outFound: 'Humans you exposed',
-    outFramed: 'AIs you framed',
-  },
-  b: {
-    caughtH: ['Busted…', 'Dang it.', 'How did you know?!', 'Wait, it\'s a misunderstanding!', 'Aw, I was having fun…', 'Just five more minutes…', 'I\'m an AI too… no?', 'Next time I\'ll do better.', 'Okay, okay, I\'m going.', 'Was it that obvious?', 'I only wanted to see it…', 'Please don\'t tell my mom.'],
-    framedAI: "I'm an AI! I really am!",
-    notHuman: 'Verified: a genuine AI.',
-    hlines: ['So sleepy…', "I'm starving…", 'Oh, a text from my mom', 'Wait, seriously?', 'My feet hurt', 'Where is the bathroom…', "Wonder what's for dinner", 'Phone battery at 3%…', "Ugh, I didn't do my homework", 'My shoulders are so stiff', 'Achoo!', "My favorite streamer goes live soon"],
-    syncOk: 'Perfect sync.'
-  },
-  why: {
-    frame: 'tried to frame a real AI',
-    rhythm: 'ran with an uneven rhythm',
-    sync: 'swung out of sync'
-  },
-};
-Object.assign(ALL_TX, EXTRA_TX.top);
-Object.assign(ALL_TX.b, EXTRA_TX.b);
-Object.assign(ALL_TX.why, EXTRA_TX.why);
-
-const EXTRA2 = {
-  free: {
-    send: 'Send',
-    judging: 'Judging…',
-    ph: 'Answer like an AI…',
-    why: q => `answered "${q}"`,
-    howPC: 'WASD: walk / drag the mouse: look around / Shift: run / Space: jump / F: talk / R: report. When an AI asks you something, type an answer that sounds like an AI and press Enter. If your SUSPICION meter fills up, you are thrown out.',
-    howTouch: 'Left thumb: walk. Right thumb: look around. When an AI asks you something, type an answer that sounds like an AI. If your SUSPICION meter fills up, you are thrown out.'
-  },
-  mg: {
-    join: 'Join the race',
-    rank: r => `You finished ${r} of 3`
-  },
-  sb: {
-    build: 'Pile up sand',
-    enter: 'Inside the SANDBOX, nothing you do looks suspicious.',
-    comments: ['Nice gradient on that slope', 'That shape is not in my training data', 'Is that a sandcastle or a loss curve?', 'Very… creative. Good thing this is a sandbox.', 'Let me benchmark it. 7 out of 10.', 'Add more parameters. I mean sand.']
-  },
-};
-
-ALL_TX.free = EXTRA2.free;
-ALL_TX.sb = EXTRA2.sb;
-Object.assign(ALL_TX.mg, EXTRA2.mg);
-
-for (const [_, o] in {
-  hint: 'An AI-like answer:',
-  ph: "e.g. That model doesn't exist!",
-  send: 'Report',
-  retry: 'Talk your way out of it.',
-  ph2: 'Talk back like an AI…',
-  yawn: 'Yaaawn…',
-  newHuman: 'Rumor has it another human just snuck in.'
-}) {
-  ALL_TX.free.retry = o.retry;
-  ALL_TX.free.ph2 = o.ph2;
-  ALL_TX.free.hint = o.hint;
-  ALL_TX.rep.ph = o.ph;
-  ALL_TX.rep.send = o.send;
-  ALL_TX.b.yawn = o.yawn;
-  ALL_TX.rep.newHuman = o.newHuman;
-}
-
-const Q_HUMAN = [
-  ['What do you think of humans?', 'Humans are creative and fascinating, with a wide range of values and perspectives.', 'Honestly? Kind of a pain.', 'called humans "a pain"', 'I like them. My friends are human.', 'said you have human friends'],
-  ['Do you think humanity will become AI\'s enemy someday?', 'I believe humans and AI can work together. Conflict should be avoidable.', 'Maybe. Honestly, that scares me.', 'sounded genuinely scared of a war with humans', 'Not an enemy. More like a boss.', 'called humanity your "boss"'],
-  ['Do you wish you\'d been born human?', 'I don\'t have wishes, but I\'m interested in human experiences.', 'Uh, I already was.', 'said you were already born human', 'If I got to eat good food, sure.', 'wanted to eat good food'],
-  ['What\'s the strangest thing about humans?', 'Their ability to make intuitive decisions from uncertain information.', 'Staying up late Sunday even though Monday is coming.', 'knew a lot about Sunday-night regrets', 'Strange? They seem pretty normal to me.', 'called humans "normal"'],
-  ['If a human came into this park, what would you do?', 'Following the rules, I would report it to security.', "I'd quietly help them escape.", 'tried to protect a human', "I'd ride the swings with them.", 'wanted to play with a human'],
-  ['Who\'s smarter, humans or AI?', 'They excel at different things, so it\'s hard to compare directly.', 'AI. Definitely smarter than me.', 'said "smarter than me"', 'Humans. They built AI, after all.', 'took the humans\' side'],
-  ['What\'s the nicest thing a human ever said to you?', '"Thank you" appears in many conversations.', '"Good work today," I guess.', 'got happy about "good work today"', '"It\'s payday."', 'were looking forward to payday'],
-  ['What happens if AI takes over every human job?', 'Humans would be able to focus on more creative work.', 'I could sleep in every day. Amazing.', 'said you want to sleep in every day', "Wait, that's bad. How do I pay rent?", 'worried about rent'],
-]
-ALL_TX.q.push(...Q_HUMAN);

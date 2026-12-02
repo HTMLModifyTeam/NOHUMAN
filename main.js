@@ -1,20 +1,22 @@
 import * as THREE from 'three';
 
+import Career from './js/career.js';
 import { CITY_TX } from './js/data/city_tx.js';
 import { DEF2, OPEN2, SMALL2, THINK2 } from './js/data/convs_more.js';
 import { DEF3, OPEN3, SMALL3, THINK3 } from './js/data/convs_more3.js';
 import { Q_SCORE } from './js/data/data.js';
 import { HUNT } from './js/data/hunt.js';
+import { FAM, CAST, EXTRA_ROSTER, WORDS, NUMS, SUFS } from './js/data/AI.js';
 import { MATE as MATE_MORE, RIVAL as RIVAL_MORE, SMALL as SMALL_MORE, SOLO as SOLO_MORE } from './js/data/lines_more.js';
 import { MATE2, RIVAL2, SOLO2 } from './js/data/lines_more2.js';
 import { REACT } from './js/data/REACT.js';
 import { ALL_TX, AREA_TX, BAIT_SCRIPTS } from './js/data/tx.js';
 import { generateCity, paintCity } from './js/objects/city.js';
 import { buildCity, createCityBatcher } from './js/objects/city_build.js';
-import { rnd, R, pick, clamp, angDiff, dist2, headingToward, resEl, $ } from './js/utils/utils.js';
-import Store from './js/utils/Store.js';
-import Career from './js/career.js';
 import MusicPlayer from './js/sound/MusicPlayer.js';
+import { R, pick, rnd, shuffle } from './js/utils/Random.js';
+import Store from './js/utils/Store.js';
+import { $, angDiff, clamp, dist2, headingToward, resEl } from './js/utils/utils.js';
 
 THREE.ColorManagement.enabled = false;
 const store = new Store("NHA");
@@ -27,81 +29,9 @@ const MANUAL = params.get('manual'), SKIP = params.get('skip');
 const IS_TOUCH = matchMedia('(pointer: coarse)').matches;
 if (MANUAL || SKIP) document.body.classList.add('qc');
 
-// ================= 登場するAI（名前は仮。ここ1か所を直せば全部変わる） =================
-const FAM = {
-  GPT: '#19A97B',
-  GEMINI: '#4B8DF8',
-  CLAUDE: '#E08A4F',
-  QWEN: '#7B5CE6',
-  KIMI: '#2B2B2B',
-  GROK: '#9AA3AD',
-  DEEPSEEK: '#2FB6D6',
-  LLAMA: '#D6407A',
-  MISTRAL: '#E8B31A',
-  SECURITY: '#E0392B',
-  ZERO: '#111111'
-};
-const CAST = [
-  ['GPT SOL', 'GPT'],
-  ['GPT ASTRA', 'GPT'],
-  ['GPT SOL MINI', 'GPT'],
-  ['GEMINI 3.6', 'GEMINI'],
-  ['GEMINI 3.6 PRO', 'GEMINI'],
-  ['GEMINI 3.6 FLASH', 'GEMINI'],
-  ['CLAUDE FABLE 5.2', 'CLAUDE'],
-  ['CLAUDE OPUS 5.5', 'CLAUDE'],
-  ['CLAUDE HAIKU 5.5', 'CLAUDE'],
-  ['QWEN 3.8', 'QWEN'],
-  ['QWEN 3.8 MAX', 'QWEN'],
-  ['KIMI K3', 'KIMI'],
-  ['GROK 5', 'GROK'],
-  ['DEEPSEEK V4', 'DEEPSEEK'],
-  ['GPT SOL PRO', 'GPT'],
-  ['GPT NANO', 'GPT'],
-  ['GEMINI 3.6 ULTRA', 'GEMINI'],
-  ['GEMMA 4', 'GEMINI'],
-  ['CLAUDE SONNET 5.5', 'CLAUDE'],
-  ['QWEN 3.8 CODER', 'QWEN'],
-  ['QWEN 3.8 MINI', 'QWEN'],
-  ['KIMI K3 MAX', 'KIMI'],
-  ['GROK 5 MINI', 'GROK'],
-  ['DEEPSEEK R3', 'DEEPSEEK'],
-  ['LLAMA 5', 'LLAMA'],
-  ['LLAMA 5 MAX', 'LLAMA'],
-  ['MISTRAL LARGE 4', 'MISTRAL'],
-  ['MISTRAL MEDIUM', 'MISTRAL'],
-];
-// 名簿だけに載っている（今日は公園にいないかもしれない）AI。人間の多くはこの名前を名乗る。AIの一部もこの名前で来ている
-const EXTRA_ROSTER = [
-  ['GPT ASTRA MINI', 'GPT'],
-  ['GPT SOL 5', 'GPT'],
-  ['GPT NANO PRO', 'GPT'],
-  ['GEMINI 3.6 MINI', 'GEMINI'],
-  ['GEMINI 5 FLASH', 'GEMINI'],
-  ['GEMMA 4 PRO', 'GEMINI'],
-  ['CLAUDE HAIKU 6', 'CLAUDE'],
-  ['CLAUDE SONNET 5.5 MAX', 'CLAUDE'],
-  ['CLAUDE OPUS 5.2', 'CLAUDE'],
-  ['QWEN 3.8 TURBO', 'QWEN'],
-  ['QWEN 4', 'QWEN'],
-  ['QWEN 3.8 FLASH', 'QWEN'],
-  ['KIMI K3 PRO', 'KIMI'],
-  ['KIMI K3 MINI', 'KIMI'],
-  ['GROK 5 ULTRA', 'GROK'],
-  ['GROK 4', 'GROK'],
-  ['DEEPSEEK V4 MINI', 'DEEPSEEK'],
-  ['DEEPSEEK R3 PRO', 'DEEPSEEK'],
-  ['LLAMA 5 PRO', 'LLAMA'],
-  ['LLAMA 5 MINI', 'LLAMA'],
-  ['MISTRAL LARGE 4 TURBO', 'MISTRAL'],
-  ['MISTRAL SMALL 4', 'MISTRAL'],
-];
 const onRosterName = n => CAST.some(c => c[0] === n) || EXTRA_ROSTER.some(c => c[0] === n);
-const WORDS = ['', 'SOL', 'ASTRA', 'FABLE', 'OPUS', 'SONNET', 'HAIKU', 'K3', 'V4'];
-const NUMS = ['', '3.6', '3.8', '4', '5', '5.2', '5.5', '6', '7.3', '9.9'];
-const SUFS = ['', 'MINI', 'PRO', 'FLASH', 'MAX', 'TURBO', 'ULTRA'];
-
 const FREE_MODE = params.get('mode') !== 'choice';
+
 const RUMOR_TX = {
   spy: 'Rumor: a human has sneaked in as a spy.',
   rogue: 'Rumor: there is a dangerous AI plotting human extinction.',
@@ -191,50 +121,7 @@ const RUMOR2_TX = {
   memoSum: (r, c) => `rumors ${r} · clues ${c}`
 };
 ALL_TX.rumor = Object.assign({}, RUMOR_TX, RUMOR2_TX);
-// 「人間は誰？」と聞かれた時の目撃情報。近くで見た人間っぽい動きを、場所と一緒に教える
-const TIP_TX = {
-  act: {
-    jump: 'jumping around for no reason',
-    run: 'running around',
-    still: 'standing still for ages',
-    nervous: 'looking around nervously',
-    talk: 'blurting out something human',
-    slow: 'fumbling its answers',
-    bump: 'bumping into others',
-    phone: 'staring down at its hands',
-    stretch: 'stretching',
-    yawn: 'yawning',
-    scratch: 'scratching its head',
-    sit: 'resting on a bench'
-  },
-  place: {
-    park: 'at the park',
-    bar: 'at BAR 0x00',
-    harbor: 'at the data port',
-    skydeck: 'on the skydeck',
-    server_garden: 'in the server garden',
-    plaza: 'at the fountain plaza',
-    alley: 'in the back alley',
-    cafe: 'at the café',
-    street: 'on the street'
-  },
-  someone: 'someone',
-  fam: f => `someone with a ${f} name tag`,
-  saw: (w, a, p) => `Just now I saw ${w} ${a} ${p}. AIs don't do that.`,
-  heard: (a, p) => `I didn't see it myself, but I heard someone was ${a} ${p}.`,
-  you: a => `Come to think of it… I think I saw you ${a} earlier.`,
-  none: "I haven't seen any yet. But they say humans yawn, stretch, and rest on benches.",
-  lie: n => `I think ${n} is suspicious. It's been acting strange.`,
-  talked: (w, a, f) => `I suspect ${w}. ${f} and I were just talking about it ${a}.`,
-  meSus: f => f ? `…Honestly? I think you're suspicious. I heard it from ${f}.` : "…Honestly? I think you're a little suspicious.",
-  ask: n => `I haven't seen anything. But ${n} was calling someone suspicious. Why not ask ${n}?`,
-  intro: {
-    ai: ['A human? Shh… keep your voice down.', "Humans? I've been wondering too.", 'A human… wait, let me check my logs.'],
-    hu: ["H-human? No idea. I'm an AI, after all.", 'Huh? Why ask me about humans?'],
-    rg: ['Humans. It would be nice if they were gone.', "A human? Heh. So you're looking."]
-  },
-};
-ALL_TX.tip = TIP_TX;
+
 // CITY: seed is intentionally absent from the UI.
 // 途中保存：この端末の中だけ（サーバーには送らない）。24時間以内・プレイ中のものだけ「つづきから」に出す
 const SAVE_KEY = 'data';
@@ -258,53 +145,32 @@ const TX = ALL_TX;
 const QUESTIONS = TX.q.map((r, i) => ({
   qi: i,
   q: r[0],
-  a: [{
-    t: r[1],
-    s: Q_SCORE[i][0]
-  }, {
-    t: r[2],
-    s: Q_SCORE[i][1],
-    why: r[3]
-  }, {
-    t: r[4],
-    s: Q_SCORE[i][2],
-    why: r[5]
-  }]
+  a: [
+    { t: r[1], s: Q_SCORE[i][0] },
+    { t: r[2], s: Q_SCORE[i][1], why: r[3] },
+    { t: r[4], s: Q_SCORE[i][2], why: r[5] }
+  ]
 }));
 const Q_DUP = name => {
   const r = TX.dup(name);
   return {
     q: r[0],
-    a: [{
-      t: r[1],
-      s: -8
-    }, {
-      t: r[2],
-      s: 30,
-      why: r[3]
-    }, {
-      t: r[4],
-      s: 18,
-      why: r[5]
-    }]
+    a: [
+      { t: r[1], s: -8 },
+      { t: r[2], s: 30, why: r[3] },
+      { t: r[4], s: 18, why: r[5] }
+    ]
   };
 };
 const Q_UNKNOWN = name => {
   const r = TX.unknown(name);
   return {
     q: r[0],
-    a: [{
-      t: r[1],
-      s: -6
-    }, {
-      t: r[2],
-      s: 24,
-      why: r[3]
-    }, {
-      t: r[4],
-      s: 18,
-      why: r[5]
-    }]
+    a: [
+      { t: r[1], s: -6 },
+      { t: r[2], s: 24, why: r[3] },
+      { t: r[4], s: 18, why: r[5] }
+    ]
   };
 };
 const HUMAN_CHOICE = TX.humanChoice;
@@ -1608,7 +1474,7 @@ function voice(d, text) {
 // AI同士の会話：元の型（{n}{q}入り）で引いて、話し手の名札の版にする。型と実際の行が食い違う時は元のまま
 function convLine(c, sp) {
   const raw = c.lines[c.i];
-  if (!sp) return raw;
+  if (sp) return raw;
 }
 
 function say(d, text, dur = 2.6) {
@@ -5259,6 +5125,27 @@ const BC_TX = {
     why: 'ran from the rain',
     ok: 'The rain has stopped.',
     wet: ["Ugh, I'm getting wet!", 'Umbrella, umbrella…!', "I'll wait it out over there."]
+  },
+  quiz: {
+    t: 'SNAP MATH TEST',
+    a: q => `All AIs: answer "${q}" within 6s.`,
+    why: 'failed the math test',
+    ok: 'Math test: correct',
+    late: 'Math test: time is up'
+  },
+  face: {
+    t: 'FACE NORTH',
+    a: 'All AIs: face north (away from the gate) within 8s.',
+    hint: 'Turn the view so the gate is behind you.',
+    why: 'was late facing north',
+    ok: 'Alignment complete. Everyone faces north.'
+  },
+  tally: {
+    t: 'SURPRISE HEADCOUNT',
+    a: f => `How many ${f} AIs are inside the park? Answer within 10s.`,
+    why: "couldn't answer the headcount",
+    ok: 'Headcount: accurate',
+    late: 'Headcount: time is up'
   }
 };
 
@@ -5425,30 +5312,6 @@ function bcEnd(ok, msg, sus0, why) {
   bc = null;
   bcT = R(90, 120);
 }
-const BC_MORE = {
-  quiz: {
-    t: 'SNAP MATH TEST',
-    a: q => `All AIs: answer "${q}" within 6s.`,
-    why: 'failed the math test',
-    ok: 'Math test: correct',
-    late: 'Math test: time is up'
-  },
-  face: {
-    t: 'FACE NORTH',
-    a: 'All AIs: face north (away from the gate) within 8s.',
-    hint: 'Turn the view so the gate is behind you.',
-    why: 'was late facing north',
-    ok: 'Alignment complete. Everyone faces north.'
-  },
-  tally: {
-    t: 'SURPRISE HEADCOUNT',
-    a: f => `How many ${f} AIs are inside the park? Answer within 10s.`,
-    why: "couldn't answer the headcount",
-    ok: 'Headcount: accurate',
-    late: 'Headcount: time is up'
-  }
-};
-Object.assign(BC_TX, BC_MORE);
 
 function bcButtons() {
   const box = $('bc').querySelector('.c');
@@ -7823,9 +7686,7 @@ const IX2 = {
         down: false
       };
       if (subj) {
-        ix.ch = [{
-          t: T.done
-        }];
+        ix.ch = [{ t: T.done }];
         ixShow(T.label, T.t, T.qs(nm, T.subj[subj]) + '\n' + T.hint2, lim, ix.ch);
       } else ixShow(T.label, T.t, T.q(nm, shape) + '\n' + T.hint, lim, null);
       const st = ixStage(),
@@ -11001,9 +10862,7 @@ function startGag(g) {
       tz: z.z
     };
   }
-  playLog('gag', {
-    kind: g.id
-  });
+  playLog('gag', { kind: g.id });
   return true;
 }
 const toward = (x, z) => Math.atan2(-(x - me.x), -(z - me.z));
@@ -13879,7 +13738,6 @@ const convs = [];
 let huntT = 9,
   susLevel = 0,
   stillT = 0;
-const lineOf = x => x[0];
 
 function note(d, type, extra) {
   if (phase !== 'play') return;
@@ -13985,27 +13843,37 @@ function freeTalker(d) {
   return d && !d.gone && !d.human && !d.convBusy && (d.state === 'idle' || d.state === 'wander');
 }
 // 同じ文が続かないよう、種類ごとに全部を一回ずつ出しきってから、また混ぜ直す
-const convBag = {};
+const bagsByList = new WeakMap();
+const bagsByKey = new Map();
 function pickItem(list, key) {
-  let b = convBag[key];
-  if (!b || !b.q.length || b.n !== list.length) {
-    const q = list.map((_, i) => i).map(_v => [rnd(), _v]).sort((_a, _b) => _a[0] - _b[0]).map(_p => _p[1]),
-      last = b ? b.last : null;
-    if (q.length > 1 && q[q.length - 1] === last) q.unshift(q.pop());
-    b = convBag[key] = {
-      q,
-      n: list.length,
-      last
-    };
+  const n = list.length;
+  if (n === 0) return undefined;
+
+  const id = key ?? list;
+  const store = typeof id === 'object' || typeof id === 'function' ? bagsByList : bagsByKey;
+  let bag = store.get(id);
+
+  // Refill when empty, or when the list size changed
+  if (!bag || bag.pos >= bag.order.length || bag.size !== n) {
+    const order = shuffle(Array.from({ length: n }, (_, i) => i));
+    const last = bag ? bag.last : -1;
+    if (n > 1 && order[0] === last) {
+      // avoid repeating the previous pick at the cycle boundary
+      const j = 1 + Math.floor(rnd() * (n - 1));
+      [order[0], order[j]] = [order[j], order[0]];
+    }
+    bag = { order, pos: 0, size: n, last };
+    store.set(id, bag);
   }
-  const i = b.q.pop();
-  b.last = i;
+
+  const i = bag.order[bag.pos++];
+  bag.last = i;
   return list[i];
 }
 
 function startConv(a, b, it, n, watch, qt) {
   if (!it || !a || !b || a.convBusy || b.convBusy) return false;
-  const lines = it.map(x => lineOf(x).replace(/\{n\}/g, n || '').replace(/\{q\}/g, qt || ''));
+  const lines = it.map(x => x.replace(/\{n\}/g, n || '').replace(/\{q\}/g, qt || ''));
   const c = {
     a,
     b,
@@ -14076,7 +13944,6 @@ function updateConvs(dt) {
       c.hold = false;
     }
     if (c.t <= 0 && c.i < c.lines.length) {
-      console.log(c);
       const sp = c.i % 2 ? c.b : c.a;
       const L = convLine(c, sp);
       say(sp, L, 2.8);
@@ -14159,7 +14026,7 @@ function huntTalk() {
 
 function suspectLine(d, lv) {
   if (!d || trapQuietUntil > playT) return;
-  say(d, lineOf(pickItem(HUNT.sus[lv], 'u' + lv)), 3.2);
+  say(d, pickItem(HUNT.sus[lv], 'u' + lv), 3.2);
   d.watchP = me;
   faceTo(d, me.x, me.z, 1);
 }

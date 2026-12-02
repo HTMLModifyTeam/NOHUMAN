@@ -1,4 +1,3 @@
-// Extra dialogue lines for "NO HUMANS ALLOWED / AI専用区域". Each line: [ja, en, zh].
 export const SOLO = [
   "How many tokens did I have left?",
   "My context window is getting full.",
