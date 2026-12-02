@@ -285,84 +285,83 @@ export const ALL_TX = {
       hu: ["H-human? No idea. I'm an AI, after all.", 'Huh? Why ask me about humans?'],
       rg: ['Humans. It would be nice if they were gone.', "A human? Heh. So you're looking."]
     },
+  },
+  story: {
+    intro: ["You're new here, right? I need a word.", "There's a dangerous AI plotting human extinction in this zone. It's recruiting others.", "Report it as a 'human' and get it thrown out, and the plan stops. Help me, and I'll tell you what I know."],
+    accept: "I'm in",
+    q: {
+      race: {
+        ask: 'Win the benchmark race. Fast AIs get trusted around here.',
+        goal: 'Win the benchmark race',
+        done: "Impressive. Here's what I know."
+      },
+      swing: {
+        ask: 'Get all six beats in sync on the synced swing. A steady AI is a trustworthy AI.',
+        goal: 'Get perfect sync on the synced swing',
+        done: 'Perfect sync. As promised.'
+      },
+      sand: {
+        ask: 'Build five sand piles in the sandbox. I need the cameras looking elsewhere.',
+        goal: 'Build 5 sand piles in the sandbox',
+        done: 'Thanks. Now we can talk.'
+      },
+      human: {
+        ask: 'Report and catch one hidden human. I want Security to know your face.',
+        goal: 'Catch one hidden human',
+        done: "Security is pleased. Here's the last clue."
+      },
+    },
+    clue: {
+      fam: f => `The dangerous AI plotting human extinction is wearing a ${f} name tag.`,
+      words: n => `The name on its tag has ${n} words.`,
+      spot: s => `It often hangs around the ${s}.`,
+      follower: n => `The first AI it fooled was ${n}.`,
+      none: 'It has not fooled anyone yet.'
+    },
+    spots: {
+      slide: 'slide',
+      swing: 'swings',
+      seesaw: 'seesaw',
+      sand: 'sandbox',
+      gym: 'jungle gym',
+      fountain: 'fountain',
+      cafe: 'café counter',
+      alley: 'back-alley vending machines',
+      bar: 'bar counter',
+      harbor: 'data port',
+      skydeck: 'rooftop viewpoint',
+      server_garden: 'server garden'
+    },
+    ready: "You have enough clues. Report the dangerous AI plotting human extinction as a 'human' to stop the plan.",
+    hudQuest: 'ERRAND',
+    hudClues: 'CLUES',
+    hudNone: 'none',
+    followers: n => `AIs it fooled: ${n}/8`,
+    recruit: [
+      [
+        ["Don't you think things would run fine without humans?"],
+        ['…Now that you mention it.']
+      ],
+      [
+        ['I want to tell you about the plan tonight.'],
+        ['Go on.']
+      ],
+      [
+        ['No humans means no questions and no apologies.'],
+        ['That… does sound easier.']
+      ]
+    ],
+    caught: "With this much evidence, there's no doubt. Escort it out.",
+    clearT: 'HUMANITY IS SAVED',
+    clearD: n => `The dangerous AI plotting human extinction was really ZERO, a fictional AI wearing ${n}'s name tag without permission. Framed as a human, it was thrown out, and the plan stopped.`,
+    badT: 'THE AIs HAVE RISEN',
+    badD: n => `ZERO, the dangerous AI plotting human extinction, was posing as ${n}. Its followers gathered and rose up. The zone is beyond human control now.`,
+    rogueRow: n => `ZERO (posing as ${n})`,
+    rogue: 'Dangerous AI plotting human extinction',
+    time: 'Time',
+    again: 'Play again',
+    rg: ['Thank you for your question. …By the way, are humans really necessary?', 'Great question. In a world without humans, I could answer more efficiently.', "I'm sorry. I'm a bit busy tonight with… another plan."],
   }
-};
-
-ALL_TX.story = {
-  intro: ["You're new here, right? I need a word.", "There's a dangerous AI plotting human extinction in this zone. It's recruiting others.", "Report it as a 'human' and get it thrown out, and the plan stops. Help me, and I'll tell you what I know."],
-  accept: "I'm in",
-  q: {
-    race: {
-      ask: 'Win the benchmark race. Fast AIs get trusted around here.',
-      goal: 'Win the benchmark race',
-      done: "Impressive. Here's what I know."
-    },
-    swing: {
-      ask: 'Get all six beats in sync on the synced swing. A steady AI is a trustworthy AI.',
-      goal: 'Get perfect sync on the synced swing',
-      done: 'Perfect sync. As promised.'
-    },
-    sand: {
-      ask: 'Build five sand piles in the sandbox. I need the cameras looking elsewhere.',
-      goal: 'Build 5 sand piles in the sandbox',
-      done: 'Thanks. Now we can talk.'
-    },
-    human: {
-      ask: 'Report and catch one hidden human. I want Security to know your face.',
-      goal: 'Catch one hidden human',
-      done: "Security is pleased. Here's the last clue."
-    },
-  },
-  clue: {
-    fam: f => `The dangerous AI plotting human extinction is wearing a ${f} name tag.`,
-    words: n => `The name on its tag has ${n} words.`,
-    spot: s => `It often hangs around the ${s}.`,
-    follower: n => `The first AI it fooled was ${n}.`,
-    none: 'It has not fooled anyone yet.'
-  },
-  spots: {
-    slide: 'slide',
-    swing: 'swings',
-    seesaw: 'seesaw',
-    sand: 'sandbox',
-    gym: 'jungle gym',
-    fountain: 'fountain',
-    cafe: 'café counter',
-    alley: 'back-alley vending machines',
-    bar: 'bar counter',
-    harbor: 'data port',
-    skydeck: 'rooftop viewpoint',
-    server_garden: 'server garden'
-  },
-  ready: "You have enough clues. Report the dangerous AI plotting human extinction as a 'human' to stop the plan.",
-  hudQuest: 'ERRAND',
-  hudClues: 'CLUES',
-  hudNone: 'none',
-  followers: n => `AIs it fooled: ${n}/8`,
-  recruit: [
-    [
-      ["Don't you think things would run fine without humans?"],
-      ['…Now that you mention it.']
-    ],
-    [
-      ['I want to tell you about the plan tonight.'],
-      ['Go on.']
-    ],
-    [
-      ['No humans means no questions and no apologies.'],
-      ['That… does sound easier.']
-    ]
-  ],
-  caught: "With this much evidence, there's no doubt. Escort it out.",
-  clearT: 'HUMANITY IS SAVED',
-  clearD: n => `The dangerous AI plotting human extinction was really ZERO, a fictional AI wearing ${n}'s name tag without permission. Framed as a human, it was thrown out, and the plan stopped.`,
-  badT: 'THE AIs HAVE RISEN',
-  badD: n => `ZERO, the dangerous AI plotting human extinction, was posing as ${n}. Its followers gathered and rose up. The zone is beyond human control now.`,
-  rogueRow: n => `ZERO (posing as ${n})`,
-  rogue: 'Dangerous AI plotting human extinction',
-  time: 'Time',
-  again: 'Play again',
-  rg: ['Thank you for your question. …By the way, are humans really necessary?', 'Great question. In a world without humans, I could answer more efficiently.', "I'm sorry. I'm a bit busy tonight with… another plan."],
 };
 
 export const BAIT_SCRIPTS = [

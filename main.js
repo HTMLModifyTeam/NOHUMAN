@@ -1468,13 +1468,12 @@ function refreshHearts(d) {
 }
 
 function voice(d, text) {
-  if (d && typeof text === 'string') return text;
+  if (!d || typeof text !== 'string') return text;
 }
 
-// AI同士の会話：元の型（{n}{q}入り）で引いて、話し手の名札の版にする。型と実際の行が食い違う時は元のまま
 function convLine(c, sp) {
   const raw = c.lines[c.i];
-  if (sp) return raw;
+  if (!c.tpl || !sp) return raw;
 }
 
 function say(d, text, dur = 2.6) {
@@ -6612,7 +6611,7 @@ function updateChess(dt) {
 }
 const CHESS_TX = {
   again: 'Game over. Another round?',
-  talk: ['Eval +0.3', 'Right by the book.', 'Within my lines.', 'I have seen that move in training.', 'Thinking time: 0.002 s']
+  talk: ['Eval +0.3', 'Right by the book.', 'Within my lines.', 'I have seen that move in training.', 'Thinking time: 0.002s']
 };
 const nearBar = () => BAR_P && areaOf(me) === 'bar' && Math.abs(me.x - BAR_P.x) < BAR_P.w / 2 + 1.8 && Math.abs(me.z - BAR_P.z) < BAR_P.d / 2 + 1.8;
 const nearChess = () => CHESS_P && Math.hypot(me.x - CHESS_P.x, me.z - CHESS_P.z) < 2.6;
@@ -6660,9 +6659,26 @@ function ixHost() {
   return null;
 }
 
+function updateIXAssistButton() {
+  const el = $('ix');
+  const labels = { match: 'AUTO SOLVE', antenna: 'AUTO SOLVE', memory: 'AUTO SOLVE', draw: 'SKIP CORRECT', cool: 'SKIP CORRECT', crane: 'SKIP CORRECT' };
+  let btn = el.querySelector('.ixAssist');
+  const label = ix && !ix.done ? labels[ix.kind] : null;
+  if (!label) { if (btn) btn.remove(); return; }
+  if (!btn) {
+    btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'ixAssist';
+    btn.addEventListener('click', runIXAssist);
+    el.insertBefore(btn, el.querySelector('.c'));
+  }
+  btn.textContent = label;
+}
+
 function ixShow(label, t, b, n, choices) {
   const el = $('ix');
   el.style.display = 'block';
+  updateIXAssistButton();
   el.querySelector('.l').textContent = label + (ix && ix.d ? ' · ' + EFF_TX.watch(ix.d.name) : '');
   el.querySelector('.t').textContent = t || '';
   el.querySelector('.b').textContent = b || '';
@@ -6684,6 +6700,8 @@ function ixShow(label, t, b, n, choices) {
 }
 
 function ixClose() {
+  const assist = $('ix').querySelector('.ixAssist');
+  if (assist) assist.remove();
   showChessBoard(false);
   chessView(false);
   {
@@ -6736,6 +6754,8 @@ function ixClose() {
 }
 
 function ixResult(text, ms = 3600, good) {
+  const assist = $('ix').querySelector('.ixAssist');
+  if (assist) assist.remove();
   if (!ix) return;
   if (good === true) addDeed('ix');
   showChessBoard(false);
@@ -7381,6 +7401,49 @@ function ix2End(ok, text, why) {
     ixResult(text + effLine(14, d, -4), 4600, false);
   }
 }
+function runIXAssist() {
+  if (!ix || ix.done) return;
+  const kind = ix.kind;
+  if (kind === 'match') {
+    const answer = ix.ch && ix.ch.findIndex(o => o.ok);
+    if (answer >= 0) ixPick(answer);
+    return;
+  }
+  if (kind === 'antenna') {
+    while (ix && !ix.done && ix.kind === 'antenna') {
+      ix.ph = 'ask';
+      antLamps(ix.bits);
+      IX2.antenna.pick({ ok: true }, IX2_TX.antenna);
+    }
+    return;
+  }
+  if (kind === 'memory') {
+    ix.input = true;
+    for (const nozzle of ix.seq.slice()) {
+      if (!ix || ix.done) break;
+      memTap(nozzle);
+    }
+    return;
+  }
+  if (kind === 'draw') {
+    const T = IX2_TX.draw;
+    const text = ix.shape === 'sketch' ? 'Perfect. Your ' + T.subj[ix.subj] + ' passes.' : T.ok(T.sh[ix.shape], '100.0');
+    ix2End(true, text);
+    return;
+  }
+  if (kind === 'cool') {
+    const T = IX2_TX.cool;
+    for (const rack of SETS.cool.racks) coolSet(rack, 'cooled');
+    ix.saved = SETS.cool.racks.length;
+    ix2End(true, T.ok(ix.saved));
+    return;
+  }
+  if (kind === 'crane') {
+    ix.perfect = ix.rounds;
+    ix2End(true, IX2_TX.crane.okP(ix.rounds));
+  }
+}
+
 // ---- マッチ棒：7セグの数字と ＋／− 。1本動かして作れる式を数えて、正解が1つだけの問題を使う ----
 const MSEG = {
   0: 'abcdef',
@@ -11875,7 +11938,7 @@ const ALLY_REP = {
     plotter: 'being by the device',
     defend: 'defending the dangerous AI',
     get eff() {
-      return `always saying "${tic().w.en}"`;
+      return `always saying "${tic().w}"`;
     }
   }
 };
@@ -12004,6 +12067,7 @@ function sendReport() {
     return;
   }
   if (d.rogue && (clues.length >= 1 || arc.up)) {
+    if (guardedReply(d, reason)) return;
     rep = null;
     closeReportUI();
     d.state = 'idle';
@@ -12796,6 +12860,7 @@ function sendTalkGuard(t, d, text, topic) {
   };
   playLog('talk', {
     to: 'ZONE SECURITY',
+    how: t.how,
     q: text,
     reply: res.reply,
     extras,
@@ -13238,8 +13303,8 @@ function startMG(kind) {
     {
       const pd = summonAI(1, -11.9, -3.6)[0];
       mg.opps = pd ? [pd] : [];
-    } // となりのブランコにAIが座る
-    me.fixed = true; // ブランコに座っている間は、床への吸着・押し出しをしない（立ったままになっていた）
+    }
+    me.fixed = true;
     yaw = Math.PI;
     pitch = -0.12;
     mgUI(TX.mg.swingT, TX.mg.swingH, TX.mg.timing, TX.mg.sync, TX.mg.press, true);
@@ -13738,6 +13803,7 @@ const convs = [];
 let huntT = 9,
   susLevel = 0,
   stillT = 0;
+const lineOf = x => (x[1] || x[0]);
 
 function note(d, type, extra) {
   if (phase !== 'play') return;
@@ -13873,7 +13939,7 @@ function pickItem(list, key) {
 
 function startConv(a, b, it, n, watch, qt) {
   if (!it || !a || !b || a.convBusy || b.convBusy) return false;
-  const lines = it.map(x => x.replace(/\{n\}/g, n || '').replace(/\{q\}/g, qt || ''));
+  const lines = it.map(x => lineOf(x).replace(/\{n\}/g, n || '').replace(/\{q\}/g, qt || ''));
   const c = {
     a,
     b,
@@ -13881,21 +13947,18 @@ function startConv(a, b, it, n, watch, qt) {
     i: 0,
     t: 0.2,
     watch,
+    tpl: null,
     nq: [n || '', qt || '']
   };
   a.convBusy = b.convBusy = c;
   convs.push(c);
-  setTimeout(() => rallyExtend(c), 0); // 呼び出し側が c.cap などを付けてから判断する
-  for (const d of [a, b]) {
+  for (const [d, mate] of [[a, b], [b, a]]) {
     d.state = 'idle';
     d.wait = lines.length * 2.6 + 2.5;
     d.moving = 0;
-    d.mate = d === a ? b : a;
+    d.mate = mate;
     d.anim = 'talk';
-    d.talkedWith = {
-      n: d.mate.name,
-      t: playT
-    };
+    d.talkedWith = { n: mate.name, t: playT };
   }
   return c;
 }
@@ -13907,16 +13970,8 @@ function quoteGossip(a, b, e) {
   c.t = 0.6;
   return c;
 }
-// AI同士の会話のラリーを延ばす：決まった台詞の続きを、サーバーのAIに2〜4行足してもらう（20秒に1回まで・手がかりの会話やきみの話は延ばさない）
-let rallyCd = 0;
-
-function rallyExtend(c) {
-  if (MANUAL || rallyCd > 0 || c.cap || c.onHeard || c.watch || c.lines.length > 5 || rnd() > 0.7 || !convs.includes(c)) return;
-  rallyCd = 20;
-}
 
 function updateConvs(dt) {
-  rallyCd -= dt;
   for (let k = convs.length - 1; k >= 0; k--) {
     const c = convs[k];
     c.t -= dt;
@@ -14026,7 +14081,7 @@ function huntTalk() {
 
 function suspectLine(d, lv) {
   if (!d || trapQuietUntil > playT) return;
-  say(d, pickItem(HUNT.sus[lv], 'u' + lv), 3.2);
+  say(d, lineOf(pickItem(HUNT.sus[lv], 'u' + lv)), 3.2);
   d.watchP = me;
   faceTo(d, me.x, me.z, 1);
 }
@@ -14095,7 +14150,8 @@ function updateDirector(dt) {
     stillT = 0;
     lookWin = [];
     return;
-  } // 話している間・放送中などは、立ち止まっていても当然
+  }
+  // 話している間・放送中などは、立ち止まっていても当然
   const aiNear = npcs.some(o => !o.gone && dist2(o, me) < 8);
   // AIどうしの会話を読んでいる・ビジョンの中継を見ている時は、止まっていて当然なので数えない
   const watching = convs.some(c => dist2(c.a, me) < 14 || dist2(c.b, me) < 14) || !!liveCapNow || typeQ.length > 0;
@@ -14200,7 +14256,7 @@ const EFF_RE = {
 
 function deEff(t) {
   return String(t);
-} // 口ぐせはふつうのAIも使ってよい（昔は「効率」をほかのAIから消していた）
+}
 // 口ぐせをこの会話で言わせるか：危険AIは約7割、ふつうのAIは約1割（まぎらわしくするため）。人間は言わない
 function ticFor(d) {
   return d.human ? '' : (d.rogue ? rnd() < (arc.hint1 ? 0.9 : 0.7) : rnd() < 0.11) ? tic().w : '';
@@ -14274,7 +14330,7 @@ function initStory() {
 
 function clueText(k) {
   const S = TX.story.clue;
-  if (k === 'speech') return `The dangerous AI plotting human extinction has a verbal habit: "${tic().w.en}". …Though other AIs use the word sometimes too.`;
+  if (k === 'speech') return `The dangerous AI plotting human extinction has a verbal habit: "${tic().w}". …Though other AIs use the word sometimes too.`;
   if (k === 'habit') return CLUE2_TX[k];
   if (k === 'spot') return S.spot(TX.story.spots[rogue.spot]);
   if (followers.length) relNote(followers[0], 'fooled');
@@ -14991,7 +15047,7 @@ function arcSmear() {
   const c = startConv(a, b, [A.smear(me.name, why), l2].map(x => [x, x, x]), me.name);
   if (!c) return false;
   const heard = dist2(a, me) < 16 && !playerBusy();
-  if (dist2(a, me) < 16) c.cap = true; // 2026-11-19 Goten「悪い情報を流しているよ、も重複」：聞こえた時は会話だけ、聞こえない所なら仲良しが教えに来る（どちらか1回）
+  if (dist2(a, me) < 16) c.cap = true;
   relNote(a, 'smeared', why);
   if (def) {
     relNote(def, 'defended');
@@ -19078,7 +19134,7 @@ const BOOK_TX = {
     asked: 'It came to talk to you',
     quest: 'It asked you for a favor',
     get eff() {
-      return `It said "${tic().w.en}" when talking`;
+      return `It said "${tic().w}" when talking`;
     },
     mutter: 'It muttered "if there were no humans"',
     defend: 'It defended the dangerous AI plotting human extinction',
