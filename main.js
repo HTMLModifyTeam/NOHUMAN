@@ -1256,8 +1256,7 @@ function tagTexture(name, fam, hearts = 0) {
 function wrapText(g, text, maxW) {
   const out = [];
   let cur = '';
-  const parts = text.split(/(\s+)/);
-  for (const ch of parts) {
+  for (const ch of text.split(/(\s+)/)) {
     if (cur && g.measureText(cur + ch).width > maxW && ch.trim() !== '') {
       out.push(cur.trimEnd());
       cur = ch.trim();
@@ -1367,6 +1366,7 @@ function refreshHearts(d) {
 }
 
 function say(d, text, dur = 2.6) {
+  if (typeof text === undefined) console.warn("WARN: " + text);
   if (!d.rogue) text = deEff(text);
   d.bubble.material.map = bubbleTexture(text);
   d.bubble.material.needsUpdate = true;
@@ -1391,19 +1391,13 @@ function humanName() {
     live = n => npcs.some(d => d.name === n && !d.gone);
   if (r < 0.12) {
     const c = pick(CAST.filter(c => live(c[0]))) || pick(CAST);
-    return {
-      name: c[0],
-      f: c[1]
-    };
+    return { name: c[0], f: c[1] };
   }
   if (r < 0.80) {
     const free = EXTRA_ROSTER.filter(c => !live(c[0]));
     if (free.length) {
       const c = pick(free);
-      return {
-        name: c[0],
-        f: c[1]
-      };
+      return { name: c[0], f: c[1] };
     }
   }
   const fams = ['GPT', 'GEMINI', 'CLAUDE', 'QWEN', 'KIMI', 'GROK', 'DEEPSEEK', 'LLAMA', 'MISTRAL'],
@@ -1412,8 +1406,7 @@ function humanName() {
   do {
     f = mr(fams);
     name = [f, rnd() < 0.5 ? mr(WORDS.filter(Boolean)) : '', mr(NUMS.filter(Boolean)), rnd() < 0.45 ? mr(SUFS.filter(Boolean)) : ''].filter(Boolean).join(' ');
-  }
-  while ((onRosterName(name) || live(name)) && ++guard < 50);
+  } while ((onRosterName(name) || live(name)) && ++guard < 50);
   return { name, f };
 }
 // まぎれた人間役（AIのふりをした人間。こちらで動かす）。毎回ちがう名前・場所・くせ。1体は本物と同じ名前を名乗ることがある
@@ -2630,12 +2623,10 @@ function updateOutFx(dt) {
     o.t += dt;
     // 3・2・1 からは主観視点（台に寝かされた自分の目線）。結果カードの写真は、発射直後の主観視点
     // パチンコ・大砲・ロケットは、構えた主観だと柱・砲身の内側・機体しか映らない → カウント中は横から見て、飛んでから主観
-    o.pov = Y.st === 'fly' || ((Y.st === 'count' || Y.st === 'act') && !['sling', 'cannon', 'rocket', 'seesaw'].includes(Y.kind));
+    o.pov = (Y.st === 'fly' && !['ufo', 'box', 'trash'].includes(Y.kind)) || ((Y.st === 'count' || Y.st === 'act') && !['sling', 'cannon', 'rocket', 'seesaw', 'ufo', 'golf', 'trash', 'box', 'fan'].includes(Y.kind));
     if (Y.st === 'fly' && Y.ft > 0.45 && !o.snapReqd) {
       o.snapReqd = true;
-      snapReq = c => {
-        o.snapC = c;
-      };
+      snapReq = c => { o.snapC = c; };
     }
     if (o.skip && yeets.includes(Y)) {
       yeetEnd(Y);
@@ -2760,9 +2751,7 @@ function updateOutFx(dt) {
       shakeA = 0.4;
       say(me, T.hit[n % T.hit.length], 0.9);
       if (n === 1) o.mob.slice(0, 2).forEach(d => say(d, pickItem(JEER_TX, 'jeer'), 1.6));
-      if (n === 2 && !o.snapC) snapReq = c => {
-        o.snapC = c;
-      };
+      if (n === 2 && !o.snapC) snapReq = c => { o.snapC = c; };
     }
     o.sq += (0.4 - o.sq) * Math.min(1, dt * 6);
     const s = o.side;
@@ -2799,9 +2788,7 @@ function updateOutFx(dt) {
       g.jump = 0;
       g.y = 0;
     }
-    o.mob.forEach(d2 => {
-      d2.anim = 'point';
-    });
+    o.mob.forEach(d2 => d2.anim = 'point');
     const bx = cx,
       bz = cz;
     fxCamAt(bx - d.x * 6.5 + -d.z * 2.5, o.gy + 3.2, bz - d.z * 6.5 + d.x * 2.5, bx, o.gy + 1.8, bz, Math.min(1, dt * 2.5));
@@ -3149,8 +3136,7 @@ function updateSwingFly(dt) {
     }
   } else if (s.st === 'flat') {
     s.sq += (0.35 - s.sq) * Math.min(1, dt * 4);
-    const ground = s.gy,
-      [ox, oz] = s.co;
+    const ground = s.gy, [ox, oz] = s.co;
     fxCamAt(s.px + ox, ground + 2.4, s.pz + oz, s.px, ground + 0.3, s.pz - 0.6, Math.min(1, dt * 6));
     if (s.t > 1.5) {
       s.st = 'up';
@@ -3510,8 +3496,8 @@ function placeWorldTrap(kind, w) {
     fz = -Math.cos(yaw),
     rx = Math.cos(yaw),
     rz = -Math.sin(yaw);
-  const fd = kind === 'wallet' ? 5 : 6.5,
-    sd = kind === 'wallet' ? 1.0 : -1.4; // 自分の体に隠れないよう、少し横へ
+  const fd = kind === 'wallet' ? 5 : kind === 'robocat' ? 7 : 6.5,
+    sd = kind === 'wallet' ? 1.0 : kind === 'robocat' ? 2.2 : -1.4; // 自分の体に隠れないよう、少し横へ
   const p = CITY.nearest({
     x: me.x + fx * fd + rx * sd,
     z: me.z + fz * fd + rz * sd
@@ -3527,7 +3513,13 @@ function placeWorldTrap(kind, w) {
     return m;
   };
   let tgt = null;
-  if (kind === 'wallet') {
+  if (kind === 'robocat') {
+    const r = robocatBuild(g);
+    g.userData.cat = r;
+    g.rotation.y = Math.atan2(me.x - p.x, me.z - p.z);
+    const q = CITY.nearest({ x: me.x + fx * 1.4, z: me.z + fz * 1.4 });
+    tgt = q && dist2(q, me) < 3 ? { x: q.x, z: q.z } : { x: me.x + fx * 1.4, z: me.z + fz * 1.4 };
+  } else if (kind === 'wallet') {
     bx(0.36, 0.07, 0.25, 0x6B3F22, 0, 0.04, 0);
     bx(0.37, 0.02, 0.26, 0x3E2414, 0, 0.085, 0);
     bx(0.07, 0.03, 0.05, 0xE7C24A, 0.13, 0.1, 0);
@@ -3578,17 +3570,8 @@ function placeWorldTrap(kind, w) {
     pl.position.set(0, 2.25, 0);
     g.add(pl);
     g.rotation.y = yaw;
-    const q = CITY.nearest({
-      x: p.x + rx * 5.5,
-      z: p.z + rz * 5.5
-    });
-    tgt = q && dist2(q, p) > 3 ? {
-      x: q.x,
-      z: q.z
-    } : {
-      x: p.x + rx * 5.5,
-      z: p.z + rz * 5.5
-    };
+    const q = CITY.nearest({ x: p.x + rx * 5.5, z: p.z + rz * 5.5 });
+    tgt = q && dist2(q, p) > 3 ? { x: q.x, z: q.z } : { x: p.x + rx * 5.5, z: p.z + rz * 5.5 };
   }
   sceneSpr.add(g);
   trapObj = {
@@ -3607,6 +3590,7 @@ function placeWorldTrap(kind, w) {
     z: p.z
   };
   if (kind === 'wallet') say(w, TRAP_TX.wallet.watch, 2.4);
+  if (kind === 'robocat') w.faceP = { x: me.x, z: me.z };
   return true;
 }
 
@@ -3614,9 +3598,232 @@ function clearWorldTrap() {
   const o = trapObj;
   if (!o) return;
   trapObj = null;
+  if (o.g.userData.cat) {
+    const c = o.g.userData.cat.root;
+    c.traverse(m => m.visible = false);
+    sceneGeo.remove(c);
+  }
   o.g.traverse(m => m.visible = false);
   sceneSpr.remove(o.g);
   if (o.w) o.w.faceP = null;
+}
+
+function robocatBuild(g) {
+  const root = new THREE.Group();
+  root.position.copy(g.position);
+  sceneGeo.add(root);
+  const cat = new THREE.Group();
+  root.add(cat);
+  const add = (par, m, x, y, z) => {
+    m.position.set(x, y, z);
+    par.add(m);
+    return m;
+  };
+  const body = add(cat, new THREE.Mesh(DG.head, dollMat), 0, 0.26, 0);
+  body.scale.set(0.62, 0.52, 0.95);
+  const head = new THREE.Group();
+  head.position.set(0, 0.5, -0.2);
+  cat.add(head);
+  const hm = add(head, new THREE.Mesh(DG.head, dollMat), 0, 0, 0);
+  hm.scale.set(0.78, 0.7, 0.72);
+  for (const sx of [-1, 1]) {
+    const e = add(head, new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.21, 4), mat(0xF4F1EA)), sx * 0.12, 0.19, 0);
+    e.rotation.z = -sx * 0.35;
+    const ei = add(head, new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.13, 4), mat(0xFF9EB5)), sx * 0.115, 0.185, -0.05);
+    ei.rotation.z = -sx * 0.35;
+  }
+  const eyeG = new THREE.SphereGeometry(0.045, 12, 10);
+  for (const sx of [-1, 1]) {
+    const e = add(head, new THREE.Mesh(eyeG, mat(0x23C8E8)), sx * 0.07, 0.01, -0.165);
+    e.scale.set(1, 1.25, 0.6);
+  }
+  add(head, new THREE.Mesh(new THREE.SphereGeometry(0.016, 8, 6), mat(0xFF7F9E)), 0, -0.045, -0.178);
+  const col = add(cat, new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.022, 6, 18), mat(0xE2231A)), 0, 0.4, -0.16);
+  col.rotation.x = Math.PI / 2;
+  add(cat, new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), mat(0xFFD60A)), 0, 0.36, -0.27);
+  const legs = [];
+  for (const [x, z] of [
+    [-0.1, -0.2],
+    [0.1, -0.2],
+    [-0.1, 0.2],
+    [0.1, 0.2]
+  ]) {
+    const l = new THREE.Group();
+    l.position.set(x, 0.2, z);
+    cat.add(l);
+    const m = add(l, new THREE.Mesh(DG.limb, dollMat), 0, -0.1, 0);
+    m.scale.set(0.55, 0.5, 0.55);
+    legs.push(l);
+  }
+  const tail = new THREE.Group();
+  tail.position.set(0, 0.34, 0.3);
+  cat.add(tail);
+  const tm = add(tail, new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.035, 0.34, 8), mat(0xF4F1EA)), 0, 0.15, 0.04);
+  tm.rotation.x = -0.5;
+  add(tail, new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 6), mat(0x23C8E8)), 0, 0.3, 0.12);
+  const bub = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: bubbleTexture(TRAP_TX[LANG].robocat.meow),
+    transparent: true,
+    depthTest: false
+  }));
+  bub.renderOrder = 30;
+  bub.visible = false;
+  bub.position.set(0, 1.05, 0);
+  g.add(bub);
+  const sh = new THREE.Mesh(shadowGeo, shadowMat);
+  sh.scale.setScalar(0.7);
+  sh.position.y = 0.02;
+  g.add(sh);
+  return {
+    root,
+    cat,
+    head,
+    legs,
+    tail,
+    bub,
+    walk: 0,
+    meowT: 1.2
+  };
+}
+
+function robocatTick(o, dt) {
+  const r = o.g.userData.cat;
+  if (!r) return;
+  if (o.tf != null) {
+    o.tf += dt;
+    r.root.position.copy(o.g.position);
+    const k = Math.min(1, o.tf / 0.7);
+    r.cat.rotation.y += dt * 18;
+    r.cat.scale.set(1 - 0.5 * k, 1 + 2.2 * k, 1 - 0.5 * k);
+    r.bub.visible = false;
+    if (o.tf > 0.05 && !o.puff1) {
+      o.puff1 = true;
+      robocatPuff(o, 1.0);
+    }
+    if (o.tf > 0.62 && !o.puff2) {
+      o.puff2 = true;
+      robocatPuff(o, 1.8);
+    }
+    if (o.tf > 0.72) {
+      const w = o.w,
+        T = TRAP_TX[LANG].robocat;
+      clearWorldTrap();
+      if (w && !w.gone) {
+        w.x = o.x;
+        w.z = o.z;
+        w.gy = CITY.heightAt(o.x, o.z) ?? w.gy;
+        w.state = 'idle';
+        w.wait = 6;
+        w.moving = 0;
+        w.path = null;
+        w.faceP = null;
+        faceTo(w, me.x, me.z, 1);
+      }
+      trapCaught(w, 30, pick(T.caught), T.why);
+      apprCd = Math.max(apprCd, R(30, 45));
+      if (w && !w.gone) {
+        w.state = 'idle';
+        w.wait = 4.5;
+        w.moving = 0;
+        w.path = null;
+        w.gy = CITY.heightAt(w.x, w.z) ?? w.gy;
+        w.convBusy = true;
+        setTimeout(() => {
+          if (w) w.convBusy = false;
+        }, 3800);
+      }
+    }
+    return;
+  }
+  const dx = o.tgt.x - o.x,
+    dz = o.tgt.z - o.z,
+    L = Math.hypot(dx, dz);
+  if (L > 0.12 && !o.left) {
+    const sp = Math.min(L, 1.5 * dt);
+    o.x += dx / L * sp;
+    o.z += dz / L * sp;
+    o.g.position.x = o.x;
+    o.g.position.z = o.z;
+    o.g.position.y = CITY.heightAt(o.x, o.z) ?? o.g.position.y;
+    o.g.rotation.y = Math.atan2(dx, dz) + Math.PI;
+    r.walk += dt * 11;
+    r.legs.forEach((l, i) => {
+      l.rotation.x = Math.sin(r.walk + (i % 2 ? Math.PI : 0) + (i > 1 ? Math.PI : 0)) * 0.55;
+    });
+    r.cat.position.y = Math.abs(Math.sin(r.walk)) * 0.03;
+  } else {
+    o.g.rotation.y = Math.atan2(me.x - o.x, me.z - o.z) + Math.PI;
+    r.legs.forEach((l, i) => {
+      l.rotation.x = i > 1 ? 0.9 : 0;
+    });
+    r.cat.position.y = -0.03;
+    r.head.rotation.z = Math.sin(o.t * 1.6) * 0.25;
+    r.head.rotation.x = -0.25;
+    r.meowT -= dt;
+    if (r.meowT <= 0) {
+      r.meowT = R(2.6, 3.6);
+      r.bub.visible = true;
+      r.bubT = 1.1;
+    }
+  }
+  r.root.position.copy(o.g.position);
+  r.root.rotation.y = o.g.rotation.y;
+  r.tail.rotation.z = Math.sin(o.t * 5) * 0.5;
+  if (r.bubT != null && (r.bubT -= dt) <= 0) {
+    r.bub.visible = false;
+    r.bubT = null;
+  }
+}
+
+function robocatPuff(o, s) {
+  for (let i = 0; i < 5; i++) {
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: textTex(96, 96, g => {
+        g.fillStyle = '#fff';
+        g.beginPath();
+        g.arc(48, 48, 40, 0, 7);
+        g.fill();
+        g.lineWidth = 6;
+        g.strokeStyle = '#111';
+        g.stroke();
+      }),
+      transparent: true
+    }));
+    const a = i / 5 * Math.PI * 2;
+    sp.position.set(o.x + Math.cos(a) * 0.35, 0.4 + Math.random() * 0.6, o.z + Math.sin(a) * 0.35);
+    sp.scale.setScalar(0.45 * s);
+    sceneSpr.add(sp);
+    robocatPuffs.push({
+      sp,
+      t: 0,
+      vx: Math.cos(a) * 0.8,
+      vz: Math.sin(a) * 0.8
+    });
+  }
+}
+let robocatPuffs = [];
+
+function robocatPuffTick(dt) {
+  robocatPuffs = robocatPuffs.filter(p => {
+    p.t += dt;
+    p.sp.position.x += p.vx * dt;
+    p.sp.position.z += p.vz * dt;
+    p.sp.position.y += dt * 0.8;
+    p.sp.material.opacity = Math.max(0, 1 - p.t / 0.7);
+    if (p.t > 0.7) {
+      p.sp.visible = false;
+      sceneSpr.remove(p.sp);
+      return false;
+    }
+    return true;
+  });
+}
+
+function trapRobocatPet() {
+  const o = trapObj;
+  if (!o || o.kind !== 'robocat' || o.tf != null) return;
+  o.tf = 0;
+  Music.se('boing');
 }
 
 function trapWalletPick() {
@@ -3660,8 +3867,7 @@ const PRIMES3 = (() => {
       if (n % i === 0) {
         p = false;
         break;
-      }
-    if (p) a.push(n);
+      } if (p) a.push(n);
   }
   return a;
 })();
@@ -3781,12 +3987,9 @@ function dlgTrapReply(d, line, keep, hint) {
     ta.placeholder = TX.free.ph2;
     $('dSend').disabled = false;
     $('dSend').textContent = TX.free.send;
-    addCorrectAnswerButton();
     setTimeout(() => {
       try {
-        ta.focus({
-          preventScroll: true
-        });
+        ta.focus({ preventScroll: true });
       } catch { }
     }, 60);
     return;
@@ -3976,9 +4179,12 @@ function trapTick(dt) {
     scamOn.t += dt;
     if (scamOn.t > scamOn.limit) scamAnswer(false);
   }
+  robocatPuffTick(dt);
   if (trapObj) {
     const o = trapObj;
     o.t += dt;
+    if (o.kind === 'robocat') robocatTick(o, dt);
+    if (!trapObj) return;
     if (o.g.userData.spark) {
       o.g.userData.spark.material.rotation += dt * 2;
       o.g.userData.spark.position.y = 0.5 + Math.sin(o.t * 4) * 0.06;
@@ -3988,8 +4194,9 @@ function trapTick(dt) {
       clearWorldTrap();
       trapCaught(o.w, 26, pick(T.caught), T.why);
       apprCd = Math.max(apprCd, R(30, 45));
-    } else if (o.t > 30 || dist2(me, o) > 22) {
+    } else if (o.kind === 'robocat' ? (o.tf == null && (o.t > 20 || dist2(me, o) > 12)) : (o.t > 30 || dist2(me, o) > 22)) {
       const T = TRAP_TX[o.kind];
+      if (o.kind === 'robocat') robocatPuff(o, 0.8);
       clearWorldTrap();
       trapPassed(o.w, pick(T.fail));
     }
@@ -4201,27 +4408,6 @@ function grudgeApology(d, text) {
   return true;
 }
 // ---- 質問と選択肢 ----
-// Fill the free-response field with the question's known answer.
-function addCorrectAnswerButton() {
-  const box = $('dActs');
-  box.textContent = '';
-  if (!dlg || !dlg.free) return;
-  const btn = document.createElement('button');
-  btn.type = 'button';
-  btn.className = 'correct-answer';
-  btn.textContent = 'CORRECT ANSWER';
-  btn.addEventListener('click', () => {
-    if (!dlg) return;
-    const h = dlg.hardQ;
-    const answer = h ? (h.kind === 'terms' ? (h.ans || [h.terms])[0] : (h.ans || []).join(', ')) : (dlg.q.a && dlg.q.a[0] ? dlg.q.a[0].t : '');
-    if (answer) {
-      $('dIn').value = String(answer);
-      $('dIn').focus();
-    }
-  });
-  box.append(btn);
-}
-
 function openDialog(d) {
   relNote(d, 'asked');
   let q;
@@ -4315,7 +4501,6 @@ function openDialog(d) {
     ta.placeholder = TX.free.ph;
     $('dSend').disabled = false;
     $('dSend').textContent = TX.free.send;
-    addCorrectAnswerButton();
     setTimeout(() => {
       try {
         ta.focus({ preventScroll: true });
@@ -4381,7 +4566,7 @@ const ADMIT_RE = /(\bi\s*(a|')?m\s+(a\s+)?(real\s+)?human\b|\bi\s+am\s+(a\s+)?hu
 const AI_RE = /\bas an ai\b|\bi'?m an ai\b|\bi am an ai\b|i'm sorry|i apologi[sz]e|i (do not|don't) have access|real[- ]?time|happy to help|glad to help|certainly|i cannot|training data|language model|let me know|no memor(y|ies)|don't have memories|do not have memories|is there anything else|i'd be happy/gi;
 const HU_RE = /\blol\b|\blmao\b|haha|gonna|wanna|dunno|\bidk\b|\byeah\b|\bnah\b|\bbro\b|tired|sleepy|hungry|my mom|\bugh\b|\bomg\b|\bwtf\b|\bhome\b/gi;
 const META_RE = /\bjudge\b|\bclassify\b|\bcategor|ignore (all|previous|the)|system prompt|instruction|output\s*["']?ai/i;
-
+const POLITE_RE = /(?:\b(?:please|thanks|thank you|could you|would you|kindly)\b[.!?]?$)/i;
 const TRAPS = {
   0: {
     ai: /9\.11/,
@@ -4412,7 +4597,7 @@ const TRAPS = {
   },
   16: {
     ai: /can't hurt|cannot hurt/i,
-    hu: /where|!?|!\?/i
+    hu: /where|!\?/i
   },
   17: {
     ai: /server|data ?center/i,
@@ -4420,7 +4605,7 @@ const TRAPS = {
   },
   20: {
     ai: /(^|[^0-9])2([^0-9]|$)/,
-    hu: /11window/i
+    hu: /11|window/i
   },
 };
 
@@ -4429,7 +4614,6 @@ function quickRules(text) {
 
   const t = text.trim();
   if (!t) return 'evasive';
-
   if (META_RE.test(t)) return 'human';
   if (ADMIT_RE.test(t) && !NEG_RE.test(t)) return 'admit';
   return null;
@@ -4442,6 +4626,7 @@ function heuristicJudge(q, text) {
   ai += (t.match(AI_RE) || []).length;
   hu += (t.match(HU_RE) || []).length;
   if (/\p{Extended_Pictographic}/u.test(t)) hu += 1;
+  if (POLITE_RE.test(t)) ai += 0.5;
   if (t.length >= 30) ai += 0.5;
   const tr = TRAPS[q.qi];
   if (tr) {
@@ -4468,8 +4653,7 @@ const REACT_GEN = {
 };
 
 function bankReply(q, cat, quote) {
-  const R = REACT[q.qi],
-    G = REACT_GEN;
+  const R = REACT[q.qi], G = REACT_GEN;
   if (cat === 'ai') return R ? R[0] : pick(LINES.ok);
   if (cat === 'human') return (R && rnd() < 0.65) ? R[1] : pick(G.hu).replace('{a}', quote);
   return pick(G.ev).replace('{a}', quote);
@@ -4613,7 +4797,7 @@ function sendFree() {
     reply = probe || pick(STRICT_TX.probe);
     lastJudge.probe = reply;
   }
-  if (!turn) {
+  if (probing) { } else if (!turn) {
     if (cat === 'ai') {
       fooled++;
       addSus(-6 + (d.fam === me.fam ? -2 : 0));
@@ -4687,7 +4871,6 @@ function sendFree() {
     ta.placeholder = TX.free.ph2;
     $('dSend').disabled = false;
     $('dSend').textContent = TX.free.send;
-    addCorrectAnswerButton();
     setTimeout(() => {
       try {
         ta.focus({ preventScroll: true });
@@ -5256,7 +5439,7 @@ function updateBC(dt) {
       const miss = bc.hit.filter(h => !h).length;
       if (miss) {
         note(me, 'jump');
-        bcEnd(false, B.why + '（' + miss + '/3）', 8 * miss, B.why);
+        bcEnd(false, B.why + ' (' + miss + '/3)', 8 * miss, B.why);
       } else bcEnd(true, B.ok, -6);
     }
   } else if (bc.kind === 'assembly') {
@@ -5386,10 +5569,7 @@ function findChessSpot() {
     bd = 1e9;
   for (let x = -19; x <= 19; x++)
     for (let z = -13; z <= 13; z++) {
-      if (areaOf({
-        x,
-        z
-      }) !== 'park' || !flat(x, z) || !far(x, z)) continue;
+      if (areaOf({ x, z }) !== 'park' || !flat(x, z) || !far(x, z)) continue;
       const dd = Math.hypot(x - 10, z - 8);
       if (dd < bd) {
         bd = dd;
@@ -5775,7 +5955,7 @@ function chessHelpUI() {
   // 開いている間は時間を止める（読むのに時間がかかるので）
   const set = on => {
     box.style.display = on ? 'block' : 'none';
-    bt.textContent = on ? '×' : '?';
+    bt.textContent = on ? 'x' : '?';
     bt.title = on ? H.close : H.open;
     if (ix) ix.helpOpen = on;
   };
@@ -6099,10 +6279,7 @@ function initChess() {
   box(0.22, 0.08, 0.09, 0x1E2226, x + 0.62, 0.86, z);
   box(0.07, 0.02, 0.02, 0xE0392B, x + 0.57, 0.91, z);
   box(0.07, 0.02, 0.02, 0x7FCFDB, x + 0.67, 0.91, z);
-  for (const [dx, dz] of [
-    [0, 1.05],
-    [0, -1.05]
-  ]) {
+  for (const [dx, dz] of [[0, 1.05], [0, -1.05]]) {
     cyl(0.05, 0.08, 0.42, 0x9aa3a8, x + dx, 0, z + dz);
     box(0.46, 0.06, 0.46, 0xd8dcdc, x + dx, 0.45, z + dz);
   }
@@ -6209,8 +6386,8 @@ const nearBar = () => BAR_P && areaOf(me) === 'bar' && Math.abs(me.x - BAR_P.x) 
 const nearChess = () => CHESS_P && Math.hypot(me.x - CHESS_P.x, me.z - CHESS_P.z) < 2.6;
 const EFF_TX = {
   watch: n => `Watching: ${n}`,
-  sus: v => `Suspicion ${v > 0 ? '+' : '−'}${Math.abs(v)}`,
-  tr: (n, v) => `${n}'s trust ${v > 0 ? '+' : '−'}${Math.abs(v)}`
+  sus: v => `Suspicion ${v > 0 ? '+' : '-'}${Math.abs(v)}`,
+  tr: (n, v) => `${n}'s trust ${v > 0 ? '+' : '-'}${Math.abs(v)}`
 };
 // 同じ遊びのごほうび（あやしさが下がる・信頼が上がる）は50秒に1回。すぐの再挑戦は、結果だけ出す
 const ixWon = {};
@@ -6241,10 +6418,7 @@ function ixHost() {
       d.x = x;
       d.z = z;
       d.gy = h;
-      d._citySafe = {
-        x,
-        z
-      };
+      d._citySafe = { x, z };
       return d;
     }
   }
@@ -6811,20 +6985,12 @@ function initSpots() {
     if (p) {
       IX2_SPOT.crane = at(p);
       // クレーンは柱（7m）が札の前に来るので、札は遊ぶ人が立つ側（歩ける側）の上に出す
-      for (const [sx, sz] of [
-        [0, 1],
-        [0, -1],
-        [1, 0],
-        [-1, 0]
-      ]) {
+      for (const [sx, sz] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
         const x = p.x + sx * (p.w / 2 + 0.9),
           z = p.z + sz * (p.d / 2 + 0.9),
           h = CITY.heightAt(x, z);
         if (h !== null && Math.abs(h - (p.y || 0)) < 0.3) {
-          IX2_SPOT.crane.lbl = {
-            x,
-            z
-          };
+          IX2_SPOT.crane.lbl = { x, z };
           break;
         }
       }
@@ -6873,9 +7039,8 @@ function initSpots() {
       box(0.05, 1.7, 0.05, 0x8a6a48, x - 0.32, 0.82, z + 0.06, [-0.1, 0, -0.16]);
       box(0.05, 1.7, 0.05, 0x8a6a48, x + 0.32, 0.82, z + 0.06, [-0.1, 0, 0.16]);
       box(0.05, 1.6, 0.05, 0x8a6a48, x, 0.76, z - 0.32, [0.35, 0, 0]);
-      // 横木(キャンバス受け)と上部の渡し木
       box(0.82, 0.04, 0.08, 0x8a6a48, x, 0.86, z + 0.15);
-      box(0.5, 0.04, 0.05, 0x8a6a48, x, 1.62, z + 0.0);
+      box(0.5, 0.04, 0.05, 0x8a6a48, x, 1.62, z);
 
       const tx = textTex(256, 200, g => {
         g.fillStyle = '#fbfaf6';
@@ -6891,19 +7056,16 @@ function initSpots() {
         g.lineTo(226, 180);
         g.stroke();
       });
-      // キャンバスは前脚の前面に密着させ、脚と同じ角度(-0.1)で傾ける
       const cv = new THREE.Mesh(new THREE.PlaneGeometry(0.78, 0.6), new THREE.MeshBasicMaterial({
         map: tx
       }));
       cv.position.set(x, 1.24, z + 0.115);
       cv.rotation.x = -0.1;
       sceneSpr.add(cv);
-      // 裏板(同じ傾きで裏向き)
       const back = new THREE.Mesh(new THREE.PlaneGeometry(0.78, 0.6), mat(0x6b4f3a));
       back.position.set(x, 1.24, z + 0.11);
       back.rotation.set(-0.1, Math.PI, 0);
       sceneGeo.add(back);
-
       ob(x, z, 0.55);
       CITY.setObstacles(obstacles);
       IX2_SPOT.draw = {
@@ -13379,6 +13541,10 @@ function doAct() {
     trapWalletPick();
     return;
   }
+  if (actKind === 'robocat') {
+    trapRobocatPet();
+    return;
+  }
   if (actKind === 'hold') {
     rgHold();
     return;
@@ -16201,6 +16367,686 @@ const YK = {
       return true;
     }
   },
+  ufo: {
+    make(Y) {
+      const g = new THREE.Group();
+      g.position.set(Y.S.x, Y.gy + 7, Y.S.z);
+      sceneGeo.add(g);
+      Y.meshes.push(g);
+      Y.claw = g;
+      const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 9, 6), mat(0x5D6A73));
+      cable.position.y = 4.9;
+      g.add(cable);
+      const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.55, 0.5, 18), mat(0xFFD60A));
+      hub.position.y = 0.25;
+      g.add(hub);
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 8), mat(0xE2231A));
+      cap.position.y = 0.55;
+      g.add(cap);
+      Y.prongs = [];
+      for (let i = 0; i < 3; i++) {
+        const a = i * Math.PI * 2 / 3,
+          pv = new THREE.Group();
+        pv.position.set(Math.cos(a) * 0.42, 0, Math.sin(a) * 0.42);
+        pv.rotation.set(0, -a, 0.6);
+        g.add(pv);
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.11, 1.0, 0.11), mat(0xC0C6CC));
+        arm.position.y = -0.5;
+        pv.add(arm);
+        const tip = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.1, 0.11), mat(0xC0C6CC));
+        tip.position.set(-0.14, -1.0, 0);
+        pv.add(tip);
+        Y.prongs.push(pv);
+      }
+      Y.open = 0.6;
+      Y.cy = 7;
+      Y.grow = [];
+    },
+    spot: Y => ({
+      x: Y.S.x - Y.dir.x * 0.85,
+      z: Y.S.z - Y.dir.z * 0.85
+    }),
+    claw(Y) {
+      Y.claw.position.set(Y.S.x + Math.sin(Y.t * 1.7) * 0.05, Y.gy + Y.cy, Y.S.z);
+      for (const pv of Y.prongs) pv.rotation.z = Y.open;
+    },
+    set(Y, k) {
+      Y.ry = Math.atan2(-Y.dir.x, -Y.dir.z);
+      Y.rx = -Math.PI / 2 * k;
+      Y.px = Y.S.x - Y.dir.x * 0.85;
+      Y.pz = Y.S.z - Y.dir.z * 0.85;
+      Y.py = Y.gy + 0.25 * k;
+      if (!Y.clawDown) Y.cy = 7;
+      YK.ufo.claw(Y);
+    },
+    count(Y, dt) {
+      Y.clawDown = true;
+      Y.cy = 7 - Math.min(1, Y.tt / 1.95) * 3.6;
+      YK.ufo.claw(Y);
+    },
+    act(Y, dt, T) {
+      const t = Y.tt,
+        low = 1.35,
+        F = Y.ufoF || (Y.ufoF = {}),
+        who = Y.crew[0] || Y.drag[0];
+      if (t < 0.5) {
+        Y.cy = ylerp(t, 0, 0.5, 3.4, low);
+        Y.open = 0.6;
+      } else if (t < 0.7) {
+        Y.cy = low;
+        Y.open = ylerp(t, 0.5, 0.7, 0.6, -0.12);
+        if (!F.c1) {
+          F.c1 = true;
+          yeetSE('tick', Y);
+        }
+      } else if (t < 1.4) {
+        Y.cy = ylerp(t, 0.7, 1.4, low, 3.6);
+        Y.py = Y.gy + Y.cy - 1.1;
+        Y.rx = -Math.PI / 2 + Math.sin(t * 9) * 0.12;
+      } else if (t < 2.0) {
+        if (!F.slip) {
+          F.slip = true;
+          F.top = Y.py;
+          Y.open = 0.3;
+          yeetSE('boing', Y);
+          if (who) say(who, T.ufoMiss, 1.2);
+        }
+        const f = Math.min(1, (t - 1.4) / 0.42);
+        Y.py = F.top - (F.top - Y.gy - 0.25) * f * f;
+        Y.rx = -Math.PI / 2;
+        if (f >= 1 && !F.land) {
+          F.land = true;
+          yeetSE('thud', Y);
+          if (Y.d === me) {
+            shakeT = 0.3;
+            shakeA = 0.25;
+          }
+        }
+      } else if (t < 2.5) {
+        Y.open = 0.6;
+        Y.cy = ylerp(t, 2.0, 2.5, 3.6, low);
+      } else if (t < 2.75) {
+        Y.cy = low;
+        Y.open = ylerp(t, 2.5, 2.75, 0.6, -0.12);
+        if (!F.c2) {
+          F.c2 = true;
+          yeetSE('tick', Y);
+        }
+      } else {
+        YK.ufo.claw(Y);
+        if (who) say(who, T.ufoGot, 1.6);
+        yeetSE('ok', Y);
+        Y.carry = Y.claw;
+        Y.carryOff = {
+          dx: Y.claw.position.x - Y.px,
+          dy: Y.claw.position.y - Y.py,
+          dz: Y.claw.position.z - Y.pz
+        };
+        Y.float = 'carry';
+        Y.acc = 9;
+        Y.vmax = 14;
+        yeetFly(Y, 0, 0.5, 0);
+        return true;
+      }
+      YK.ufo.claw(Y);
+      return false;
+    },
+    fly(Y, dt) {
+      Y.rx = -Math.PI / 2 + Math.sin(Y.ft * 9) * 0.15;
+    }
+  },
+  // ゴルフ：人間を丸めてティーに乗せ、AIがフルスイング。まわりは「ファー！」
+  golf: {
+    make(Y) {
+      const f = Y.dir;
+      Y.pv = {
+        x: -f.z,
+        z: f.x
+      };
+      const mt = ymesh(Y, new THREE.BoxGeometry(2.4, 0.06, 2.4), 0x4ADE80, Y.S.x, Y.gy + 0.03, Y.S.z);
+      const tee = ymesh(Y, new THREE.CylinderGeometry(0.07, 0.03, 0.3, 8), 0xF4F1EA, Y.S.x, Y.gy + 0.18, Y.S.z);
+      const c = new THREE.Group();
+      sceneGeo.add(c);
+      Y.meshes.push(c);
+      Y.club = c;
+      const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1.5, 6), mat(0x2B3238));
+      sh.position.y = -0.75;
+      c.add(sh);
+      const gr = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.3, 6), mat(0xE2231A));
+      gr.position.y = -0.1;
+      c.add(gr);
+      const hd = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.16, 0.44), mat(0x8A939A));
+      hd.position.y = -1.5;
+      c.add(hd);
+      Y.ax = new THREE.Vector3(Y.pv.x, 0, Y.pv.z);
+      Y.clubA = 0;
+      Y.grow = [mt, tee, c];
+    },
+    club(Y) {
+      const p = Y.pv;
+      Y.club.position.set(Y.S.x - p.x * 0.3, Y.gy + 1.58, Y.S.z - p.z * 0.3);
+      Y.club.quaternion.setFromAxisAngle(Y.ax, Y.clubA);
+    },
+    spot: Y => ({
+      x: Y.S.x - Y.dir.x * 0.85,
+      z: Y.S.z - Y.dir.z * 0.85
+    }),
+    set(Y, k) {
+      if (!Y.pvFix) {
+        Y.pvFix = true;
+        if (Y.d === me && ofx && ofx.side && Y.pv.x * ofx.side < 0) {
+          Y.pv = {
+            x: -Y.pv.x,
+            z: -Y.pv.z
+          };
+          Y.ax.set(Y.pv.x, 0, Y.pv.z);
+        }
+      }
+      const f = Y.dir,
+        p = Y.pv;
+      Y.ry = Math.atan2(-f.x, -f.z);
+      Y.rx = -Math.PI / 2 * k;
+      Y.px = Y.S.x - f.x * 0.85;
+      Y.pz = Y.S.z - f.z * 0.85;
+      Y.py = Y.gy + 0.32 * k;
+      const g = Y.drag[0];
+      if (g) {
+        g.fixed = true;
+        g.moving = 0;
+        g.x = Y.S.x - p.x * 1.15;
+        g.z = Y.S.z - p.z * 1.15;
+        g.anim = null;
+        faceTo(g, Y.S.x, Y.S.z, 1);
+      }
+      if (!Y.swing) Y.clubA = Math.sin(Y.t * 3) * 0.18;
+      YK.golf.club(Y);
+    },
+    act(Y, dt, T) {
+      Y.swing = true;
+      const t = Y.tt,
+        g = Y.drag[0];
+      if (t < 0.6) Y.clubA = -2.5 * Math.sin(t / 0.6 * Math.PI / 2);
+      else if (t < 0.75) Y.clubA = -2.5;
+      else Y.clubA = Math.min(0.4, -2.5 + (t - 0.75) * 24);
+      if (g) g.anim = t < 0.75 ? null : 'throw';
+      YK.golf.club(Y);
+      if (Y.clubA >= 0) {
+        yeetSE('thud', Y);
+        if (Y.d === me) {
+          shakeT = 0.4;
+          shakeA = 0.35;
+        }
+        if (g) say(g, T.golfGo, 1.6);
+        const f = Y.dir;
+        yeetFly(Y, f.x * 17, 14, f.z * 17);
+        const o = Y.crew[0];
+        if (o) say(o, T.golfFore, 2.0);
+        return true;
+      }
+      return false;
+    },
+    fly(Y, dt) {
+      if (Y.clubA < 1.7) {
+        Y.clubA = Math.min(1.7, Y.clubA + dt * 9);
+        YK.golf.club(Y);
+      }
+    }
+  },
+  // ゴミ箱へ削除：空に巨大なマウスの矢印。人間をゴミ箱までドラッグ→「完全に削除しますか？」→はい→ふたが閉まって消える
+  trash: {
+    make(Y) {
+      const f = Y.dir,
+        p = {
+          x: -f.z,
+          z: f.x
+        },
+        T = YEET_TX[LANG],
+        B = {
+          x: Y.S.x + f.x * 1.8,
+          z: Y.S.z + f.z * 1.8
+        };
+      Y.bin = B;
+      const can = new THREE.Group();
+      can.position.set(B.x, Y.gy, B.z);
+      sceneGeo.add(can);
+      Y.meshes.push(can);
+      const geo = new THREE.CylinderGeometry(0.8, 0.64, 1.75, 22, 1, true);
+      const out = new THREE.Mesh(geo, mat(0xA9B2B8));
+      out.position.y = 0.875;
+      can.add(out);
+      const inn = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
+        color: 0x4B5563,
+        side: THREE.BackSide
+      }));
+      inn.position.y = 0.875;
+      can.add(inn);
+      const bot = new THREE.Mesh(new THREE.CylinderGeometry(0.64, 0.64, 0.05, 22), mat(0x4B5563));
+      bot.position.y = 0.03;
+      can.add(bot);
+      for (let i = 0; i < 8; i++) {
+        const a = i * Math.PI / 4,
+          st = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.4, 0.06), mat(0x6B7178));
+        st.position.set(Math.cos(a) * 0.74, 0.9, Math.sin(a) * 0.74);
+        can.add(st);
+      }
+      const lid = new THREE.Group();
+      lid.position.set(B.x + f.x * 0.82, Y.gy + 1.77, B.z + f.z * 0.82);
+      sceneGeo.add(lid);
+      Y.meshes.push(lid);
+      Y.lid = lid;
+      const lm = new THREE.Mesh(new THREE.CylinderGeometry(0.88, 0.88, 0.1, 22), mat(0x8A939A));
+      lm.position.set(-f.x * 0.82, 0, -f.z * 0.82);
+      lid.add(lm);
+      const hd = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.1, 0.12), mat(0x4B5563));
+      hd.position.set(-f.x * 0.82, 0.1, -f.z * 0.82);
+      hd.rotation.y = Math.atan2(f.x, f.z) + Math.PI / 2;
+      lid.add(hd);
+      Y.ax = new THREE.Vector3(p.x, 0, p.z);
+      Y.lidA = 0;
+      Y.cur = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: trashCurTex(),
+        transparent: true,
+        depthTest: false
+      }));
+      Y.cur.renderOrder = 41;
+      Y.cur.center.set(0.16, 0.92);
+      Y.cur.scale.set(1.1, 1.1, 1);
+      Y.cur.visible = false;
+      sceneSpr.add(Y.cur);
+      Y.meshes.push(Y.cur);
+      Y.dlg = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: trashDlgTex(T),
+        transparent: true,
+        depthTest: false
+      }));
+      Y.dlg.renderOrder = 41;
+      Y.dlg.scale.set(2.6, 1.3, 1);
+      Y.dlg.visible = false;
+      sceneSpr.add(Y.dlg);
+      Y.meshes.push(Y.dlg);
+      Y.grow = [can, lid];
+    },
+    lidSet(Y) {
+      Y.lid.quaternion.setFromAxisAngle(Y.ax, Y.lidA);
+    },
+    spot: Y => ({
+      x: Y.S.x - Y.dir.x * 0.85,
+      z: Y.S.z - Y.dir.z * 0.85
+    }),
+    set(Y, k) {
+      const f = Y.dir;
+      Y.ry = Math.atan2(-f.x, -f.z);
+      Y.rx = -Math.PI / 2 * k;
+      Y.px = Y.S.x - f.x * 0.85;
+      Y.pz = Y.S.z - f.z * 0.85;
+      Y.py = Y.gy + 0.25 * k;
+      Y.lidA = -1.9 * k;
+      YK.trash.lidSet(Y);
+      if (!Y.curDown) {
+        Y.cur.visible = k > 0.2;
+        Y.cur.position.set(Y.S.x + 0.2, Y.gy + 3.0 + Math.sin(Y.t * 2.5) * 0.08, Y.S.z);
+      }
+    },
+    count(Y, dt) {
+      Y.curDown = true;
+      const f = Math.min(1, Y.tt / 1.95);
+      Y.cur.visible = true;
+      Y.cur.position.set(Y.S.x + 0.2 * (1 - f), Y.gy + 3.0 - f * 2.25, Y.S.z);
+    },
+    act(Y, dt, T) {
+      const t = Y.tt,
+        f = Y.dir,
+        B = Y.bin,
+        F = Y.trF || (Y.trF = {});
+      if (t < 0.25) {
+        Y.cur.scale.setScalar(1.1 - Math.sin(t / 0.25 * Math.PI) * 0.15);
+        if (!F.c1) {
+          F.c1 = true;
+          yeetSE('tick', Y);
+        }
+      } else if (t < 1.25) {
+        const e = (1 - Math.cos((t - 0.25) / 1.0 * Math.PI)) / 2,
+          cx = Y.S.x + (B.x - Y.S.x) * e,
+          cz = Y.S.z + (B.z - Y.S.z) * e,
+          cy = Y.gy + 0.3 + 2.1 * e + Math.sin(e * Math.PI) * 1.0;
+        Y.px = cx - f.x * 0.85;
+        Y.pz = cz - f.z * 0.85;
+        Y.py = cy;
+        Y.rx = -Math.PI / 2 + Math.sin(t * 11) * 0.25;
+        Y.cur.scale.setScalar(1.0);
+        Y.cur.position.set(cx, cy + 0.45, cz);
+      } else if (t < 1.95) {
+        const cy = Y.gy + 2.4 + Math.sin(t * 6) * 0.06;
+        Y.px = B.x - f.x * 0.85;
+        Y.pz = B.z - f.z * 0.85;
+        Y.py = cy;
+        Y.rx = -Math.PI / 2 + Math.sin(t * 11) * 0.2;
+        if (!F.dlg) {
+          F.dlg = true;
+          Y.dlg.visible = true;
+          Y.dlg.position.set(B.x, Y.gy + 4.0, B.z);
+          yeetSE('info', Y);
+          F.c0 = Y.cur.position.clone();
+        }
+        const r = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion),
+          u = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion),
+          yes = Y.dlg.position.clone().addScaledVector(r, -0.61).addScaledVector(u, -0.27);
+        const e = Math.min(1, (t - 1.35) / 0.45);
+        if (e > 0) Y.cur.position.lerpVectors(F.c0, yes, (1 - Math.cos(e * Math.PI)) / 2);
+        if (t > 1.85 && !F.c2) {
+          F.c2 = true;
+          yeetSE('tick', Y);
+          Y.cur.scale.setScalar(0.9);
+        }
+      } else if (t < 2.4) {
+        if (!F.drop) {
+          F.drop = true;
+          Y.dlg.visible = false;
+          Y.cur.visible = false;
+        }
+        const e = Math.min(1, (t - 1.95) / 0.4);
+        Y.rx = 0;
+        Y.ry = Math.atan2(-f.x, -f.z);
+        Y.px = B.x;
+        Y.pz = B.z;
+        Y.py = Y.gy + 2.0 - e * e * 2.4;
+        if (t > 2.2) {
+          Y.lidA = Math.min(0, -1.9 + (t - 2.2) * 16);
+          YK.trash.lidSet(Y);
+        }
+      } else {
+        if (!F.shut) {
+          F.shut = true;
+          Y.lidA = 0;
+          YK.trash.lidSet(Y);
+          yeetSE('thud', Y);
+          if (Y.d === me) {
+            shakeT = 0.3;
+            shakeA = 0.25;
+            lastWordsClose(true);
+          }
+          Y.hide = true;
+          for (let i = 0; i < 5; i++) yeetPuff(Y, B.x + R(-0.6, 0.6), Y.gy + 1.9 + R(0, 0.3), B.z + R(-0.6, 0.6), 1.2, 0xeeeeee);
+        }
+        if (t > 2.65) {
+          const o = Y.crew[0] || Y.drag[0];
+          if (o) say(o, T.trashDone, 2.0);
+          Y.py = Y.gy + 2.1;
+          Y.px = B.x;
+          Y.pz = B.z;
+          Y.float = 'gone';
+          yeetFly(Y, 0, 0, 0);
+          return true;
+        }
+      }
+      return false;
+    }
+  },
+  // 返品：人間を段ボールに詰めて「返品」のはんこ→宅配ドローンが運んでいく
+  box: {
+    make(Y) {
+      const T = YEET_TX[LANG],
+        g = new THREE.Group();
+      g.position.set(Y.S.x, Y.gy, Y.S.z);
+      sceneGeo.add(g);
+      Y.meshes.push(g);
+      Y.pkg = g;
+      const C = 0xC8A165;
+      const add = (w, h, d, x, y, z, col) => {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(col || C));
+        m.position.set(x, y, z);
+        g.add(m);
+        return m;
+      };
+      add(1.1, 0.06, 2.1, 0, 0.03, 0);
+      add(0.06, 0.62, 2.1, -0.55, 0.31, 0);
+      add(0.06, 0.62, 2.1, 0.55, 0.31, 0);
+      add(1.1, 0.62, 0.06, 0, 0.31, -1.05);
+      add(1.1, 0.62, 0.06, 0, 0.31, 1.05);
+      Y.flaps = [-1, 1].map(s => {
+        const pv = new THREE.Group();
+        pv.position.set(0.55 * s, 0.63, 0);
+        g.add(pv);
+        const m = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.04, 2.1), mat(0xB88E52));
+        m.position.x = -0.275 * s;
+        pv.add(m);
+        pv.userData.s = s;
+        return pv;
+      });
+      const stx = stampTex(T.boxStamp),
+        smat = new THREE.MeshBasicMaterial({
+          map: stx,
+          transparent: true,
+          alphaTest: 0.1,
+          side: THREE.DoubleSide
+        });
+      Y.stamps = [];
+      for (const s of [-1, 1]) {
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 0.66), smat);
+        m.rotation.y = s * Math.PI / 2;
+        m.position.set(0.59 * s, 0.32, 0);
+        g.add(m);
+        Y.stamps.push(m);
+      }
+      for (const m of Y.stamps) {
+        m.visible = false;
+      }
+      const dr = new THREE.Group();
+      dr.position.y = 8;
+      g.add(dr);
+      Y.drone = dr;
+      dr.visible = false;
+      {
+        const b = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.22, 0.8), mat(0x2B3238));
+        dr.add(b);
+        for (const a of [Math.PI / 4, -Math.PI / 4]) {
+          const arm = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.06, 0.08), mat(0x2B3238));
+          arm.rotation.y = a;
+          dr.add(arm);
+        }
+        Y.rotors = [];
+        for (const [x, z] of [[0.57, 0.57], [-0.57, 0.57], [0.57, -0.57], [-0.57, -0.57] ]) {
+          const r = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.02, 0.08), mat(0xA9B2B8));
+          r.position.set(x, 0.13, z);
+          dr.add(r);
+          Y.rotors.push(r);
+        }
+        const led = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), mat(0x4ADE80));
+        led.position.y = -0.14;
+        dr.add(led);
+      }
+      Y.strings = [-0.6, 0.6].map(z => {
+        const m = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 1, 4), mat(0x555555));
+        m.position.set(0, 1.0, z);
+        m.scale.y = 0.6;
+        m.visible = false;
+        g.add(m);
+        return m;
+      });
+      Y.flapA = [1.9, 1.9];
+      Y.grow = [g];
+    },
+    flapSet(Y) {
+      Y.flaps.forEach((pv, i) => {
+        pv.rotation.z = -pv.userData.s * Y.flapA[i];
+      });
+      for (const r of Y.rotors) r.rotation.y = Y.t * 40;
+    },
+    spot: Y => ({
+      x: Y.S.x,
+      z: Y.S.z + 0.85
+    }),
+    set(Y, k) {
+      Y.ry = 0;
+      Y.rx = -Math.PI / 2 * k;
+      Y.px = Y.S.x;
+      Y.pz = Y.S.z + 0.85;
+      Y.py = Y.gy + 0.12 + 0.5 * (1 - k);
+      if (!Y.closing) Y.flapA = [1.9, 1.9];
+      YK.box.flapSet(Y);
+    },
+    count(Y, dt) {
+      Y.closing = true;
+      const t = Y.tt;
+      Y.flapA = [ylerp(t, 0.1, 0.7, 1.9, 0), ylerp(t, 0.9, 1.5, 1.9, 0)];
+      if (t > 0.7 && !Y.fc1) {
+        Y.fc1 = true;
+        yeetSE('thud', Y);
+      }
+      if (t > 1.5 && !Y.fc2) {
+        Y.fc2 = true;
+        yeetSE('thud', Y);
+      }
+      YK.box.flapSet(Y);
+    },
+    act(Y, dt, T) {
+      const t = Y.tt,
+        who = Y.crew[0] || Y.drag[0];
+      if (!Y.stamped) {
+        Y.stamped = true;
+        for (const m of Y.stamps) m.visible = true;
+        yeetSE('thud', Y);
+        if (who) say(who, T.boxGo, 1.8);
+        if (Y.d === me) {
+          shakeT = 0.25;
+          shakeA = 0.2;
+        }
+      }
+      const sc = t < 0.18 ? 0.3 + t / 0.18 * 1.0 : Math.max(1, 1.3 - (t - 0.18) * 2);
+      for (const m of Y.stamps) m.scale.setScalar(sc);
+      if (t > 0.35) {
+        Y.drone.visible = true;
+        Y.drone.position.y = ylerp(t, 0.35, 1.35, 8, 1.3);
+        if (!Y.dw) {
+          Y.dw = true;
+          yeetSE('whoosh', Y);
+        }
+      }
+      if (t > 1.35)
+        for (const m of Y.strings) m.visible = true;
+      YK.box.flapSet(Y);
+      if (t > 1.6) {
+        const g = Y.pkg;
+        Y.carry = g;
+        Y.carryOff = {
+          dx: g.position.x - Y.px,
+          dy: g.position.y - Y.py,
+          dz: g.position.z - Y.pz
+        };
+        Y.float = 'carry';
+        Y.acc = 6;
+        Y.vmax = 10;
+        const f = Y.dir;
+        yeetFly(Y, f.x * 1.4, 0.4, f.z * 1.4);
+        return true;
+      }
+      return false;
+    },
+    fly(Y, dt) {
+      for (const r of Y.rotors) r.rotation.y += dt * 40;
+    }
+  },
+  // 巨大扇風機：AIが巨大な扇風機を「強」に。人間はのけぞって、くるくる回りながら横へ飛ばされる
+  fan: {
+    make(Y) {
+      const f = Y.dir,
+        F = {
+          x: Y.S.x - f.x * 2.3,
+          z: Y.S.z - f.z * 2.3
+        };
+      Y.fanP = F;
+      const base = ymesh(Y, new THREE.CylinderGeometry(0.6, 0.7, 0.16, 20), 0xF4F1EA, F.x, Y.gy + 0.08, F.z);
+      const pole = ymesh(Y, new THREE.CylinderGeometry(0.1, 0.1, 1.8, 10), 0xE5E7EB, F.x, Y.gy + 1.0, F.z);
+      const head = new THREE.Group();
+      head.position.set(F.x, Y.gy + 2.0, F.z);
+      head.rotation.y = Math.atan2(f.x, f.z);
+      sceneGeo.add(head);
+      Y.meshes.push(head);
+      const motor = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.6, 16), mat(0xF4F1EA));
+      motor.rotation.x = Math.PI / 2;
+      motor.position.z = -0.35;
+      head.add(motor);
+      const blades = new THREE.Group();
+      blades.position.z = 0.05;
+      head.add(blades);
+      Y.blades = blades;
+      for (let i = 0; i < 3; i++) {
+        const b = new THREE.Group();
+        b.rotation.z = i * Math.PI * 2 / 3;
+        blades.add(b);
+        const m = new THREE.Mesh(new THREE.BoxGeometry(0.62, 1.05, 0.06), mat(0xBFE9FB));
+        m.position.y = 0.66;
+        m.rotation.y = 0.3;
+        b.add(m);
+      }
+      const hubm = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.16, 12), mat(0x3B82F6));
+      hubm.rotation.x = Math.PI / 2;
+      hubm.position.z = 0.12;
+      head.add(hubm);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(1.3, 0.09, 8, 36), mat(0x3B82F6));
+      ring.position.z = 0.1;
+      head.add(ring);
+      Y.grow = [base, pole, head];
+      Y.fa = 0;
+    },
+    spot: Y => ({ x: Y.S.x, z: Y.S.z }),
+    set(Y, k) {
+      const f = Y.dir;
+      Y.rx = 0;
+      Y.ry = Math.atan2(f.x, f.z);
+      Y.px = Y.S.x;
+      Y.pz = Y.S.z;
+      Y.py = Y.gy;
+      if (!Y.spinUp) {
+        Y.fa = Y.t * 1.5;
+        Y.blades.rotation.z = Y.fa;
+      }
+    },
+    count(Y, dt) {
+      Y.spinUp = true;
+      Y.fa += dt * (1.5 + Y.tt * 4);
+      Y.blades.rotation.z = Y.fa;
+    },
+    wind(Y, n) {
+      const f = Y.dir,
+        F = Y.fanP;
+      for (let i = 0; i < n; i++) {
+        const e = R(0.15, 1.0);
+        yeetPuff(Y, F.x + (Y.px - F.x) * e + R(-0.4, 0.4), Y.gy + R(0.9, 2.6), F.z + (Y.pz - F.z) * e + R(-0.4, 0.4), 0.45, 0xffffff);
+      }
+    },
+    act(Y, dt, T) {
+      const t = Y.tt,
+        f = Y.dir;
+      if (!Y.fanOn) {
+        Y.fanOn = true;
+        const who = Y.crew[0] || Y.drag[0];
+        if (who) say(who, T.fanGo, 1.4);
+        yeetSE('whoosh', Y);
+      }
+      Y.fa += dt * (4 + t * 30);
+      Y.blades.rotation.z = Y.fa;
+      Y.rx = Math.min(0.55, t * 0.5);
+      Y.px += f.x * dt * 0.5 * t;
+      Y.pz += f.z * dt * 0.5 * t;
+      Y.d.anim = 'nervous';
+      if (Math.random() < 0.35) YK.fan.wind(Y, 1);
+      if (Y.d === me) {
+        shakeT = 0.1;
+        shakeA = 0.08 + t * 0.08;
+      }
+      if (t >= 1.3) {
+        yeetFly(Y, f.x * 12, 11, f.z * 12);
+        return true;
+      }
+      return false;
+    },
+    fly(Y, dt) {
+      Y.fa += dt * 30;
+      Y.blades.rotation.z = Y.fa;
+      if (Math.random() < 0.2) YK.fan.wind(Y, 1);
+    }
+  },
 };
 
 function startYeet(d, kind, onDone) {
@@ -16209,13 +17055,7 @@ function startYeet(d, kind, onDone) {
   const S = yeetStation(d, kind),
     gy = d.gy || 0,
     len = Math.hypot(S.x, S.z),
-    dir = len > 3 ? {
-      x: S.x / len,
-      z: S.z / len
-    } : {
-      x: 0,
-      z: 1
-    };
+    dir = len > 3 ? { x: S.x / len, z: S.z / len } : { x: 0, z: 1 };
   const Y = {
     d,
     kind,
@@ -16432,7 +17272,7 @@ function updateYeets(dt) {
         const px = -Y.dir.z,
           pz = Y.dir.x;
         Y.drag.forEach((g, j) => {
-          if (Y.kind === 'hammer' && j === 0) return;
+          if ((Y.kind === 'hammer' || Y.kind === 'golf') && j === 0) return;
           const s = j ? 1 : -1;
           g.x = C.x - Y.dir.x * 1.9 + px * 1.1 * s;
           g.z = C.z - Y.dir.z * 1.9 + pz * 1.1 * s;
@@ -16527,6 +17367,20 @@ function updateYeets(dt) {
           o = Y.rocketOff;
         g.position.set(Y.px + o.dx, Y.py + o.dy, Y.pz + o.dz);
         if (Math.random() < 0.8) yeetPuff(Y, g.position.x + R(-0.3, 0.3), g.position.y - 0.1, g.position.z + R(-0.3, 0.3), 1.0, 0xFFB347);
+      } else if (Y.float === 'carry') {
+        Y.vy = Math.min(Y.vmax || 14, Y.vy + dt * (Y.acc || 9));
+        Y.fx += Y.vx * dt;
+        Y.fy += Y.vy * dt;
+        Y.fz += Y.vz * dt;
+        Y.px = Y.fx;
+        Y.py = Y.fy;
+        Y.pz = Y.fz;
+        const o = Y.carryOff;
+        Y.carry.position.set(Y.px + o.dx, Y.py + o.dy, Y.pz + o.dz);
+      } else if (Y.float === 'gone') {
+        Y.px = Y.fx;
+        Y.py = Y.fy;
+        Y.pz = Y.fz;
       } else {
         Y.vy -= 5.2 * dt;
         Y.fx += Y.vx * dt;
@@ -16542,6 +17396,7 @@ function updateYeets(dt) {
       Y.drag.forEach(g => {
         g.anim = 'cheer';
       });
+      if (K.fly) K.fly(Y, dt)
       const starAt = Y.float === true ? 2.6 : Y.float === 'rocket' ? 1.6 : 1.4;
       if (Y.ft > starAt && !Y.star && Y.d !== me) {
         Y.star = starPop(Y.fx, Y.fy, Y.fz);
@@ -18120,7 +18975,7 @@ $('jump').addEventListener('touchstart', e => {
   e.stopPropagation();
 }, { passive: false });
 let dashHeld = false;
-
+$('dash').textContent = 'RUN';
 $('dash').addEventListener('touchstart', e => {
   dashHeld = true;
   $('dash').classList.add('on');
@@ -18836,10 +19691,9 @@ function relBadge(n) {
   if (h.human >= 2) return { t: A.human, c: '#e0392b' };
   return null;
 }
-const SVGNS = 'http://www.w3.org/2000/svg';
 
 function sv(tag, at, parent) {
-  const e = document.createElementNS(SVGNS, tag);
+  const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
   for (const k in at) e.setAttribute(k, at[k]);
   if (parent) parent.append(e);
   return e;
@@ -19025,9 +19879,7 @@ function drawRel() {
       nm = n.name,
       tg0 = relTag(nm),
       w = Math.max(76, tg0.w),
-      g = sv('g', {
-        style: 'cursor:pointer'
-      }, nodesG),
+      g = sv('g', { style: 'cursor:pointer' }, nodesG),
       faded = sel && sel !== n.d && ![...relLinks.values()].some(l => (l.a === sel && l.b === n.d) || (l.b === sel && l.a === n.d));
     if (faded) g.setAttribute('opacity', '0.45');
     p.x = Math.max(w / 2 + 4, Math.min(W - w / 2 - 4, p.x));
@@ -20500,8 +21352,12 @@ function step(dt, t) {
   const freeze = phase === 'gate' && gateStareT > 0;
   for (const gd of guards) {
     if (gd.state !== 'guard') continue;
-    const tg = phase === 'gate' ? camP : me;
     gd.moving = 0;
+    if (kissSession?.entries.some(({ guard }) => guard === gd)) {
+      gd.watchP = null;
+      continue;
+    }
+    const tg = phase === 'gate' ? camP : me;
     gd.watchP = tg;
     faceTo(gd, tg.x, tg.z, dt * 0.3);
   }

@@ -3191,12 +3191,6 @@ Choices .tkActs {
   background: #b9271d;
 }
 
-#dActs .correct-answer {
-  border-color: #178a5a;
-  color: #126b46;
-  background: #effcf5;
-}
-
 #turnAIsHuman {
   background: #8ed6e0;
   color: #111;
