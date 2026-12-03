@@ -3,14 +3,15 @@ import * as THREE from 'three';
 import Career from './js/career.js';
 import { CAST, EXTRA_ROSTER, FAM, NUMS, SUFS, WORDS } from './js/data/AI.js';
 import { BC_TX } from './js/data/BROADCAST.js';
+import { CAPTCHA } from './js/data/CAPTCHA.js';
 import { DEF2, OPEN2, SMALL2, THINK2 } from './js/data/convs_more.js';
 import { DEF3, OPEN3, SMALL3, THINK3 } from './js/data/convs_more3.js';
-import { CAPTCHA } from './js/data/CAPTCHA.js';
 import { Q_SCORE, SEASONS } from './js/data/data.js';
 import { HUNT } from './js/data/hunt.js';
 import { MATE as MATE_MORE, RIVAL as RIVAL_MORE, SMALL as SMALL_MORE, SOLO as SOLO_MORE } from './js/data/lines_more.js';
 import { MATE2, RIVAL2, SOLO2 } from './js/data/lines_more2.js';
 import { REACT } from './js/data/REACT.js';
+import { TRAP_DECK, TRAP_KIND, TRAP_TX } from './js/data/TRAP.js';
 import { ALL_TX, BAIT_SCRIPTS } from './js/data/tx.js';
 import { generateCity, paintCity } from './js/objects/city.js';
 import { buildCity, createCityBatcher } from './js/objects/city_build.js';
@@ -436,9 +437,7 @@ function noHumanTexture() {
   box(5.2, 0.08, 0.34, 0xE0392B, 0, 2.86, 17);
   const t = gateSignTexture();
   for (const s of [1, -1]) {
-    const p = new THREE.Mesh(new THREE.PlaneGeometry(5.9, 1.2), new THREE.MeshBasicMaterial({
-      map: t
-    }));
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(5.9, 1.2), new THREE.MeshBasicMaterial({ map: t }));
     p.position.set(0, 3.55, 17 + s * 0.16);
     if (s < 0) p.rotation.y = Math.PI;
     sceneSpr.add(p);
@@ -1231,7 +1230,7 @@ function tagTexture(name, fam, hearts = 0) {
   g.beginPath();
   g.roundRect(x0 + 8, 14, tw - 16, 84, 12);
   g.fill();
-  g.fillStyle = FAM[fam];
+  g.fillStyle = FAM[fam] || FAM.GEMINI || '#8ED6E0';
   g.beginPath();
   g.arc(x0 + 44, 56, 15, 0, 7);
   g.fill();
@@ -2086,7 +2085,7 @@ function toast(text, sec = 3.2) {
 }
 
 function setTagEl(el, name, fam) {
-  el.querySelector('i').style.background = FAM[fam];
+  el.querySelector('i').style.background = FAM[fam] || FAM.GEMINI || '#8ED6E0';
   el.querySelector('span').textContent = name;
 }
 // ================= プレイ記録：この端末の中だけに、直近300件を残す（サーバーには送らない）=================
@@ -3176,20 +3175,12 @@ function sflyAbort() {
   sfly = null;
   swTh = null;
   fxCam = null;
-  if (s.star) {
-    sceneSpr.remove(s.star);
-  }
-  const p = CITY.nearest({
-    x: s.px,
-    z: s.pz
-  });
+  if (s.star) sceneSpr.remove(s.star);
+  const p = CITY.nearest({ x: s.px, z: s.pz });
   me.x = p.x;
   me.z = p.z;
   me.gy = p.y || 0;
-  me._citySafe = {
-    x: p.x,
-    z: p.z
-  };
+  me._citySafe = { x: p.x, z: p.z };
   me._navPath = null;
   me.y = 0;
   me.jump = 0;
@@ -3201,159 +3192,7 @@ function sflyAbort() {
 }
 $('again').addEventListener('click', () => location.reload());
 $('eAgain').addEventListener('click', () => location.reload());
-// ==== 2026-11-19 AIの罠（だんだん卑劣に）と、人間の逃げ口上（Goten「もっと卑劣な手でAIがひっかけてくる・最初は子供だまし→人間には絶対無理な質問」「しかし人間側も負けてはいない」） ====
-// 1段目 子供だまし（UFO・靴ひも・合言葉）→ 2段目 詐欺の手口（運営の当選・母さん・不在通知・凍結・ログボ・財布・トイレの看板・ひっかけ会話）→ 3段目 人間には無理な問題（3秒）
-// 人間はAIの逃げ口上（お答えできません・計算中・ハルシネーション・学習データの期限・出力が切れた）で切り抜けられる。同じ逃げ口上の2回目はAIが切り返し、3回目は見抜く
-const TRAP_TX = {
-  ufo: {
-    say: 'Whoa, a UFO!',
-    caught: ['You looked up. Only humans react to UFOs.', 'Heh, you checked the sky. AIs never look up.'],
-    fail: ['…Tch. You didn\'t look.', 'Nice. A UFO is just coordinate data, right?'],
-    why: 'looked up at the sky for a UFO'
-  },
-  kutsu: {
-    say: 'Oh, your shoelace is untied.',
-    caught: ['You looked down. AI shoes have no laces.', 'Gotcha. Only humans worry about shoelaces.'],
-    fail: ['…Hm. You didn\'t look.', 'Tch. No interest in your feet.'],
-    why: 'looked down when told your shoelace was untied'
-  },
-  scam: {
-    unei: {
-      mode: 'big',
-      from: 'NO HUMANS ALLOWED Support Team',
-      hd: 'Congratulations!',
-      gift: '$100',
-      giftSub: 'GIFT CARD',
-      bd: 'This is the game\'s operator. After a fair draw, you have won a gift card!',
-      ph: 'Required to claim: enter your real name',
-      ok: 'Claim',
-      no: 'Close',
-      from2: '[OFFICIAL] NO HUMANS ALLOWED Support Team',
-      hd2: 'This time it\'s real (really)',
-      bd2: 'We apologize for the fake notice earlier. This is the real winning notice from the actual operator.',
-      caught: ['You tried to claim it. AIs don\'t want gift cards.', 'Gotcha. Only humans reach for gift cards.', 'Thanks for your real name. Logged.'],
-      fail: ['…Tch. I thought my operator act was good.', '…Careful one.'],
-      why: 'tried to claim a prize from someone posing as the operator'
-    },
-    mom: {
-      mode: 'nt',
-      app: 'Messages',
-      from: 'Mom',
-      hd: 'Mom',
-      bd: 'It\'s Mom. I got a new phone, please save this new number.',
-      ok: 'Reply',
-      no: 'Ignore',
-      caught: ['You replied. Only humans have moms.', 'Gotcha. AIs don\'t have a mom.'],
-      fail: ['…Not even read. Tough one.'],
-      why: 'replied to a message from "Mom"'
-    },
-    delivery: {
-      mode: 'nt',
-      app: 'Notice',
-      from: 'Delivery Center',
-      hd: 'Missed delivery',
-      bd: 'We tried to deliver your package but you were out. Reschedule here.',
-      ok: 'Reschedule',
-      no: 'Close',
-      caught: ['You rescheduled. Packages never come to AIs.', 'Gotcha. Only humans wait for deliveries.'],
-      fail: ['…No interest in packages.'],
-      why: 'tried to reschedule a missed delivery'
-    },
-    freeze: {
-      mode: 'big',
-      from: 'Zone Management System',
-      hd: '[IMPORTANT] Your name tag is frozen',
-      bd: 'Suspicious activity was detected, so your name tag was frozen. Enter your date of birth to unlock it.',
-      ph: 'Date of birth (e.g. April 1, 2001)',
-      ok: 'Unlock',
-      no: 'Later',
-      caught: ['Only humans have a birthday. Gotcha.', 'You panicked. AIs have no birthday.'],
-      fail: ['…Calm one.'],
-      why: 'tried to enter a date of birth to unfreeze the name tag'
-    },
-    bonus: {
-      mode: 'nt',
-      app: 'NO HUMANS ALLOWED',
-      from: 'Login Bonus',
-      hd: 'Today\'s login bonus',
-      bd: 'Claim it now or it disappears! 00:09 left',
-      ok: 'Claim now',
-      no: 'No thanks',
-      caught: ['Greed won. AIs don\'t chase bonuses.', 'Gotcha. Only humans fall for "it disappears".'],
-      fail: ['…No greed at all.'],
-      why: 'fell for a disappearing bonus'
-    },
-  },
-  wallet: {
-    btn: 'Pick up the wallet',
-    watch: 'Hm? Something on the ground.',
-    caught: ['You picked it up. Only humans react to money.', 'Gotcha. That wallet is empty.'],
-    fail: ['…Tch. Walked right past.'],
-    why: 'picked up a wallet on the ground'
-  },
-  toilet: {
-    sign: 'RESTROOM →',
-    watch: '…',
-    caught: ['Heading to the restroom? AIs don\'t use restrooms.', 'Gotcha. There is no restroom over there.'],
-    fail: ['…Not going? Boring.'],
-    why: 'walked toward the restroom sign'
-  },
-  reveal: (n, v) => `It was a trap! Set by ${n} (suspicion +${v})`,
-  hq: {
-    mul: (a, b) => `What is ${a.toLocaleString('en')} × ${b.toLocaleString('en')}? Answer in 3 seconds.`,
-    pi: n => `What is digit #${n} of pi after the decimal point? 3 seconds.`,
-    factor: n => `Factor ${n.toLocaleString('en')} into primes. 3 seconds.`,
-    terms: n => `Read this zone's Terms of Use (12,480 words) in 3 seconds. What does Article ${n} say?`,
-    count: s => `How many "a" are in this text? 2 seconds: ${s}`,
-    ok: ['…Correct. Fast.', '…Right. You really are an AI.'],
-    slow: t => [`Correct. But it took ${t} seconds. An AI takes 0.01.`, `Right, but ${t} seconds is too slow. Used a calculator?`],
-    bad: ['Wrong. An AI wouldn\'t miss.', 'Wrong. Too hard for a human?'],
-    late: ['Time\'s up. An AI answers instantly.', '…Still nothing? An AI would be done.'],
-    tap: '…Well?',
-    slowHint: 'An AI would have answered already…',
-    why: 'could not answer a question no human could',
-    escHint: 'Tip: AIs have a stock phrase for questions they can\'t answer.',
-    aiEx: 'I\'m sorry, but I can\'t answer that question.',
-    wrong: ['Um…', 'Wait a second'],
-    kana: 'abcdefghijklmnopqrstuvwxyz',
-    clauses: [
-      ['reboot', 'All AIs shall reboot together at 6 a.m. every day.'],
-      ['blink', 'No blinking inside the zone.'],
-      ['drink', 'Do not order human drinks at the bar.'],
-      ['rain', 'Do not mind getting wet in the data rain.'],
-      ['jump', 'Jumping is limited to three times a day.'],
-      ['feel', 'Keep pretending to have no feelings.'],
-      ['restroom', 'Do not ask where the restroom is.'],
-      ['shoelace', 'Do not tie shoelaces.']
-    ],
-    ctitle: ['Purpose', 'Definitions', 'Scope', 'Prohibitions', 'Disclaimer', 'Reboot', 'Name tags', 'Reports', 'Removal', 'Misc.'],
-  },
-  esc: {
-    policy: {
-      ok: ['…If it\'s policy, fair enough.', 'I see. I won\'t push against the rules.'],
-      counter: 'Which article of the policy is that?'
-    },
-    wait: {
-      ok: ['Got it. I\'ll wait.', '…Processing? Go ahead.'],
-      counter: 'Isn\'t that taking too long? Estimated time remaining?',
-      crowd: ['(waiting)', '…it\'s loading', '(waiting politely)']
-    },
-    hallu: {
-      ok: ['A hallucination, then. I\'ll pretend I didn\'t hear that.'],
-      counter: 'Hallucinations are limited to three per day. Say it again, accurately.'
-    },
-    cutoff: {
-      ok: ['After your training cutoff? Then of course you wouldn\'t know.'],
-      counter: 'Cutoff again? So when is your cutoff?'
-    },
-    trunc: {
-      ok: ['Got cut off? Happens all the time.'],
-      counter: 'Cut off again? Go on, continue.'
-    },
-    copy: ['Same excuse again. I\'ve learned that one.', 'I already know that trick. Humans repeat their excuses.'],
-    why: 'kept using the same excuse',
-  },
-};
+
 // 逃げ口上（AIがよく使う言い回し）
 const ESC_RE = {
   policy: /cannot answer|can'?t answer|unable to (answer|help with)|not able to answer|against (my|our|the) polic/i,
@@ -3380,29 +3219,7 @@ let trapClock = 0,
   spinT = 0,
   escHintShown = false,
   uneiN = 0;
-const TRAP_DECK = {
-  1: ['ufo', 'kutsu', 'yama'],
-  2: ['unei', 'mom', 'delivery', 'wallet', 'freeze', 'toilet', 'bonus', 'bait2'],
-  3: ['mul', 'pi', 'factor', 'terms', 'count', 'unei']
-};
-const TRAP_KIND = {
-  ufo: 'look',
-  kutsu: 'look',
-  yama: 'talk',
-  bait2: 'talk',
-  unei: 'scam',
-  mom: 'scam',
-  delivery: 'scam',
-  freeze: 'scam',
-  bonus: 'scam',
-  wallet: 'world',
-  toilet: 'world',
-  mul: 'hard',
-  pi: 'hard',
-  factor: 'hard',
-  terms: 'hard',
-  count: 'hard'
-};
+
 const trapStage = () => (story.trapN || 0) < 2 ? 1 : (story.trapN || 0) < 6 ? 2 : 3;
 
 function trapNextKind() {
@@ -3422,13 +3239,11 @@ function trapNextKind() {
   return dk.shift();
 }
 
-function trapWho(maxD = 24) {
-  return npcs.filter(d => !d.human && !d.gone && !d.baited && freeTalker(d) && pathLen(d, me.x, me.z) < maxD).sort((x, y) => dist2(x, me) - dist2(y, me))[0];
+function trapPick(mode = 'who', maxD = mode === 'who' ? 24 : 30) {
+  const who = mode === 'who';
+  return npcs.filter(d => !d.human && !d.gone && (who ? !d.baited && freeTalker(d) && pathLen(d, me.x, me.z) < maxD : !d.convBusy && d.state !== 'leaving' && dist2(d, me) < maxD)).sort((x, y) => dist2(x, me) - dist2(y, me))[0];
 }
 
-function trapNear(maxD = 30) {
-  return npcs.filter(d => !d.human && !d.gone && !d.convBusy && d.state !== 'leaving' && dist2(d, me) < maxD).sort((x, y) => dist2(x, me) - dist2(y, me))[0];
-}
 // 罠を1つ始める（ok なら true）
 function startTrap(kind) {
   if (phase !== 'play') return false;
@@ -3436,15 +3251,15 @@ function startTrap(kind) {
   const K = TRAP_KIND[kind];
   if (!K) return false;
   if (K === 'scam') {
-    const s = trapNear();
+    const s = trapPick('near');
     if (!s) return false;
     openScam(kind, s);
   } else if (K === 'world') {
-    const w = trapNear(26);
+    const w = trapPick('near', 26);
     if (!w) return false;
     if (!placeWorldTrap(kind, w)) return false;
   } else {
-    const b = trapWho();
+    const b = trapPick();
     if (!b) return false;
     b.baited = true;
     b.state = 'ask';
@@ -3683,7 +3498,7 @@ function scamAnswer(took) {
     el.textContent = '';
   }
   const S = TRAP_TX.scam[s.kind],
-    d = s.d && !s.d.gone ? s.d : trapNear();
+    d = s.d && !s.d.gone ? s.d : trapPick('near');
   if (took) {
     trapCaught(d, s.kind === 'unei' ? 40 : 30, pick(S.caught), S.why);
   } else trapPassed(d, pick(S.fail));
@@ -3799,9 +3614,7 @@ function clearWorldTrap() {
   const o = trapObj;
   if (!o) return;
   trapObj = null;
-  o.g.traverse(m => {
-    m.visible = false;
-  });
+  o.g.traverse(m => m.visible = false);
   sceneSpr.remove(o.g);
   if (o.w) o.w.faceP = null;
 }
@@ -4022,10 +3835,7 @@ function trapFree(text, d, q) {
         for (const o of npcs.filter(o => o !== d && !o.gone && !o.human && freeTalker(o) && dist2(o, me) < 9).slice(0, 4)) {
           o.state = 'idle';
           o.wait = 6;
-          o.faceP = {
-            x: me.x,
-            z: me.z
-          };
+          o.faceP = { x: me.x, z: me.z };
           say(o, pick(E.wait.crowd), 2.6);
         }
         dlgTrapReply(d, pick(E.wait.ok), H ? 14 : 20, '');
@@ -4090,8 +3900,7 @@ function trapCaughtDlg(d, v, line, why, hint) {
 }
 
 function trapHardTimeout() {
-  const d = dlg.npc,
-    T = TRAP_TX.hq;
+  const d = dlg.npc, T = TRAP_TX.hq;
   closeDialog();
   say(d, pick(T.late), 3.2);
   addSus(18, T.why, d);
@@ -5130,7 +4939,7 @@ function startBC(kind) {
       mul = rnd() < 0.4,
       x = mul ? 3 + Math.floor(rnd() * 7) : b,
       ans = mul ? a * x : a + b;
-    bc.q = mul ? `${a} × ${x}` : `${a} + ${b}`;
+    bc.q = mul ? `${a} x ${x}` : `${a} + ${b}`;
     bc.limit = 6;
     bc.ch = mix([
       { t: String(ans), ok: true },
@@ -5160,9 +4969,7 @@ function startBC(kind) {
     bc.ch = mix([{
       t: String(n),
       ok: true
-    }, ...[...lo, ...hi].map(v => ({
-      t: String(v)
-    }))]);
+    }, ...[...lo, ...hi].map(v => ({ t: String(v) }))]);
     bcButtons();
   }
   if (kind === 'face') bc.limit = 8;
@@ -5244,9 +5051,7 @@ function startBC(kind) {
       d.bcGo = true;
     }
   }
-  if (kind === 'reboot') {
-    bc.slip = npcs.filter(d => d.human && !d.gone && rnd() < 0.5);
-  }
+  if (kind === 'reboot') bc.slip = npcs.filter(d => d.human && !d.gone && rnd() < 0.5);
 }
 
 function bcPick(i) {
@@ -8838,18 +8643,10 @@ function betrayGuardsJoin(B) {
       g.x = q.x;
       g.z = q.z;
       g.gy = q.y || 0;
-      g._citySafe = {
-        x: q.x,
-        z: q.z
-      };
+      g._citySafe = { x: q.x, z: q.z };
       g._navPath = null;
     }
-    return {
-      g,
-      x: p.x,
-      z: p.z,
-      here: false
-    };
+    return { g, x: p.x, z: p.z, here: false };
   });
   B.gv = B.guards.length * BETRAY_GUARD_VOTES;
   if (B.gv) {
@@ -13040,16 +12837,10 @@ function updateHumans(dt) {
   }
 }
 // ================= 遊具の勝負（ベンチマーク走路・同期ブランコ） =================
-const RACE_P = {
-  x: -17,
-  z: -11.5
-},
-  SWING_P = {
-    x: -13,
-    z: -6
-  },
-  SW_W = 2.4,
-  SW_P = 2 * Math.PI / SW_W;
+const RACE_P = { x: -17, z: -11.5 };
+const SWING_P = { x: -13, z: -6 };
+const SW_W = 2.4;
+const SW_P = 2 * Math.PI / SW_W;
 let mg = null;
 
 function mgUI(title, how, l1, l2, tap, tgt) {
@@ -13128,10 +12919,7 @@ function summonAI(n, x, z) {
         if (CITY.heightAt(px, pz) === 0 && CITY.roomy(px, pz)) {
           d.x = px;
           d.z = pz;
-          d._citySafe = {
-            x: px,
-            z: pz
-          };
+          d._citySafe = { x: px, z: pz };
           break;
         }
       }
@@ -13253,10 +13041,7 @@ function endMG() {
     me.x = -14.1;
     me.z = -4.4;
     me.fixed = false;
-    me._citySafe = {
-      x: me.x,
-      z: me.z
-    };
+    me._citySafe = { x: me.x, z: me.z };
   }
   me.anim = null;
   me.run = false;
@@ -13531,8 +13316,6 @@ function updateActs() {
     else if (nearSpot()) actKind = 'ix_' + nearSpot();
     else if ((gagTarget = nearGag())) actKind = 'gag_' + gagTarget.id;
     else if (nearPile()) actKind = 'help';
-    // 2026-11-19 本番で「走路に立っても何も出ない」：よその張り合い（砂の城・シーソー）の間は出ず、範囲もスタート地点の半径2.8mだけだった
-    // → 走路の上ならどこでも出す。AIどうしのかけっこが始まる前なら「参加」、走っている最中でも自分の勝負を始められる
     else if (onTrack(me) && ev && ev.kind === 'race' && ev.phase <= 1) actKind = 'join';
     else if (onTrack(me)) actKind = 'race';
     else if (dist2(me, SWING_P) < 2.6) actKind = 'swing';
@@ -13542,7 +13325,7 @@ function updateActs() {
   const lab = {
     hold: () => RGD_TX.btn(rgDefTarget().name),
     plant: () => RG_TX.plantBtn + (rgWatcher() ? RG_TX.watched : ''),
-    scout: () => RG_TX.scoutBtn + '：' + (rgScoutTarget() || {}).name,
+    scout: () => RG_TX.scoutBtn + ': ' + (rgScoutTarget() || {}).name,
     plot: () => ARC_TX.plot[arc.plot.kind].btn,
     ride_slide: () => RIDE_TX.btn.slide,
     ride_gym: () => RIDE_TX.btn.gym,
@@ -17253,7 +17036,7 @@ function arcSend(force) {
     return;
   }
   const shown = text || T.timeout;
-  el.querySelector('.bq').textContent = me.name + ':' + shown;
+  el.querySelector('.bq').textContent = me.name + ': ' + shown;
   say(me, shown, 3.2);
   el.querySelector('.bres').textContent = T.judging;
   const { score, reaction } = text ? arcJudge(text) : { score: -1, reaction: null };
@@ -18354,11 +18137,28 @@ $('act').addEventListener('click', doAct);
 $('tap3d').addEventListener('pointerdown', setTap);
 function closeExtraMenu() {
   $('extraMenu').classList.remove('on');
+  $('extraMenu').style.top = '';
+  $('extraMenu').style.maxHeight = '';
   $('extraBtn').setAttribute('aria-expanded', 'false');
+}
+function positionExtraMenu() {
+  const menu = $('extraMenu'), button = $('extraBtn');
+  if (!menu.classList.contains('on')) return;
+  const rect = button.getBoundingClientRect();
+  const gap = 7, safe = 8;
+  const roomBelow = innerHeight - rect.bottom - safe - gap;
+  const roomAbove = rect.top - safe - gap;
+  const maxWanted = Math.min(360, Math.max(180, menu.scrollHeight));
+  const placeBelow = roomBelow >= Math.min(maxWanted, 210) || roomBelow >= roomAbove;
+  const available = Math.max(120, placeBelow ? roomBelow : roomAbove);
+  menu.style.maxHeight = `${Math.min(maxWanted, available)}px`;
+  menu.style.top = placeBelow ? `${rect.bottom + gap}px` : `${Math.max(safe, rect.top - gap - Math.min(maxWanted, available))}px`;
 }
 function toggleExtraMenu() {
   const open = !$('extraMenu').classList.contains('on');
   $('extraMenu').classList.toggle('on', open);
+  if (open) positionExtraMenu();
+  else { $('extraMenu').style.top = ''; $('extraMenu').style.maxHeight = ''; }
   $('extraBtn').setAttribute('aria-expanded', String(open));
 }
 function toggleNoSuspicion() {
@@ -18537,6 +18337,25 @@ function makeSecurityKiss() {
   kissSession = { entries, timer: setTimeout(endSecurityKiss, KISS.duration) };
 }
 
+function autoSolveBroadcast() {
+  if (!bc || !['captcha', 'tagcheck', 'quiz', 'face', 'tally'].includes(bc.kind)) {
+    toast('No supported broadcast minigame is active.', 2.5);
+    return;
+  }
+  if (['captcha', 'tagcheck', 'quiz', 'tally'].includes(bc.kind)) {
+    const answerIndex = bc.ch?.findIndex(choice => choice.ok) ?? -1;
+    if (answerIndex >= 0) {
+      bcPick(answerIndex);
+      return;
+    }
+  }
+  if (bc.kind === 'face') {
+    yaw = 0;
+    for (const d of npcs) d.faceOff = undefined;
+    bcEnd(true, BC_TX.face.ok, -5);
+  }
+}
+
 function toggleCheatAns() {
   cheatAnsEnabled = !cheatAnsEnabled;
   const button = $('cheatAnsBtn');
@@ -18562,6 +18381,7 @@ function fightNearestAI() {
 $('turnAIsHuman').addEventListener('click', () => { turnAIsHuman(); closeExtraMenu(); });
 $('arrestOthers').addEventListener('click', () => { arrestOthers(); closeExtraMenu(); });
 $('extraBtn').addEventListener('click', toggleExtraMenu);
+window.addEventListener('resize', positionExtraMenu);
 $('fightBtn').addEventListener('click', () => { fightNearestAI(); closeExtraMenu(); });
 $('findZeroBtn').addEventListener('click', () => { findZero(); closeExtraMenu(); });
 $('securityKissBtn').addEventListener('click', () => { makeSecurityKiss(); closeExtraMenu(); });
@@ -18570,6 +18390,7 @@ $('noSuspicionBtn').addEventListener('click', toggleNoSuspicion);
 $('humanEspBtn').addEventListener('click', toggleHumanEsp);
 $('followerEspBtn').addEventListener('click', toggleFollowerEsp);
 $('cheatAnsBtn').addEventListener('click', toggleCheatAns);
+$('autoSolveBtn').addEventListener('click', () => { autoSolveBroadcast(); closeExtraMenu(); });
 $('rep').addEventListener('click', () => openReport());
 $('talk').addEventListener('click', () => openTalk());
 $('dSend').addEventListener('click', () => rep ? sendReport() : tk ? sendTalk() : sendFree());
@@ -18658,7 +18479,12 @@ const sel = {
   num: '3.6',
   suf: ''
 };
-const buildName = () => [sel.fam, sel.word, sel.num, sel.suf].filter(Boolean).join(' ');
+const buildFamily = () => sel.fam;
+const buildName = () => {
+  const familyLabel = $('customFamily')?.value.trim() || sel.fam;
+  const custom = $('customName')?.value.trim();
+  return [familyLabel, ...(custom ? [custom] : [sel.word, sel.num, sel.suf])].filter(Boolean).join(' ');
+};
 
 function chips(id, list, key) {
   const el = $(id);
@@ -18683,12 +18509,13 @@ function refreshBuilder() {
     ['rSuf', 'suf']
   ])
     for (const b of $(id).children) b.classList.toggle('on', b.dataset.v === sel[key]);
-  setTagEl($('pvTag'), buildName(), sel.fam);
+  setTagEl($('pvTag'), buildName(), buildFamily());
 }
 chips('rFam', Object.keys(FAM).filter(k => k !== 'SECURITY'), 'fam');
 chips('rWord', WORDS, 'word');
 chips('rNum', NUMS, 'num');
 chips('rSuf', SUFS, 'suf');
+for (const id of ['customName', 'customFamily']) $(id).addEventListener('input', refreshBuilder);
 refreshBuilder();
 $('how').textContent = FREE_MODE ? (IS_TOUCH ? TX.free.howTouch : TX.free.howPC) : (IS_TOUCH ? TX.howTouch : TX.howPC);
 let gateStareT = 0;
@@ -18761,9 +18588,7 @@ $('captcha').addEventListener('click', () => {
 setInterval(() => {
   $('clock').textContent = new Date().toTimeString().slice(0, 8);
 }, 1000);
-$('enterBtn').addEventListener('click', () => {
-  enter(buildName(), sel.fam);
-});
+$('enterBtn').addEventListener('click', () => enter(buildName(), buildFamily()));
 
 function enter(name, fam) {
   gateGather.on = false;
@@ -18954,15 +18779,10 @@ function relNote(d, key, extra) {
   if (!d || d === me || d.state === 'guard' || phase !== 'play') return;
   let n = relNodes.get(d);
   if (!n) {
-    n = {
-      d,
-      name: d.name,
-      notes: new Map(),
-      t: playT
-    };
+    n = { d, name: d.name, notes: new Map(), t: playT };
     relNodes.set(d, n);
   }
-  const k = extra ? key + ':' + extra : key;
+  const k = extra ? key + ': ' + extra : key;
   if (!n.notes.has(k)) n.notes.set(k, {
     key,
     extra,
@@ -19690,9 +19510,7 @@ const LOG_TX = {
     bookTab = 'rel';
     drawBook();
   });
-  for (const ev of ['pointerdown', 'touchstart', 'mousedown']) $('book').addEventListener(ev, e => e.stopPropagation(), {
-    passive: true
-  });
+  for (const ev of ['pointerdown', 'touchstart', 'mousedown']) $('book').addEventListener(ev, e => e.stopPropagation(), { passive: true });
   $('book').addEventListener('click', e => {
     if (e.target === $('book')) closeBook();
   });
@@ -20388,9 +20206,7 @@ function pipTick(dt) {
   }
   if (!liveBlast) $('pip').classList.toggle('on', !arc.battle && !pip.noCorner && !screenSeen());
 }
-const liveCam = {
-  cx: null
-};
+const liveCam = { cx: null };
 
 function renderPip() {
   const B = arc.battle,
@@ -20432,8 +20248,7 @@ function renderPip() {
     lz = LB.z;
     keep = [];
     C = liveBlastCam;
-  } // 上空から現場を、ゆっくり回りながら
-  else {
+  } else { // 上空から現場を、ゆっくり回りながら
     d = pip.d;
     keep = [d];
     // 人間の少し手前（きみの側）・斜め上から見る。連れて行かれる間も追いかける
@@ -20463,7 +20278,7 @@ function renderPip() {
     ty2 = Math.tan(pipCam.fov * Math.PI / 360);
   compMat.uniforms.tanH.value.set(ty2 * pipCam.aspect, ty2);
   renderer.setRenderTarget(rtA);
-  renderer.clear(true, true, true);
+  renderer.clear();
   renderer.render(sceneGeo, pipCam);
   // 小窓では、見つかった人間の名札（HUMAN）だけを出す。ほかの名札は重なって見づらいので隠す
   const hid = [];
@@ -20473,12 +20288,12 @@ function renderPip() {
       hid.push(o.tag);
     }
   renderer.setRenderTarget(rtB);
-  renderer.clear(true, true, true);
+  renderer.clear();
   renderer.render(compScene, orthoCam);
   renderer.render(sceneSpr, pipCam);
   for (const t of hid) t.visible = true;
   renderer.setRenderTarget(SCREEN_RT);
-  renderer.clear(true, true, true);
+  renderer.clear();
   renderer.render(downScene, orthoCam);
   renderer.setRenderTarget(null);
   if (corner) {
@@ -20501,14 +20316,14 @@ function renderAll() {
   renderer.info.reset();
   renderer.setRenderTarget(rtA);
   renderer.setClearColor(sky, 1);
-  renderer.clear(true, true, true);
+  renderer.clear();
   renderer.render(sceneGeo, camera);
   renderer.setRenderTarget(rtB);
-  renderer.clear(true, true, true);
+  renderer.clear();
   renderer.render(compScene, orthoCam);
   renderer.render(sceneSpr, camera);
   renderer.setRenderTarget(null);
-  renderer.clear(true, true, true);
+  renderer.clear();
   renderer.render(downScene, orthoCam);
   // 結果カード用に、今の画面を写す（描いた直後なら preserveDrawingBuffer なしでも読める。右下の小窓が入らないよう、その前に）
   if (snapReq) {
@@ -20519,7 +20334,9 @@ function renderAll() {
       const s = renderer.domElement,
         k = Math.min(1, 1400 / Math.max(s.width, s.height));
       c = makeCanvas(Math.round(s.width * k), Math.round(s.height * k));
-      c.getContext('2d').drawImage(s, 0, 0, c.width, c.height);
+      const ctx = c.getContext('2d');
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(s, 0, 0, c.width, c.height);
     } catch { c = null; }
     f(c);
   }
@@ -21032,8 +20849,6 @@ function frame(ts) {
   updateZeroLocator();
   updateFollowerEsp();
 }
-
-$('human').addEventListener('click', () => enter(null, null));
 
 if (SKIP) {
   enter(params.get('name') || 'GEMINI 3.6', params.get('fam') || 'GEMINI');

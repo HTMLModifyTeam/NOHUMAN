@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
     <title>NO HUMANS ALLOWED: AI-ONLY ZONE</title>
     <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="custom.css">
     <link rel="shortcut icon" href="img/favicon.ico" type="image/x-icon">
     <script type="importmap">{"imports":{"three":"https://threejs.org/build/three.module.js"}}</script>
   </head>
@@ -27,8 +28,6 @@
             </div>
           </div>
           <div id="scan"></div>
-          <button id="human">Enter as null</button>
-          <div id="humanMsg"></div>
         </div>
         <div id="builder">
           <h2 data-t="pickTitle"></h2>
@@ -37,6 +36,10 @@
               <i></i>
               <span></span>
             </span>
+          </div>
+          <div class="customNameFields">
+            <label>Custom family<input id="customFamily" type="text" maxlength="18" placeholder="Optional" autocomplete="off"></label>
+            <label>Custom name<input id="customName" type="text" maxlength="24" placeholder="Optional" autocomplete="off"></label>
           </div>
           <div class="row"><span data-t="rowFam"></span>
             <div class="chips" id="rFam"></div>
@@ -86,6 +89,7 @@
         <button class="btn" id="humanEspBtn" aria-pressed="false">HUMAN ESP: OFF</button>
         <button class="btn" id="followerEspBtn" aria-pressed="false">AI FOLLOWER ESP: OFF</button>
         <button class="btn" id="cheatAnsBtn" aria-pressed="false">RIGHT ANSWER: OFF</button>
+        <button class="btn" id="autoSolveBtn">AUTO SOLVE</button>
       </div>
     </div>
     <div id="book">

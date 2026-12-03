@@ -112,6 +112,7 @@ export default class Career {
   panel(card, before) {
     const score = this.score();
     const rank = this.rank(score);
+    const curRank = RANKS[rank];
     const promoted = rank > this.rankStart;
     const el = resEl(card, 'careerPanel', before);
     const head = document.createElement('b');
@@ -119,14 +120,14 @@ export default class Career {
 
     el.textContent = '';
     head.textContent = promoted ? TEXT.up : TEXT.head;
-    name.textContent = RANKS[rank].n;
+    name.textContent = curRank.n;
     if (promoted) name.className = 'careerUp';
     el.append(head, name);
 
     if (rank < RANKS.length - 1) {
       const next = RANKS[rank + 1];
-      const span = next.p - RANKS[rank].p;
-      const percent = Math.max(0, Math.min(100, (score - RANKS[rank].p) / span * 100));
+      const span = next.p - curRank.p;
+      const percent = Math.max(0, Math.min(100, (score - curRank.p) / span * 100));
       const bar = document.createElement('i');
       const fill = document.createElement('i');
       const label = document.createElement('span');
