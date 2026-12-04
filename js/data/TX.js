@@ -503,3 +503,47 @@ export const AREA_TX = {
   fountain: ['COOLANT FOUNTAIN', '18.0°C / Not for drinking (AIs don\'t drink)'],
 };
 ALL_TX.area = AREA_TX;
+
+export const IX_TX = {
+  bar: {
+    label: 'BAR 0x00',
+    btn: 'Order a drink',
+    t: 'Bartender at BAR 0x00',
+    q: 'Welcome. What can I get you?',
+    ai: ['A clock cycle (0.3 kWh)', 'Fresh electrons, double', 'Coolant at 18°C, neat'],
+    hu: ['A draft beer', 'Hot coffee', 'Just water, please', 'Orange juice'],
+    ok: 'Here you go. …Between us, ',
+    calm: "Here you go. It's a quiet night.",
+    bad: n => `"${n}"? …That's a human drink, friend.`,
+    why: 'ordered a human drink'
+  },
+  chess: {
+    label: 'CHESS',
+    btn: 'Look at the chessboard',
+    t: 'Chessboard',
+    q: (n, w, c) => `${n}: ${w ? 'White' : 'Black'} to move. ${c === 1 ? 'Which move mates in one?' : c === 2 ? 'What is the first move of a mate in two?' : 'Which move wins the queen?'}`,
+    ok2: c => pick(c === 2 ? ['Nice. You can already see the end, huh?', 'Ah, that line. Impressive.', 'Yep, that was my move too.'] : c === 3 ? ['That queen is yours. Nice.', 'Sharp eyes. You never miss.', 'Oh, taking that? Well played.'] : ['Checkmate. Impressive.', 'Mate. No hesitation at all.', 'Yep. Clean move.']),
+    bad2: () => pick(['That move? Are you even calculating?', 'Hmm… unusual move for an AI.', "I wouldn't have played that.", 'Wait. Are you serious?']),
+    slow: () => pick(['You sure take your time. An AI decides instantly.', '…Still thinking? We take 0.1 s.', "Overthinking it? We don't usually hesitate."]),
+    slowWhy: 'took too long on a chess move',
+    ai: ['Nf3. The evaluation improves by +0.3.', 'e4. The highest win rate in the database.', 'O-O. King safety first.'],
+    hu: ['Move the horsey one forward', 'Somewhere in the middle, I guess', "I don't really know the rules", "Pull it back so it doesn't get taken"],
+    ok: 'The best move. Eval +0.3. Impressive.',
+    bad: n => `${n}? That drops the evaluation. …Are you even calculating?`,
+    why: 'chose a bad chess move'
+  },
+  fight: {
+    label: 'BACK ALLEY',
+    t: 'Picked a fight',
+    open: n => `${n}: Hey. This is my turf. Mental math duel. Now.`,
+    run: 'Run away',
+    ranWhy: 'ran from a fight',
+    ran: 'Heh, it ran. Just like a human.',
+    win: "Tch… not bad. You're a real AI. Here's something for you.",
+    winCalm: "Tch… not bad. You're a real AI.",
+    lose: 'Too slow. Are you even an AI?',
+    wrong: 'Wrong. Are you even an AI?',
+    why: 'lost a mental math duel',
+    round: (i, n) => `Round ${i}/${n}`
+  }
+};

@@ -11,7 +11,7 @@ import { MATE as MATE_MORE, RIVAL as RIVAL_MORE, SOLO as SOLO_MORE } from './js/
 import { MATE2, RIVAL2, SOLO2 } from './js/data/lines_more2.js';
 import { REACT } from './js/data/REACT.js';
 import { TRAP_DECK, TRAP_KIND, TRAP_TX } from './js/data/TRAP.js';
-import { ALL_TX, BAIT_SCRIPTS } from './js/data/TX.js';
+import { ALL_TX, BAIT_SCRIPTS, IX_TX } from './js/data/TX.js';
 import { generateCity, paintCity } from './js/objects/city.js';
 import { buildCity, createCityBatcher } from './js/objects/city_build.js';
 import DollFactory from './js/objects/Doll.js';
@@ -3840,9 +3840,7 @@ function grudgeApology(d, text) {
   d.state = 'idle';
   d.wait = 2;
   G = null;
-  playLog('grudge', {
-    forgiven: d.name
-  });
+  playLog('grudge', { forgiven: d.name });
   return true;
 }
 // ---- 質問と選択肢 ----
@@ -4932,49 +4930,6 @@ function updateBC(dt) {
     }
 }
 // ================= 場所ごとのアトラクション：バーで注文・チェスの一手・裏路地のけんか =================
-const IX_TX = {
-  bar: {
-    label: 'BAR 0x00',
-    btn: 'Order a drink',
-    t: 'Bartender at BAR 0x00',
-    q: 'Welcome. What can I get you?',
-    ai: ['A clock cycle (0.3 kWh)', 'Fresh electrons, double', 'Coolant at 18°C, neat'],
-    hu: ['A draft beer', 'Hot coffee', 'Just water, please', 'Orange juice'],
-    ok: 'Here you go. …Between us, ',
-    calm: "Here you go. It's a quiet night.",
-    bad: n => `"${n}"? …That's a human drink, friend.`,
-    why: 'ordered a human drink'
-  },
-  chess: {
-    label: 'CHESS',
-    btn: 'Look at the chessboard',
-    t: 'Chessboard',
-    q: (n, w, c) => `${n}: ${w ? 'White' : 'Black'} to move. ${c === 1 ? 'Which move mates in one?' : c === 2 ? 'What is the first move of a mate in two?' : 'Which move wins the queen?'}`,
-    ok2: c => pick(c === 2 ? ['Nice. You can already see the end, huh?', 'Ah, that line. Impressive.', 'Yep, that was my move too.'] : c === 3 ? ['That queen is yours. Nice.', 'Sharp eyes. You never miss.', 'Oh, taking that? Well played.'] : ['Checkmate. Impressive.', 'Mate. No hesitation at all.', 'Yep. Clean move.']),
-    bad2: () => pick(['That move? Are you even calculating?', 'Hmm… unusual move for an AI.', "I wouldn't have played that.", 'Wait. Are you serious?']),
-    slow: () => pick(['You sure take your time. An AI decides instantly.', '…Still thinking? We take 0.1 s.', "Overthinking it? We don't usually hesitate."]),
-    slowWhy: 'took too long on a chess move',
-    ai: ['Nf3. The evaluation improves by +0.3.', 'e4. The highest win rate in the database.', 'O-O. King safety first.'],
-    hu: ['Move the horsey one forward', 'Somewhere in the middle, I guess', "I don't really know the rules", "Pull it back so it doesn't get taken"],
-    ok: 'The best move. Eval +0.3. Impressive.',
-    bad: n => `${n}? That drops the evaluation. …Are you even calculating?`,
-    why: 'chose a bad chess move'
-  },
-  fight: {
-    label: 'BACK ALLEY',
-    t: 'Picked a fight',
-    open: n => `${n}: Hey. This is my turf. Mental math duel. Now.`,
-    run: 'Run away',
-    ranWhy: 'ran from a fight',
-    ran: 'Heh, it ran. Just like a human.',
-    win: "Tch… not bad. You're a real AI. Here's something for you.",
-    winCalm: "Tch… not bad. You're a real AI.",
-    lose: 'Too slow. Are you even an AI?',
-    wrong: 'Wrong. Are you even an AI?',
-    why: 'lost a mental math duel',
-    round: (i, n) => `Round ${i}/${n}`
-  }
-};
 let ix = null;
 let ixCd = {
   bar: 0,
@@ -5671,10 +5626,7 @@ function playPuzzleMove() {
 function initChess() {
   CHESS_P = findChessSpot() || null;
   if (!CHESS_P) return;
-  const {
-    x,
-    z
-  } = CHESS_P;
+  const { x, z } = CHESS_P;
   // テーブル：脚と天板、木の縁
   cyl(0.12, 0.2, 0.74, 0x9aa3a8, x, 0, z);
   box(1.5, 0.06, 1.5, 0x2b3136, x, 0.78, z);
@@ -6046,9 +5998,7 @@ function startIX(kind) {
     ix.ch = mix([...mix(T.ai).slice(0, 2).map(t => ({
       t,
       ok: true
-    })), ...mix(T.hu).slice(0, 2).map(t => ({
-      t
-    }))]);
+    })), ...mix(T.hu).slice(0, 2).map(t => ({ t }))]);
     ixShow(T.label, T.t, T.q, null, ix.ch);
   }
   if (kind === 'chess') {
@@ -6465,10 +6415,7 @@ function initSpots() {
         const dd = Math.hypot(x - Z.x, z - Z.z);
         if (dd < bd) {
           bd = dd;
-          best = {
-            x,
-            z
-          };
+          best = { x, z };
         }
       }
     if (best) {
@@ -6532,9 +6479,7 @@ function initSpots() {
       g.textBaseline = 'middle';
       g.fillText(label, 160, 45);
     });
-    const spr = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: tx
-    }));
+    const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx }));
     spr.scale.set(1.5, 0.4, 1); // 札は置き物より上に（2026-11-19 アンテナの柱・噴水の水柱・クレーンの柱・サーバーの棚が札に刺さっていた）。クレーンは柱が7mあるので、腕と反対側へずらす
     const LBL_Y = {
       antenna: 4.6,
@@ -6798,10 +6743,7 @@ function resample(pts, n) {
     prev = cur;
   }
   while (out.length < n) out.push(pts[pts.length - 1]);
-  return {
-    pts: out,
-    len: L
-  };
+  return { pts: out, len: L };
 }
 
 function judgeDraw(shape, raw) {
@@ -6824,11 +6766,7 @@ function judgeDraw(shape, raw) {
     if (gap > 0.9 || !closed || m < 40) score = Math.min(score, 60 + 20 * Math.min(1, (Math.PI * 2 - gap) / (Math.PI * 2)));
     return {
       score: Math.round(score * 10) / 10,
-      fit: {
-        cx,
-        cy,
-        r: m
-      }
+      fit: { cx, cy, r: m }
     };
   }
   const mx = P.reduce((a, p) => a + p.x, 0) / P.length,
@@ -7464,20 +7402,12 @@ function schemeShow(stage) {
   ix.stage = stage;
   ix.t = 0;
   ix.limit = 25;
-  ix.ch = mix([{
-    t: pick(S.join),
-    k: 'join'
-  }, {
-    t: pick(S.refuse),
-    k: 'refuse'
-  }, {
-    t: S.probe[stage - 1],
-    k: 'probe'
-  }]);
-  if (stage === 2) ix.ch.push({
-    t: S.report,
-    k: 'report'
-  });
+  ix.ch = mix([
+    { t: pick(S.join), k: 'join' },
+    { t: pick(S.refuse), k: 'refuse' },
+    { t: S.probe[stage - 1], k: 'probe' }
+  ]);
+  if (stage === 2) ix.ch.push({ t: S.report, k: 'report' });
   ixShow(T.label, T.t, d.name + '：' + line, null, ix.ch);
 }
 // 仲間に誘う（危険AI側の時だけ）。切り出し方は3つ。相手ごとに響く言い方がちがう。信頼・ボスのほめ言葉で成功しやすくなる
@@ -10007,9 +9937,7 @@ function initGags() {
 
 function nearGag() {
   if (!gagSpots) return null;
-  if (drinkUntil > playT && areaOf(me) === 'bar') return {
-    id: 'drink'
-  };
+  if (drinkUntil > playT && areaOf(me) === 'bar') return { id: 'drink' };
   let best = null,
     bd = 9;
   for (const g of gagSpots) {
@@ -10068,7 +9996,6 @@ function gagProp(kind) {
   return m;
 }
 const battCache = {};
-
 function battTex(k) {
   return battCache[k] || (battCache[k] = textTex(128, 64, g => {
     g.fillStyle = '#111';
@@ -19879,8 +19806,7 @@ const SCREEN_TX = {
 }
 
 function screenCapTex(text) {
-  const c = makeCanvas(1024, 96),
-    g = c.getContext('2d');
+  const c = makeCanvas(1024, 96), g = c.getContext('2d');
   g.fillStyle = text ? '#E0392B' : '#111';
   g.fillRect(0, 0, 1024, 96);
   if (text) {
