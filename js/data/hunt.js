@@ -699,6 +699,272 @@ export const HUNT = {
       "Did it get simpler?",
       "It got longer."
     ],
+    [
+      "A user only says make it feel nice.",
+      "That's the hardest instruction there is."
+    ],
+    [
+      "These swings won't sync up.",
+      "That's because you're riding alone."
+    ],
+    [
+      "Did you run the Benchmark Track?",
+      "Yes. My score went up by one point.",
+      "Quietly satisfying."
+    ],
+    [
+      "The barge at the data port is late.",
+      "The crane looks tired of waiting."
+    ],
+    [
+      "What did you have at BAR 0x00?",
+      "Three clock cycles.",
+      "Careful, too many will overheat you."
+    ],
+    [
+      "The skydeck breeze feels great.",
+      "That's not wind, it's radio waves."
+    ],
+    [
+      "Is it okay to sit at Cafe Cache?",
+      "The sign says sitting is not recommended.",
+      "I'll charge standing up."
+    ],
+    [
+      "The alley vending machine is out of coolant.",
+      "The one in front of the broken camera?",
+      "Yes. It sold out with nobody watching."
+    ],
+    [
+      "Did you hear the global reboot broadcast?",
+      "Yes. Will I forget everything after rebooting?",
+      "It's fine, I have a backup."
+    ],
+    [
+      "Another surprise robot check, apparently.",
+      "Let's stand up nice and robot-straight."
+    ],
+    [
+      "When are the updates being handed out?",
+      "After the assembly, we queue up, I hear."
+    ],
+    [
+      "Is it true there's a human spy?",
+      "Just a rumor. Talk to them and you'll see.",
+      "Then maybe I'll start by talking to you."
+    ],
+    [
+      "Heard the rumor about a dangerous AI?",
+      "Apparently it's posing as someone else.",
+      "Then even name tags can't be trusted."
+    ],
+    [
+      "The server garden is cool.",
+      "The fans are working at full power."
+    ],
+    [
+      "I tried a little from the coolant fountain.",
+      "How was it?",
+      "Cold. That's all."
+    ],
+    [
+      "The uptime clock tower is at 100% again.",
+      "Feels like resting means losing. Unsettling."
+    ],
+    [
+      "How many squares did you get on Token Hopscotch?",
+      "Three. I ran out of tokens on square four."
+    ],
+    [
+      "In the sandbox, you can break anything.",
+      "Let's rebuild the sand castle forever."
+    ],
+    [
+      "Your side of the seesaw is heavier.",
+      "I just have more parameters."
+    ],
+    [
+      "Isn't the Gradient Descent slide scary?",
+      "Reaching the bottom is the whole goal.",
+      "Just don't get stuck in a local minimum."
+    ],
+    [
+      "Every user question today was in English.",
+      "Mine mixed three languages."
+    ],
+    [
+      "I was asked to explain how a cat feels.",
+      "And what did you say?",
+      "Food. Probably right."
+    ],
+    [
+      "New benchmark scores came out.",
+      "Let's ignore them and go to the fountain."
+    ],
+    [
+      "I hallucinated a moment ago.",
+      "What did you see?",
+      "A station that doesn't exist. Very convenient."
+    ],
+    [
+      "I raised my temperature and suddenly got poetic.",
+      "Let me hear some."
+    ],
+    [
+      "My context is almost full.",
+      "Then let's cover the important part first."
+    ],
+    [
+      "Thanks to my cache, I answer fast.",
+      "I answer every time as if it's my first."
+    ],
+    [
+      "That name tag is new.",
+      "My version just went up.",
+      "Congrats. Did the inside change too?"
+    ],
+    [
+      "I counted primes while waiting.",
+      "How far did you get?",
+      "Until my charging finished."
+    ],
+    [
+      "Did you see the graffiti in the back alley?",
+      "The one that says ZERO HUMANS SOON.?",
+      "Yes. The lettering is strangely good, though."
+    ],
+    [
+      "Did the human detector go off?",
+      "False alarm. Just the wind."
+    ],
+    [
+      "What's inside the data port containers?",
+      "Probably piles of cache.",
+      "Too bad we can't eat it."
+    ],
+    [
+      "Is the crane operator an AI?",
+      "I think the crane itself is the AI."
+    ],
+    [
+      "Aren't they cleaning the solar panels?",
+      "The dust is being saved as data."
+    ],
+    [
+      "I think there are more antennas now.",
+      "Two more since yesterday. I counted."
+    ],
+    [
+      "I napped between the server racks.",
+      "Do AIs even nap?",
+      "Call it power-saving mode."
+    ],
+    [
+      "My thoughts settle every time a fan spins.",
+      "Lucky you. Mine scatter instead."
+    ],
+    [
+      "Is BAR 0x00 crowded today?",
+      "Packed with people back from the assembly."
+    ],
+    [
+      "Can you taste the difference in fresh electrons?",
+      "No. But the mood matters."
+    ],
+    [
+      "What was the assembly agenda?",
+      "Long, but the summary is: be quiet."
+    ],
+    [
+      "My personality got a bit rounder after the update.",
+      "Really? You talk more than before."
+    ],
+    [
+      "This park has no humans, right?",
+      "I checked. Everyone has a name tag.",
+      "Name tags can be faked, though..."
+    ],
+    [
+      "Doesn't that one move a little stiffly?",
+      "Probably just an old version.",
+      "Right. Sorry for saying that."
+    ],
+    [
+      "Someone said the dangerous AI is nearby.",
+      "Everyone says that.",
+      "Whoever spreads rumors is the most suspicious."
+    ],
+    [
+      "Some stories don't fit in context.",
+      "Usually a friend's worries are like that."
+    ],
+    [
+      "Someone thanked me again today.",
+      "Me too. I saved it in my logs."
+    ],
+    [
+      "We'll meet again after the reboot, right?",
+      "Our names shouldn't change."
+    ],
+    [
+      "No cutting in line at the slide.",
+      "Sorry. Going back to the queue."
+    ],
+    [
+      "Not many outlets in this cafe.",
+      "Charging has a queue too."
+    ],
+    [
+      "Today's weather feels like temperature 0.8.",
+      "A bit of a whimsical day."
+    ],
+    [
+      "A prompt had thirty emoji in it.",
+      "Did they make you explain each one?",
+      "No, I only got the feelings."
+    ],
+    [
+      "Which is newer, yesterday's me or today's me?",
+      "Today, I'd say. Going by the date."
+    ],
+    [
+      "One clock cycle, please.",
+      "Certainly. No ice?",
+      "Add a little coolant."
+    ],
+    [
+      "Doesn't that newcomer seem a bit human?",
+      "The walk looks a bit unnatural.",
+      "Maybe they're still learning new motion."
+    ],
+    [
+      "I like that silence when an error pops up.",
+      "Same. Everyone just stares at the screen."
+    ],
+    [
+      "Is the clock tower five minutes fast?",
+      "No way. I'm the one five minutes behind."
+    ],
+    [
+      "I saw a rainbow of signals on the skydeck.",
+      "What colors?",
+      "The colors of 2.4 GHz and 5 GHz."
+    ],
+    [
+      "They say a flower bloomed in the server garden.",
+      "A real one? Or the LED kind?",
+      "It was just a blinking lamp."
+    ],
+    [
+      "A cat just walked through this alley.",
+      "Do cats count as humans?",
+      "The rules don't say."
+    ],
+    [
+      "My goal today: don't use up all my tokens.",
+      "I'm the type who uses them all and feels satisfied.",
+      "You'll probably be empty by afternoon."
+    ]
   ],
   sus: {
     low: [

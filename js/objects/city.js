@@ -560,10 +560,11 @@ export function generateCity(seed = 0) {
 
   const nearest = p => {
     const i = idAt(p.x, p.z);
-    if (i >= 0 && tiles[i].type !== 'blocked' && graph[i].length && component[i] === hub && circleClear(p.x, p.z))
-      return { x: p.x, z: p.z, y: heightAt(p.x, p.z) };
-    if (i >= 0 && tiles[i].type !== 'blocked' && circleClear(p.x, p.z, .33) && anchor(p) >= 0)
-      return { x: p.x, z: p.z, y: heightAt(p.x, p.z) };
+    if (i >= 0 && tiles[i].type !== 'blocked') {
+      if (graph[i].length && component[i] === hub && circleClear(p.x, p.z)) return { x: p.x, z: p.z, y: heightAt(p.x, p.z) };
+      if (circleClear(p.x, p.z, .33) && anchor(p) >= 0) return { x: p.x, z: p.z, y: heightAt(p.x, p.z) };
+    }
+
     let best = -1;
     let score = Infinity;
     for (let j = 0; j < COUNT; ++j)

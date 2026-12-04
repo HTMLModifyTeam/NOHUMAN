@@ -1,5 +1,6 @@
 const params = new URLSearchParams(location.search);
 let seed = params.has('manual') ? 20261116 : (crypto.getRandomValues(new Uint32Array(1))[0] | 0);
+
 export function rnd() {
   seed = (seed + 0x6D2B79F5) | 0;
   let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);

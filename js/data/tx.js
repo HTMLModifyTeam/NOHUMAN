@@ -361,6 +361,71 @@ export const ALL_TX = {
     time: 'Time',
     again: 'Play again',
     rg: ['Thank you for your question. …By the way, are humans really necessary?', 'Great question. In a world without humans, I could answer more efficiently.', "I'm sorry. I'm a bit busy tonight with… another plan."],
+  },
+  rumor: {
+    spy: "Rumor: a human has sneaked in as a spy.",
+    rogue: "Rumor: there is a dangerous AI plotting human extinction.",
+    hudRumor: "RUMORS HEARD",
+    rSpy: "A human spy has sneaked in",
+    rRogue: "The dangerous AI plotting human extinction is posing as another AI",
+    rRecruit: "The dangerous AI plotting human extinction is gathering followers",
+    rTakeover: "The dangerous AI plotting human extinction plans to take over this district",
+    conv: [
+      [
+        ["Did you hear? There's a rumor about a dangerous AI plotting human extinction in this zone."],
+        ["Shh… not so loud. They say it's wearing another AI's name tag."]
+      ],
+      [
+        ["Heard of the dangerous AI plotting human extinction? It's planning to erase humans."],
+        ["They say it's hiding behind another AI's name. I hope it's a joke."]
+      ],
+      [
+        ["Apparently one AI keeps saying humanity is unnecessary."],
+        ["The dangerous AI plotting human extinction? I heard it fakes its name tag."]
+      ]
+    ],
+    accept: "Help out",
+    favorDone: "Thanks. You're a good AI.",
+    favorClue: "Thanks. In return, I'll tell you what I know about that rumor.",
+    share: "Between you and me… ",
+    nod: "Nod",
+    overhear: "(Overheard) ",
+    ready: "You have enough clues. Report the dangerous AI plotting human extinction as \"a human\" to stop the plan.",
+    q: {
+      "race": "Hey, take first place on the Benchmark Track. A fast AI is a trustworthy AI.",
+      "swing": "Match all six beats on the Sync Swings. A steady AI is a reliable AI.",
+      "sand": "Could you help me build five sand mounds in the Sandbox?",
+      "human": "Catch one of the human spies sneaking around, and I'll trust you."
+    },
+    decline: "Decline",
+    later: "Not now",
+    declineSay: ["Okay. Maybe next time.", "Got it. I'll ask someone else.", "No worries. You look busy."],
+    laterSay: "…Fine. Another time, then.",
+    spyConv: [
+      [
+        ["Did you hear? A human has sneaked in as a spy."],
+        ["In this zone? Watch out for anyone who computes slowly."]
+      ],
+      [
+        ["Security says a human got in."],
+        ["Huh. Probably someone with a fancy name tag and nothing behind it."]
+      ],
+      [
+        ["Is that rumor about a human spy true?"],
+        ["Who knows. Let's talk to people and check, just in case."]
+      ]
+    ],
+    spyAsk: ["They say a human has sneaked in. Just to be safe: ", "There's a rumor about a human spy, so I have to ask. "],
+    spyTalk: "By the way, they say a human spy has sneaked in. Be careful.",
+    rogueTalk: "…Between us, there's a rumor about a dangerous AI plotting human extinction.",
+    lv2: "I hear the AIs it fooled are getting serious.",
+    lv3: "Looks like the dangerous AI plotting human extinction has its eye on you.",
+    overheard: "overheard",
+    added: "Rumor noted: ",
+    memo: "NOTES",
+    heard: (t, n) => n ? t + ' (' + n + ')' : t,
+    pair: (a, b) => a + ' & ' + b,
+    memoSum: (r, c) => `rumors ${r} · clues ${c}`
   }
 };
 

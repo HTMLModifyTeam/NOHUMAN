@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { CITY_TX as CTX } from '../data/city_tx.js';
-import { AREA_TX as TXA } from '../data/tx.js';
+import { AREA_TX as TXA } from '../data/TX.js';
+import { cyl, mat, sceneGeo } from '../utils/GeoUtils.js';
 
 const GRID = 60;
 const CELL = 2;
@@ -10,7 +11,6 @@ const UP = new THREE.Vector3(0, 1, 0);
 const CROSSWALKS = [[0, -25, 0], [0, 25, 0], [-25, 0, Math.PI / 2], [25, 0, Math.PI / 2]];
 
 export function dressCity(city, H, { B, sign, C }) {
-  const { cyl, sceneGeo } = H;
   const dir = new THREE.Vector3();
 
   const cylinder = (r, h, c, x, y, z) => cyl(r, r, h, c, x, y, z, 12);
@@ -375,7 +375,7 @@ export function dressCity(city, H, { B, sign, C }) {
   const decoratePlaza = zone => {
     const fountain = findProp('fountain', zone);
     if (!fountain) return;
-    const material = H.mat(C.grey);
+    const material = mat(C.grey);
     for (const r of [2.4, 3, 3.6]) {
       const ring = new THREE.Mesh(new THREE.RingGeometry(r, r + .055, 64), material);
       ring.rotation.x = -Math.PI / 2;

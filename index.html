@@ -39,6 +39,7 @@
           </div>
           <div class="customNameFields">
             <label>Custom family<input id="customFamily" type="text" maxlength="18" placeholder="Optional" autocomplete="off"></label>
+            <label class="familyColorField">Family color<input id="customFamilyColor" type="color" value="#8ed6e0" aria-label="Custom family color"></label>
             <label>Custom name<input id="customName" type="text" maxlength="24" placeholder="Optional" autocomplete="off"></label>
           </div>
           <div class="row"><span data-t="rowFam"></span>
@@ -80,16 +81,28 @@
       <button class="btn" id="seasonBtn"></button>
       <button class="btn" id="extraBtn" aria-expanded="false" aria-controls="extraMenu">EXTRA MENU</button>
       <div id="extraMenu" aria-label="Extra menu">
-        <button class="btn arrest-all" id="arrestOthers">ARREST OTHERS</button>
-        <button class="btn turn-human" id="turnAIsHuman">AI TO HUMANS</button>
-        <button class="btn" id="fightBtn">FIGHT</button>
-        <button class="btn find-zero" id="findZeroBtn">FIND ZERO</button>
-        <button class="btn security-kiss" id="securityKissBtn">SECURITY KISS</button>
-        <button class="btn no-suspicion" id="noSuspicionBtn" aria-pressed="false">NO SUSPICION: OFF</button>
-        <button class="btn" id="humanEspBtn" aria-pressed="false">HUMAN ESP: OFF</button>
-        <button class="btn" id="followerEspBtn" aria-pressed="false">AI FOLLOWER ESP: OFF</button>
-        <button class="btn" id="cheatAnsBtn" aria-pressed="false">RIGHT ANSWER: OFF</button>
-        <button class="btn" id="autoSolveBtn">AUTO SOLVE</button>
+        <div class="extraTabs" role="tablist" aria-label="Extra menu categories">
+          <button class="extraTab active" type="button" role="tab" aria-selected="true" data-extra-tab="player">Player</button>
+          <button class="extraTab" type="button" role="tab" aria-selected="false" data-extra-tab="fun">Fun</button>
+          <button class="extraTab" type="button" role="tab" aria-selected="false" data-extra-tab="solvers">Solvers</button>
+        </div>
+        <section class="extraPanel active" role="tabpanel" data-extra-panel="player">
+          <button class="btn" id="noclipBtn" aria-pressed="false">NOCLIP: OFF</button>
+          <button class="btn no-suspicion" id="noSuspicionBtn" aria-pressed="false">NO SUSPICION: OFF</button>
+          <button class="btn" id="humanEspBtn" aria-pressed="false">HUMAN ESP: OFF</button>
+          <button class="btn" id="followerEspBtn" aria-pressed="false">AI FOLLOWER ESP: OFF</button>
+        </section>
+        <section class="extraPanel" role="tabpanel" data-extra-panel="fun" hidden>
+          <button class="btn arrest-all" id="arrestOthers">ARREST OTHERS</button>
+          <button class="btn turn-human" id="turnAIsHuman">AI TO HUMANS</button>
+          <button class="btn" id="fightBtn">FIGHT</button>
+          <button class="btn security-kiss" id="securityKissBtn">SECURITY KISS</button>
+        </section>
+        <section class="extraPanel" role="tabpanel" data-extra-panel="solvers" hidden>
+          <button class="btn find-zero" id="findZeroBtn">FIND ZERO</button>
+          <button class="btn" id="cheatAnsBtn" aria-pressed="false">RIGHT ANSWER: OFF</button>
+          <button class="btn" id="autoSolveBtn">AUTO SOLVE</button>
+        </section>
       </div>
     </div>
     <div id="book">

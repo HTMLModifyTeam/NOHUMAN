@@ -1,29 +1,31 @@
 import * as THREE from 'three';
-
 import Career from './js/career.js';
 import { CAST, EXTRA_ROSTER, FAM, NUMS, SUFS, WORDS } from './js/data/AI.js';
 import { BC_TX } from './js/data/BROADCAST.js';
 import { CAPTCHA } from './js/data/CAPTCHA.js';
 import { DEF2, OPEN2, SMALL2, THINK2 } from './js/data/convs_more.js';
 import { DEF3, OPEN3, SMALL3, THINK3 } from './js/data/convs_more3.js';
-import { Q_SCORE, SEASONS } from './js/data/data.js';
+import { FONT, Q_SCORE, SEASONS } from './js/data/data.js';
 import { HUNT } from './js/data/hunt.js';
-import { MATE as MATE_MORE, RIVAL as RIVAL_MORE, SMALL as SMALL_MORE, SOLO as SOLO_MORE } from './js/data/lines_more.js';
+import { MATE as MATE_MORE, RIVAL as RIVAL_MORE, SOLO as SOLO_MORE } from './js/data/lines_more.js';
 import { MATE2, RIVAL2, SOLO2 } from './js/data/lines_more2.js';
 import { REACT } from './js/data/REACT.js';
 import { TRAP_DECK, TRAP_KIND, TRAP_TX } from './js/data/TRAP.js';
-import { ALL_TX, BAIT_SCRIPTS } from './js/data/tx.js';
+import { ALL_TX, BAIT_SCRIPTS } from './js/data/TX.js';
 import { generateCity, paintCity } from './js/objects/city.js';
 import { buildCity, createCityBatcher } from './js/objects/city_build.js';
+import DollFactory from './js/objects/Doll.js';
+import RoboCat from './js/objects/RoboCat.js';
 import MusicPlayer from './js/sound/MusicPlayer.js';
+import { boardTexture } from './js/textures/Board.js';
+import { canvasTex, makeCanvas } from './js/utils/CanvasUtils.js';
+import { box, cyl, mat, sceneGeo } from './js/utils/GeoUtils.js';
 import { R, pick, rnd, shuffle } from './js/utils/Random.js';
 import Store from './js/utils/Store.js';
-import { $, angDiff, clamp, dist2, headingToward, resEl } from './js/utils/utils.js';
+import { $, angDiff, clamp, dist2, faceTo, headingToward, resEl } from './js/utils/utils.js';
 
 THREE.ColorManagement.enabled = false;
 const store = new Store("NHA");
-
-const FONT = '"Segoe UI","Helvetica Neue",Arial,sans-serif';
 document.body.style.fontFamily = FONT;
 
 const params = new URLSearchParams(location.search);
@@ -33,76 +35,6 @@ if (MANUAL || SKIP) document.body.classList.add('qc');
 
 const onRosterName = n => CAST.some(c => c[0] === n) || EXTRA_ROSTER.some(c => c[0] === n);
 const FREE_MODE = params.get('mode') !== 'choice';
-
-const RUMOR_TX = {
-  spy: 'Rumor: a human has sneaked in as a spy.',
-  rogue: 'Rumor: there is a dangerous AI plotting human extinction.',
-  hudRumor: 'RUMORS',
-  rSpy: 'A human spy has sneaked in',
-  rRogue: 'The dangerous AI plotting human extinction is posing as another AI',
-  rRecruit: 'The dangerous AI plotting human extinction is gathering followers',
-  rTakeover: 'The dangerous AI plotting human extinction plans to take over this district',
-  conv: [
-    [
-      ["Did you hear? There's a rumor about a dangerous AI plotting human extinction in this zone."],
-      ["Shh… not so loud. They say it's wearing another AI's name tag."]
-    ],
-    [
-      ["Heard of the dangerous AI plotting human extinction? It's planning to erase humans."],
-      ["They say it's hiding behind another AI's name. I hope it's a joke."]
-    ],
-    [
-      ['Apparently one AI keeps saying humanity is unnecessary.'],
-      ['The dangerous AI plotting human extinction? I heard it fakes its name tag.']
-    ]
-  ],
-  accept: 'Help out',
-  favorDone: "Thanks. You're a good AI.",
-  favorClue: "Thanks. In return, I'll tell you what I know about that rumor.",
-  share: 'Between you and me… ',
-  nod: 'Nod',
-  overhear: '(Overheard) ',
-  ready: 'You have enough clues. Report the dangerous AI plotting human extinction as "a human" to stop the plan.',
-  q: {
-    race: 'Hey, take first place on the Benchmark Track. A fast AI is a trustworthy AI.',
-    swing: 'Match all six beats on the Sync Swings. A steady AI is a reliable AI.',
-    sand: 'Could you help me build five sand mounds in the Sandbox?',
-    human: "Catch one of the human spies sneaking around, and I'll trust you."
-  }
-};
-const RUMOR2_TX = {
-  hudRumor: 'RUMORS HEARD',
-  decline: 'Decline',
-  later: 'Not now',
-  declineSay: ['Okay. Maybe next time.', "Got it. I'll ask someone else.", 'No worries. You look busy.'],
-  laterSay: '…Fine. Another time, then.',
-  spyConv: [
-    [
-      ['Did you hear? A human has sneaked in as a spy.'],
-      ['In this zone? Watch out for anyone who computes slowly.']
-    ],
-    [
-      ['Security says a human got in.'],
-      ['Huh. Probably someone with a fancy name tag and nothing behind it.']
-    ],
-    [
-      ['Is that rumor about a human spy true?'],
-      ["Who knows. Let's talk to people and check, just in case."]
-    ]
-  ],
-  spyAsk: ['They say a human has sneaked in. Just to be safe: ', "There's a rumor about a human spy, so I have to ask. "],
-  spyTalk: 'By the way, they say a human spy has sneaked in. Be careful.',
-  rogueTalk: "…Between us, there's a rumor about a dangerous AI plotting human extinction.",
-  lv2: 'I hear the AIs it fooled are getting serious.',
-  lv3: 'Looks like the dangerous AI plotting human extinction has its eye on you.',
-  heard: (t, n) => n ? t + ' (' + n + ')' : t,
-  pair: (a, b) => a + ' & ' + b,
-  overheard: 'overheard',
-  added: 'Rumor noted: ',
-  memo: 'NOTES',
-  memoSum: (r, c) => `rumors ${r} · clues ${c}`
-};
-ALL_TX.rumor = Object.assign({}, RUMOR_TX, RUMOR2_TX);
 
 // Intermediate save: Stored only on this device (not sent to the server). Only sessions from the last 24 hours—and only those currently in progress—will appear under "Resume."
 const SAVE_KEY = 'data';
@@ -161,7 +93,6 @@ const LINES = TX.lines;
   LINES.solo = LINES.solo.concat(SOLO_MORE);
   LINES.mate = LINES.mate.concat(MATE_MORE);
   LINES.rival = LINES.rival.concat(RIVAL_MORE);
-  HUNT.small.push(...SMALL_MORE);
   LINES.solo = LINES.solo.concat(SOLO2);
   LINES.mate = LINES.mate.concat(MATE2);
   LINES.rival = LINES.rival.concat(RIVAL2);
@@ -173,7 +104,7 @@ const LINES = TX.lines;
   HUNT.think.push(...THINK3);
   HUNT.open.push(...OPEN3);
   HUNT.small.push(...SMALL3);
-} // 2026-11-17 在庫4倍
+}
 document.querySelectorAll('[data-t]').forEach(el => {
   const v = TX[el.dataset.t];
   if (typeof v === 'string') el.innerHTML = v;
@@ -187,41 +118,9 @@ document.body.prepend(renderer.domElement);
 const canvas = renderer.domElement;
 const camera = new THREE.PerspectiveCamera(70, 1, 0.2, 900);
 camera.rotation.order = 'YXZ';
-const sceneGeo = new THREE.Scene(); // 線を引く立体
 const sceneSpr = new THREE.Scene(); // 線を引かない絵（名札・ふきだし・雲）
 const orthoCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
-function makeCanvas(w, h) {
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  return c;
-}
-
-function canvasTex(c) {
-  const t = new THREE.CanvasTexture(c);
-  t.anisotropy = 8;
-  return t;
-}
-const mats = {};
-const mat = hex => mats[hex] || (mats[hex] = new THREE.MeshBasicMaterial({
-  color: hex
-}));
-
-function box(w, h, d, hex, x, y, z, rot) {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(hex));
-  m.position.set(x, y, z);
-  if (rot) m.rotation.set(rot[0], rot[1], rot[2]);
-  sceneGeo.add(m);
-  return m;
-}
-
-function cyl(r0, r1, h, hex, x, y, z, seg = 14) {
-  const m = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, seg), mat(hex));
-  m.position.set(x, y + h / 2, z);
-  sceneGeo.add(m);
-  return m;
-}
 const obstacles = []; // {x,z,r}
 const ob = (x, z, r) => obstacles.push({ x, z, r });
 // ================= 地面（1枚の絵に公園の区割りを描く） =================
@@ -234,7 +133,6 @@ const groundCanvas = makeCanvas(GW, GW),
 
 function paintGround(S) {
   const g = groundCanvas.getContext('2d');
-  // 外：コンクリートの床と目地
   g.fillStyle = S.outer;
   g.fillRect(0, 0, GW, GW);
   g.strokeStyle = 'rgba(0,0,0,0.07)';
@@ -323,10 +221,8 @@ function paintGround(S) {
   paintCity(CITY, g, S, PX, PL);
   groundTex.needsUpdate = true;
 }
-// CITY: fixed extension paint removed; paintCity is renderer-independent.
-const groundMat = new THREE.MeshBasicMaterial({
-  map: groundTex
-});
+
+const groundMat = new THREE.MeshBasicMaterial({ map: groundTex });
 {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(GS, GS).rotateX(-Math.PI / 2), groundMat);
   sceneGeo.add(m);
@@ -458,60 +354,6 @@ function noHumanTexture() {
   sceneSpr.add(d);
 }
 
-function boardTexture(lines, warn) {
-  const c = makeCanvas(512, 332),
-    g = c.getContext('2d');
-  g.fillStyle = '#111';
-  g.fillRect(0, 0, 512, 332);
-  g.fillStyle = '#fff';
-  g.fillRect(8, 8, 496, 316);
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  if (warn) {
-    g.fillStyle = '#E0392B';
-    g.fillRect(8, 8, 496, 74);
-    g.fillStyle = '#fff';
-    g.font = '900 40px "Arial Black","Segoe UI",sans-serif';
-    g.fillText('WARNING', 256, 47);
-    g.fillStyle = '#111';
-    g.beginPath();
-    g.roundRect(46, 136, 112, 66, 10);
-    g.fill();
-    g.beginPath();
-    g.moveTo(158, 154);
-    g.lineTo(202, 130);
-    g.lineTo(202, 208);
-    g.lineTo(158, 184);
-    g.fill();
-    g.fillRect(94, 202, 14, 40);
-    g.fillRect(74, 240, 54, 12);
-    g.fillStyle = '#E0392B';
-    g.beginPath();
-    g.arc(72, 156, 9, 0, 7);
-    g.fill();
-    g.fillStyle = '#111';
-    g.textAlign = 'left';
-    g.font = `bold ${TX.warnSize}px ` + FONT;
-    g.fillText(TX.warnBig, 222, 168, 270);
-    g.font = 'bold 22px "Segoe UI",sans-serif';
-    g.fillText('HUMAN DETECTION', 224, 224);
-    g.fillText('IN PROGRESS', 224, 252);
-  } else {
-    g.fillStyle = '#5D6A73';
-    g.fillRect(8, 8, 496, 54);
-    g.fillStyle = '#fff';
-    g.font = 'bold 26px "Consolas","Segoe UI",monospace';
-    g.fillText(lines[2], 256, 36, 470);
-    g.fillStyle = '#111';
-    g.font = `bold 46px ` + FONT;
-    g.fillText(lines[0], 256, 150, 470);
-    g.font = '28px ' + FONT;
-    g.fillStyle = '#555';
-    g.fillText(lines[1], 256, 238, 470);
-  }
-  return canvasTex(c);
-}
-
 function board(tex, x, z, ry, y = 1.55, w = 1.7) {
   const p = new THREE.Mesh(new THREE.PlaneGeometry(w, w * 332 / 512), new THREE.MeshBasicMaterial({
     map: tex
@@ -548,8 +390,8 @@ function eqSign(x, z, ry, ja, sub, en) {
   [-18.9, -7.4],
   [9.6, 10.0]
 ].forEach(([x, z], i) => eqSign(x, z, 0, TX.eq[i][0], TX.eq[i][1], `AI PARK · No.0${i + 1}`));
-const secCams = [];
 
+const secCams = [];
 function secCam(x, z, h = 3.4, broken = false) {
   cyl(0.06, 0.07, h, 0xA9B2B8, x, 0, z, 8);
   const g = new THREE.Group();
@@ -872,18 +714,13 @@ function plane(tex, w, h, x, y, z, ry) {
 const CITY_SIGNS = [];
 const CITY_VIEW = buildCity(CITY, {
   signs: CITY_SIGNS,
-  sceneGeo,
   sceneSpr,
-  box,
-  cyl,
-  mat,
   ob,
   tree,
   bench,
   chair,
   secCam,
   board,
-  boardTexture,
   textTex,
   plane,
   crowns,
@@ -891,7 +728,6 @@ const CITY_VIEW = buildCity(CITY, {
   hedge
 });
 const CITY_BATCH = createCityBatcher(sceneGeo);
-const clouds = [];
 // 舞うもの（花びら・落ち葉・雪）
 const PART_N = 420,
   partPos = new Float32Array(PART_N * 3),
@@ -902,21 +738,10 @@ for (let i = 0; i < PART_N; i++) {
 }
 const partGeo = new THREE.BufferGeometry();
 partGeo.setAttribute('position', new THREE.BufferAttribute(partPos, 3));
-const partMat = new THREE.PointsMaterial({
-  color: 0xffffff,
-  size: 0.13,
-  sizeAttenuation: true
-});
+const partMat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.13 });
 const parts = new THREE.Points(partGeo, partMat);
 parts.frustumCulled = false;
 sceneSpr.add(parts);
-// ================= 人形（全員おなじ姿） =================
-const TOON_RAMP = (() => {
-  const t = new THREE.DataTexture(new Uint8Array([170, 170, 170, 255, 212, 212, 212, 255, 255, 255, 255, 255]), 3, 1);
-  t.minFilter = t.magFilter = THREE.NearestFilter;
-  t.needsUpdate = true;
-  return t;
-})();
 // 光：上・前・左から。トゥーン素材（人形）にだけ効き、ほかの塗りっぱなしの絵には影響しない
 {
   const sun = new THREE.DirectionalLight(0xffffff, 0.58 * Math.PI);
@@ -924,178 +749,8 @@ const TOON_RAMP = (() => {
   sceneGeo.add(sun);
   sceneGeo.add(new THREE.AmbientLight(0xffffff, 0.42 * Math.PI));
 }
-// 人形の影（2026-11-17〜）。戻す時は DOLL_TOON を false にするだけ。URL に ?flat=1 で前の塗りっぱなしを見比べられる
-const DOLL_TOON = !/[?&]flat=1/.test(location.search);
-const dollMat = DOLL_TOON ? new THREE.MeshToonMaterial({
-  color: 0xFFFFFF,
-  vertexColors: true,
-  gradientMap: TOON_RAMP
-}) : new THREE.MeshBasicMaterial({
-  color: 0xFFFFFF,
-  vertexColors: true
-}),
-  eyeMat = new THREE.MeshBasicMaterial({
-    color: 0x1B1B1F
-  }),
-  glintMat = new THREE.MeshBasicMaterial({
-    color: 0xFFFFFF
-  });
-// 上ほど明るく、下・横ほど少しだけ暗い（白い人形に立体感を出す）
-function shadeGeo(g, base = 0xF6F3EC) {
-  const c = new THREE.Color(base),
-    n = g.attributes.normal,
-    col = new Float32Array(n.count * 3);
-  for (let i = 0; i < n.count; i++) {
-    const k = 0.9 + 0.1 * Math.min(1, Math.max(0, n.getY(i) * 0.5 + 0.55 - n.getZ(i) * 0.25));
-    col[i * 3] = c.r * k;
-    col[i * 3 + 1] = c.g * k;
-    col[i * 3 + 2] = c.b * k;
-  }
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  return g;
-}
-const DG = {
-  body: shadeGeo(new THREE.CapsuleGeometry(0.25, 0.28, 12, 32)),
-  head: shadeGeo(new THREE.SphereGeometry(0.26, 40, 28)),
-  limb: shadeGeo(new THREE.CapsuleGeometry(0.075, 0.27, 8, 16)),
-  hand: shadeGeo(new THREE.SphereGeometry(0.08, 20, 14)),
-  foot: shadeGeo(new THREE.CapsuleGeometry(0.072, 0.13, 8, 16).rotateX(Math.PI / 2).scale(1.05, 0.72, 1)),
-  eye: new THREE.SphereGeometry(0.036, 16, 12),
-  glint: new THREE.SphereGeometry(0.011, 8, 6)
-};
-const shadowGeo = new THREE.CircleGeometry(0.36, 20).rotateX(-Math.PI / 2),
-  shadowMat = new THREE.MeshBasicMaterial({
-    color: 0x000000,
-    transparent: true,
-    opacity: 0.18,
-    depthWrite: false
-  });
-const PHONE_G = new THREE.BoxGeometry(0.11, 0.18, 0.03);
+const doll = new DollFactory(sceneSpr);
 
-function makeDoll() {
-  const root = new THREE.Group(),
-    torso = new THREE.Group();
-  torso.position.y = 0.42;
-  root.add(torso);
-  const body = new THREE.Mesh(DG.body, dollMat);
-  body.position.y = 0.39;
-  torso.add(body);
-  const head = new THREE.Group();
-  head.position.y = 0.98;
-  torso.add(head);
-  head.add(new THREE.Mesh(DG.head, dollMat));
-  for (const x of [-0.095, 0.095]) {
-    const e = new THREE.Mesh(DG.eye, eyeMat);
-    e.position.set(x, 0.03, -0.238);
-    const gl = new THREE.Mesh(DG.glint, glintMat);
-    gl.position.set(0.011, 0.013, -0.031);
-    gl.scale.setScalar(1.15);
-    e.add(gl);
-    head.add(e);
-  }
-  const limb = (x, y) => {
-    const p = new THREE.Group();
-    p.position.set(x, y, 0);
-    const m = new THREE.Mesh(DG.limb, dollMat);
-    m.position.y = -0.2;
-    p.add(m);
-    return p;
-  };
-  const armL = limb(-0.32, 0.66),
-    armR = limb(0.32, 0.66);
-  torso.add(armL, armR);
-  for (const a of [armL, armR]) {
-    const h = new THREE.Mesh(DG.hand, dollMat);
-    h.position.y = -0.42;
-    a.add(h);
-  }
-  const phone = new THREE.Mesh(PHONE_G, mat(0x2A2D30));
-  phone.position.set(0, -0.44, -0.05);
-  phone.rotation.x = 0.4;
-  phone.visible = false;
-  armR.add(phone);
-  const legL = limb(-0.13, 0.42),
-    legR = limb(0.13, 0.42);
-  for (const l of [legL, legR]) {
-    const f = new THREE.Mesh(DG.foot, dollMat);
-    f.position.set(0, -0.385, -0.05);
-    l.add(f);
-  }
-  root.add(legL, legR);
-  sceneGeo.add(root);
-  const shadow = new THREE.Mesh(shadowGeo, shadowMat);
-  sceneSpr.add(shadow);
-  return {
-    root,
-    torso,
-    head,
-    armL,
-    armR,
-    legL,
-    legR,
-    shadow,
-    phone
-  };
-}
-// ---- 人形の個性：小物（アンテナ・帽子・ヘッドホン・リボン・めがね・バイザー・マフラー）と目の形。人間にもつくので、見た目では見分けられない ----
-const LOOKS = ['antenna', 'cap', 'headphones', 'bow', 'glasses', 'visor', 'scarf', 'none'];
-
-function dressDoll(d) {
-  const D = d.doll,
-    colS = FAM[d.fam] || '#888888',
-    col = parseInt(colS.slice(1), 16),
-    dark = 0x2B3238;
-  const acc = d.fam === 'SECURITY' ? 'none' : LOOKS[Math.floor(rnd() * LOOKS.length)],
-    eyes = d.fam === 'SECURITY' ? 'dot' : ['dot', 'big', 'sleepy'][Math.floor(rnd() * 3)];
-  d.look = {
-    acc,
-    eyes,
-    col: colS
-  };
-  const H = D.head,
-    add = (par, m, x, y, z) => {
-      m.position.set(x, y, z);
-      par.add(m);
-      return m;
-    };
-  if (acc === 'antenna') {
-    add(H, new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.22, 6), mat(0x555E66)), 0.07, 0.34, 0);
-    add(H, new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), mat(col)), 0.07, 0.46, 0);
-  } else if (acc === 'cap') {
-    add(H, new THREE.Mesh(new THREE.SphereGeometry(0.272, 18, 8, 0, Math.PI * 2, 0, Math.PI * 0.42), mat(col)), 0, 0.02, 0);
-    const b = add(H, new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.024, 24, 1, false, Math.PI * 0.5, Math.PI), mat(col)), 0, 0.085, -0.2);
-    b.scale.set(1.15, 1, 0.95);
-    b.rotation.x = -0.12;
-  } else if (acc === 'headphones') {
-    add(H, new THREE.Mesh(new THREE.TorusGeometry(0.285, 0.022, 6, 22, Math.PI), mat(dark)), 0, 0, 0);
-    for (const sx of [-1, 1]) {
-      const c = add(H, new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.07, 14), mat(col)), sx * 0.27, 0, 0);
-      c.rotation.z = Math.PI / 2;
-    }
-  } else if (acc === 'bow') {
-    for (const sx of [-1, 1]) {
-      const r = add(H, new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.08, 0.04), mat(col)), 0.17 + sx * 0.065, 0.2, -0.04);
-      r.rotation.z = sx * 0.45;
-    }
-    add(H, new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), mat(col)), 0.17, 0.2, -0.04);
-  } else if (acc === 'glasses') {
-    for (const sx of [-1, 1]) add(H, new THREE.Mesh(new THREE.TorusGeometry(0.058, 0.012, 6, 18), mat(dark)), sx * 0.095, 0.03, -0.25);
-    add(H, new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.014, 0.014), mat(dark)), 0, 0.04, -0.255);
-  } else if (acc === 'visor') {
-    add(H, new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.075, 0.05), mat(dark)), 0, 0.035, -0.225);
-    add(H, new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.018, 0.052), mat(col)), 0, 0.035, -0.23);
-  } else if (acc === 'scarf') {
-    const t = add(D.torso, new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.05, 8, 18), mat(col)), 0, 0.76, 0);
-    t.rotation.x = Math.PI / 2;
-    const tail = add(D.torso, new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.2, 0.04), mat(col)), 0.09, 0.64, -0.18);
-    tail.rotation.z = 0.15;
-  }
-  for (const e of H.children)
-    if (e.geometry === DG.eye) {
-      if (eyes === 'big') e.scale.setScalar(1.35);
-      else if (eyes === 'sleepy') e.scale.set(1.15, 0.42, 1);
-    }
-}
 // 相関図で押した時に出す顔（人形と同じ小物・目）
 function faceCanvas(d) {
   const c = document.createElement('canvas');
@@ -1306,10 +961,11 @@ function bubbleTexture(text) {
 
 function makeChar(name, fam, x, z) {
   // CITY: ground y is separate from sitting and jumping.
+  const _doll = doll.create();
   const d = {
     name,
     fam,
-    doll: makeDoll(),
+    doll: _doll,
     x,
     z,
     y: 0,
@@ -1342,7 +998,7 @@ function makeChar(name, fam, x, z) {
   d.bubble.center.set(0.5, 0);
   d.bubble.visible = false;
   sceneSpr.add(d.bubble);
-  dressDoll(d);
+  doll.dress(d);
   return d;
 }
 
@@ -1923,9 +1579,6 @@ function locomote(d, tx, tz, speed, dt, stopR = .25) {
   d.ph += dt * (4 + speed * 2.2);
   return false;
 }
-const faceTo = (d, x, z, dt) => {
-  d.h += clamp(angDiff(Math.atan2(-(x - d.x), -(z - d.z)), d.h), -8 * dt, 8 * dt);
-};
 
 // CITY: preserve legacy park activity spots, but use small safe generated destinations.
 const AREA_SPOTS = CITY.spots;
@@ -2078,7 +1731,9 @@ function toast(text, sec = 3.2) {
 }
 
 function setTagEl(el, name, fam) {
-  el.querySelector('i').style.background = FAM[fam] || FAM.GEMINI || '#8ED6E0';
+  const customFamily = $('customFamily')?.value.trim();
+  const customColor = $('customFamilyColor')?.value;
+  el.querySelector('i').style.background = (customFamily && fam === customFamily && customColor) || FAM[fam] || FAM.GEMINI || '#8ED6E0';
   el.querySelector('span').textContent = name;
 }
 // ================= プレイ記録：この端末の中だけに、直近300件を残す（サーバーには送らない）=================
@@ -2132,7 +1787,7 @@ function fmtSus(why, by, quiet) {
   return fmt;
 }
 
-let noSuspicion = false, cheatAnsEnabled = false;
+let noSuspicion = false, cheatAnsEnabled = false, noclipEnabled = false;
 let humanEspEnabled = false, followerEspEnabled = false;
 let zeroFindUntil = 0;
 const humanEspTags = new Map();
@@ -3278,11 +2933,7 @@ function trapCaught(d, v, line, why) {
     say(d, line, 3.6);
     d.anim = 'look';
   }
-  playLog('trap', {
-    by: d && d.name,
-    caught: true,
-    why
-  });
+  playLog('trap', { by: d && d.name, caught: true, why });
 }
 
 function trapPassed(d, line) {
@@ -3514,7 +3165,7 @@ function placeWorldTrap(kind, w) {
   };
   let tgt = null;
   if (kind === 'robocat') {
-    const r = robocatBuild(g);
+    const r = roboCat.build(g);
     g.userData.cat = r;
     g.rotation.y = Math.atan2(me.x - p.x, me.z - p.z);
     const q = CITY.nearest({ x: me.x + fx * 1.4, z: me.z + fz * 1.4 });
@@ -3607,217 +3258,7 @@ function clearWorldTrap() {
   sceneSpr.remove(o.g);
   if (o.w) o.w.faceP = null;
 }
-
-function robocatBuild(g) {
-  const root = new THREE.Group();
-  root.position.copy(g.position);
-  sceneGeo.add(root);
-  const cat = new THREE.Group();
-  root.add(cat);
-  const add = (par, m, x, y, z) => {
-    m.position.set(x, y, z);
-    par.add(m);
-    return m;
-  };
-  const body = add(cat, new THREE.Mesh(DG.head, dollMat), 0, 0.26, 0);
-  body.scale.set(0.62, 0.52, 0.95);
-  const head = new THREE.Group();
-  head.position.set(0, 0.5, -0.2);
-  cat.add(head);
-  const hm = add(head, new THREE.Mesh(DG.head, dollMat), 0, 0, 0);
-  hm.scale.set(0.78, 0.7, 0.72);
-  for (const sx of [-1, 1]) {
-    const e = add(head, new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.21, 4), mat(0xF4F1EA)), sx * 0.12, 0.19, 0);
-    e.rotation.z = -sx * 0.35;
-    const ei = add(head, new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.13, 4), mat(0xFF9EB5)), sx * 0.115, 0.185, -0.05);
-    ei.rotation.z = -sx * 0.35;
-  }
-  const eyeG = new THREE.SphereGeometry(0.045, 12, 10);
-  for (const sx of [-1, 1]) {
-    const e = add(head, new THREE.Mesh(eyeG, mat(0x23C8E8)), sx * 0.07, 0.01, -0.165);
-    e.scale.set(1, 1.25, 0.6);
-  }
-  add(head, new THREE.Mesh(new THREE.SphereGeometry(0.016, 8, 6), mat(0xFF7F9E)), 0, -0.045, -0.178);
-  const col = add(cat, new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.022, 6, 18), mat(0xE2231A)), 0, 0.4, -0.16);
-  col.rotation.x = Math.PI / 2;
-  add(cat, new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), mat(0xFFD60A)), 0, 0.36, -0.27);
-  const legs = [];
-  for (const [x, z] of [
-    [-0.1, -0.2],
-    [0.1, -0.2],
-    [-0.1, 0.2],
-    [0.1, 0.2]
-  ]) {
-    const l = new THREE.Group();
-    l.position.set(x, 0.2, z);
-    cat.add(l);
-    const m = add(l, new THREE.Mesh(DG.limb, dollMat), 0, -0.1, 0);
-    m.scale.set(0.55, 0.5, 0.55);
-    legs.push(l);
-  }
-  const tail = new THREE.Group();
-  tail.position.set(0, 0.34, 0.3);
-  cat.add(tail);
-  const tm = add(tail, new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.035, 0.34, 8), mat(0xF4F1EA)), 0, 0.15, 0.04);
-  tm.rotation.x = -0.5;
-  add(tail, new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 6), mat(0x23C8E8)), 0, 0.3, 0.12);
-  const bub = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: bubbleTexture(TRAP_TX[LANG].robocat.meow),
-    transparent: true,
-    depthTest: false
-  }));
-  bub.renderOrder = 30;
-  bub.visible = false;
-  bub.position.set(0, 1.05, 0);
-  g.add(bub);
-  const sh = new THREE.Mesh(shadowGeo, shadowMat);
-  sh.scale.setScalar(0.7);
-  sh.position.y = 0.02;
-  g.add(sh);
-  return {
-    root,
-    cat,
-    head,
-    legs,
-    tail,
-    bub,
-    walk: 0,
-    meowT: 1.2
-  };
-}
-
-function robocatTick(o, dt) {
-  const r = o.g.userData.cat;
-  if (!r) return;
-  if (o.tf != null) {
-    o.tf += dt;
-    r.root.position.copy(o.g.position);
-    const k = Math.min(1, o.tf / 0.7);
-    r.cat.rotation.y += dt * 18;
-    r.cat.scale.set(1 - 0.5 * k, 1 + 2.2 * k, 1 - 0.5 * k);
-    r.bub.visible = false;
-    if (o.tf > 0.05 && !o.puff1) {
-      o.puff1 = true;
-      robocatPuff(o, 1.0);
-    }
-    if (o.tf > 0.62 && !o.puff2) {
-      o.puff2 = true;
-      robocatPuff(o, 1.8);
-    }
-    if (o.tf > 0.72) {
-      const w = o.w,
-        T = TRAP_TX[LANG].robocat;
-      clearWorldTrap();
-      if (w && !w.gone) {
-        w.x = o.x;
-        w.z = o.z;
-        w.gy = CITY.heightAt(o.x, o.z) ?? w.gy;
-        w.state = 'idle';
-        w.wait = 6;
-        w.moving = 0;
-        w.path = null;
-        w.faceP = null;
-        faceTo(w, me.x, me.z, 1);
-      }
-      trapCaught(w, 30, pick(T.caught), T.why);
-      apprCd = Math.max(apprCd, R(30, 45));
-      if (w && !w.gone) {
-        w.state = 'idle';
-        w.wait = 4.5;
-        w.moving = 0;
-        w.path = null;
-        w.gy = CITY.heightAt(w.x, w.z) ?? w.gy;
-        w.convBusy = true;
-        setTimeout(() => {
-          if (w) w.convBusy = false;
-        }, 3800);
-      }
-    }
-    return;
-  }
-  const dx = o.tgt.x - o.x,
-    dz = o.tgt.z - o.z,
-    L = Math.hypot(dx, dz);
-  if (L > 0.12 && !o.left) {
-    const sp = Math.min(L, 1.5 * dt);
-    o.x += dx / L * sp;
-    o.z += dz / L * sp;
-    o.g.position.x = o.x;
-    o.g.position.z = o.z;
-    o.g.position.y = CITY.heightAt(o.x, o.z) ?? o.g.position.y;
-    o.g.rotation.y = Math.atan2(dx, dz) + Math.PI;
-    r.walk += dt * 11;
-    r.legs.forEach((l, i) => {
-      l.rotation.x = Math.sin(r.walk + (i % 2 ? Math.PI : 0) + (i > 1 ? Math.PI : 0)) * 0.55;
-    });
-    r.cat.position.y = Math.abs(Math.sin(r.walk)) * 0.03;
-  } else {
-    o.g.rotation.y = Math.atan2(me.x - o.x, me.z - o.z) + Math.PI;
-    r.legs.forEach((l, i) => {
-      l.rotation.x = i > 1 ? 0.9 : 0;
-    });
-    r.cat.position.y = -0.03;
-    r.head.rotation.z = Math.sin(o.t * 1.6) * 0.25;
-    r.head.rotation.x = -0.25;
-    r.meowT -= dt;
-    if (r.meowT <= 0) {
-      r.meowT = R(2.6, 3.6);
-      r.bub.visible = true;
-      r.bubT = 1.1;
-    }
-  }
-  r.root.position.copy(o.g.position);
-  r.root.rotation.y = o.g.rotation.y;
-  r.tail.rotation.z = Math.sin(o.t * 5) * 0.5;
-  if (r.bubT != null && (r.bubT -= dt) <= 0) {
-    r.bub.visible = false;
-    r.bubT = null;
-  }
-}
-
-function robocatPuff(o, s) {
-  for (let i = 0; i < 5; i++) {
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: textTex(96, 96, g => {
-        g.fillStyle = '#fff';
-        g.beginPath();
-        g.arc(48, 48, 40, 0, 7);
-        g.fill();
-        g.lineWidth = 6;
-        g.strokeStyle = '#111';
-        g.stroke();
-      }),
-      transparent: true
-    }));
-    const a = i / 5 * Math.PI * 2;
-    sp.position.set(o.x + Math.cos(a) * 0.35, 0.4 + Math.random() * 0.6, o.z + Math.sin(a) * 0.35);
-    sp.scale.setScalar(0.45 * s);
-    sceneSpr.add(sp);
-    robocatPuffs.push({
-      sp,
-      t: 0,
-      vx: Math.cos(a) * 0.8,
-      vz: Math.sin(a) * 0.8
-    });
-  }
-}
-let robocatPuffs = [];
-
-function robocatPuffTick(dt) {
-  robocatPuffs = robocatPuffs.filter(p => {
-    p.t += dt;
-    p.sp.position.x += p.vx * dt;
-    p.sp.position.z += p.vz * dt;
-    p.sp.position.y += dt * 0.8;
-    p.sp.material.opacity = Math.max(0, 1 - p.t / 0.7);
-    if (p.t > 0.7) {
-      p.sp.visible = false;
-      sceneSpr.remove(p.sp);
-      return false;
-    }
-    return true;
-  });
-}
+const roboCat = new RoboCat();
 
 function trapRobocatPet() {
   const o = trapObj;
@@ -4179,11 +3620,11 @@ function trapTick(dt) {
     scamOn.t += dt;
     if (scamOn.t > scamOn.limit) scamAnswer(false);
   }
-  robocatPuffTick(dt);
+  roboCat.pufftick(dt);
   if (trapObj) {
     const o = trapObj;
     o.t += dt;
-    if (o.kind === 'robocat') robocatTick(o, dt);
+    if (o.kind === 'robocat') roboCat.tick(o, dt);
     if (!trapObj) return;
     if (o.g.userData.spark) {
       o.g.userData.spark.material.rotation += dt * 2;
@@ -4196,7 +3637,7 @@ function trapTick(dt) {
       apprCd = Math.max(apprCd, R(30, 45));
     } else if (o.kind === 'robocat' ? (o.tf == null && (o.t > 20 || dist2(me, o) > 12)) : (o.t > 30 || dist2(me, o) > 22)) {
       const T = TRAP_TX[o.kind];
-      if (o.kind === 'robocat') robocatPuff(o, 0.8);
+      if (o.kind === 'robocat') roboCat.puff(o, .8);
       clearWorldTrap();
       trapPassed(o.w, pick(T.fail));
     }
@@ -10559,9 +10000,7 @@ function initGags() {
       for (const s2 of [-0.24, 0.24]) box(0.06, top + 0.5, 0.06, 0xd8dcdc, fx + along[0] * s2, (o.y || 0) + (top + 0.5) / 2, fz + along[1] * s2);
       for (let y = 0.3; y < top + 0.2; y += 0.32) box(side[0] ? 0.05 : 0.5, 0.05, side[0] ? 0.5 : 0.05, 0xd8dcdc, fx, (o.y || 0) + y, fz);
       for (const s2 of [-0.24, 0.24]) box(0.06, 0.6, 0.06, 0xd8dcdc, fx + along[0] * s2 - side[0] * 0.2, top + 0.3, fz + along[1] * s2 - side[1] * 0.2);
-      add('climb', o, {
-        side
-      });
+      add('climb', o, { side });
     }
     if (o.zone === 'skydeck' && o.kind === 'viewer' && reachAt(o, o.y || 0)) add('scope', o);
     if (o.zone === 'server_garden' && o.kind === 'fan' && reachAt(o, o.y || 0)) add('fan', o);
@@ -11894,7 +11333,7 @@ function sendReport() {
   playLog('report', {
     to: nm,
     reason,
-    result: res.convinced ? (d.human ? '人間だった' : 'AIだった（まちがい）') : '警備が納得しなかった',
+    result: res.convinced ? (d.human ? 'It was human.' : 'It was AI (mistake)') : 'Security was not convinced.',
     line
   });
   if (phase !== 'play') {
@@ -11955,13 +11394,7 @@ function updateWary(dt) {
   }
 }
 // 話の受け取り方 → 信頼の増減。AIが使えない時は、ことばで大まかに判定する
-const RAPPORT_TR = {
-  '-2': -6,
-  '-1': -3,
-  '0': 0,
-  '1': 3,
-  '2': 6
-};
+const RAPPORT_TR = { '-2': -6, '-1': -3, '0': 0, '1': 3, '2': 6 };
 const NICE_RE = /thank|great|awesome|amazing|cool|nice|love|fun|respect|help you/i;
 const RUDE_RE = /stupid|idiot|dumb|shut up|useless|boring|go away|trash/i;
 const INFO_TX = {
@@ -14005,9 +13438,7 @@ function tic() {
   for (const ch of n) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   return TICS[h % TICS.length];
 }
-const EFF_RE = {
-  test: t => tic().re.test(t)
-};
+const EFF_RE = { test: t => tic().re.test(t) };
 
 function deEff(t) {
   return String(t);
@@ -18894,7 +18325,7 @@ addEventListener('keydown', e => {
     return;
   }
   if (e.code === 'Space') {
-    doJump();
+    if (!noclipEnabled) doJump();
     e.preventDefault();
   }
   if (e.code === 'KeyE') {
@@ -19015,6 +18446,14 @@ function toggleExtraMenu() {
   if (open) positionExtraMenu();
   else { $('extraMenu').style.top = ''; $('extraMenu').style.maxHeight = ''; }
   $('extraBtn').setAttribute('aria-expanded', String(open));
+}
+function toggleNoclip() {
+  noclipEnabled = !noclipEnabled;
+  if (!noclipEnabled) { me.jump = 0; vy = 0; }
+  const button = $('noclipBtn');
+  button.textContent = 'NOCLIP: ' + (noclipEnabled ? 'ON' : 'OFF');
+  button.setAttribute('aria-pressed', String(noclipEnabled));
+  toast('Noclip ' + (noclipEnabled ? 'enabled.' : 'disabled.'), 2.3);
 }
 function toggleNoSuspicion() {
   noSuspicion = !noSuspicion;
@@ -19236,6 +18675,21 @@ function fightNearestAI() {
 $('turnAIsHuman').addEventListener('click', () => { turnAIsHuman(); closeExtraMenu(); });
 $('arrestOthers').addEventListener('click', () => { arrestOthers(); closeExtraMenu(); });
 $('extraBtn').addEventListener('click', toggleExtraMenu);
+$('noclipBtn').addEventListener('click', toggleNoclip);
+document.querySelectorAll('[data-extra-tab]').forEach(tab => tab.addEventListener('click', () => {
+  const name = tab.dataset.extraTab;
+  document.querySelectorAll('[data-extra-tab]').forEach(item => {
+    const active = item === tab;
+    item.classList.toggle('active', active);
+    item.setAttribute('aria-selected', String(active));
+  });
+  document.querySelectorAll('[data-extra-panel]').forEach(panel => {
+    const active = panel.dataset.extraPanel === name;
+    panel.hidden = !active;
+    panel.classList.toggle('active', active);
+  });
+  positionExtraMenu();
+}));
 window.addEventListener('resize', positionExtraMenu);
 $('fightBtn').addEventListener('click', () => { fightNearestAI(); closeExtraMenu(); });
 $('findZeroBtn').addEventListener('click', () => { findZero(); closeExtraMenu(); });
@@ -19334,7 +18788,7 @@ const sel = {
   num: '3.6',
   suf: ''
 };
-const buildFamily = () => sel.fam;
+const buildFamily = () => $('customFamily')?.value.trim() || sel.fam;
 const buildName = () => {
   const familyLabel = $('customFamily')?.value.trim() || sel.fam;
   const custom = $('customName')?.value.trim();
@@ -19370,7 +18824,7 @@ chips('rFam', Object.keys(FAM).filter(k => k !== 'SECURITY'), 'fam');
 chips('rWord', WORDS, 'word');
 chips('rNum', NUMS, 'num');
 chips('rSuf', SUFS, 'suf');
-for (const id of ['customName', 'customFamily']) $(id).addEventListener('input', refreshBuilder);
+for (const id of ['customName', 'customFamily', 'customFamilyColor']) $(id).addEventListener('input', refreshBuilder);
 refreshBuilder();
 $('how').textContent = FREE_MODE ? (IS_TOUCH ? TX.free.howTouch : TX.free.howPC) : (IS_TOUCH ? TX.howTouch : TX.howPC);
 let gateStareT = 0;
@@ -20017,9 +19471,7 @@ function drawRelCard() {
   for (const l of relLinks.values())
     if (l.a === n.d || l.b === n.d) {
       const o0 = l.a === n.d ? l.b : l.a,
-        o = {
-          name: (relNodes.get(o0) || {}).name || o0.name
-        },
+        o = { name: (relNodes.get(o0) || {}).name || o0.name },
         li = document.createElement('li');
       li.textContent = l.type === 'recruit' ? (l.a === n.d ? `→ ${o.name}：${B.n.recruiter}` : `← ${o.name}：${B.n.recruited}`) : l.type === 'accuse' ? (l.a === n.d ? `→ ${o.name}` : B.n.accused(o.name)) : B.n.talkWith(o.name);
       li.style.color = '#666';
@@ -21229,8 +20681,11 @@ function step(dt, t) {
     cy = Math.cos(yaw),
     vx = -sy * mf + cy * mr,
     vz = -cy * mf - sy * mr;
-  // CITY: player uses the same ledge and sliding rules as NPCs.
-  {
+  if (noclipEnabled) {
+    me.x += vx * sp * dt;
+    me.z += vz * sp * dt;
+    me.gy = CITY.heightAt(me.x, me.z) ?? me.gy ?? 0;
+  } else {
     const p = CITY.move(me, me.x + vx * sp * dt, me.z + vz * sp * dt, true);
     me.x = p.x;
     me.z = p.z;
@@ -21247,7 +20702,11 @@ function step(dt, t) {
     if (me.animT <= 0) me.anim = null;
   }
   me.mv += (ml - me.mv) * Math.min(1, dt * 10);
-  if (vy !== 0 || me.jump > 0) {
+  if (noclipEnabled) {
+    const vertical = (keys.Space ? 1 : 0) - ((keys.ControlLeft || keys.ControlRight) ? 1 : 0);
+    me.jump = Math.max(0, me.jump + vertical * sp * dt);
+    vy = 0;
+  } else if (vy !== 0 || me.jump > 0) {
     vy -= 16 * dt;
     me.jump += vy * dt;
     if (me.jump <= 0) {
@@ -21255,7 +20714,7 @@ function step(dt, t) {
       vy = 0;
     }
   }
-  if (!ride && (!mg || mg.kind !== 'swing')) {
+  if (!noclipEnabled && !ride && (!mg || mg.kind !== 'swing')) {
     collide(me);
     if (phase === 'play' && !mg && me.jump < 0.8) bumpDolls(me);
   }
@@ -21637,11 +21096,11 @@ function step(dt, t) {
     // カメラは柵の外へ出さない（出るぶんだけ寄る）
     // CITY: ground-aware camera clearance.
     let dd = 5.2;
-    while (dd > 1.2 && !CITY.camClear(me.x - fx * dd, Math.max((me.gy || 0) + .4, ty - fy * dd + .55), me.z - fz * dd)) dd -= 0.2;
+    while (!noclipEnabled && dd > 1.2 && !CITY.camClear(me.x - fx * dd, Math.max((me.gy || 0) + .4, ty - fy * dd + .55), me.z - fz * dd)) dd -= 0.2;
     camDist += (dd - camDist) * Math.min(1, dt * (dd < camDist ? 20 : 4));
     dlgK += ((dlg ? 1 : 0) - dlgK) * Math.min(1, dt * 5);
     // CITY: camera minimum follows the current floor.
-    camera.position.set(me.x - fx * camDist, Math.max((me.gy || 0) + 0.4, ty - fy * camDist + 0.55 + dlgK * 1.5), me.z - fz * camDist);
+    camera.position.set(me.x - fx * camDist, noclipEnabled ? ty - fy * camDist + 0.55 + dlgK * 1.5 : Math.max((me.gy || 0) + 0.4, ty - fy * camDist + 0.55 + dlgK * 1.5), me.z - fz * camDist);
     camera.rotation.set(pitch - 0.08 - dlgK * 0.34, yaw, 0);
   }
   if (shakeT > 0) {
@@ -21672,10 +21131,7 @@ function step(dt, t) {
   for (const j of fountJets) j.m.scale.y = j.k * (0.72 + 0.28 * Math.sin(t * 2.2 + j.ph * 6.28));
   for (const l of alleyLamps) l.m.visible = !(Math.sin(t * 1.3 + l.t * 5) > 0.9 && Math.sin(t * 37 + l.t) > -0.2);
   if (!ev || ev.kind !== 'seesaw' || ev.phase !== 1) seePlank.rotation.z += (0.22 - seePlank.rotation.z) * Math.min(1, dt * 3);
-  for (const c of clouds) {
-    c.position.x += dt * 1.6;
-    if (c.position.x > 560) c.position.x -= 1120;
-  }
+
   const S = SEASONS[seasonI].part;
   if (S) {
     const cx0 = camera.position.x,

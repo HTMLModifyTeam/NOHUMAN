@@ -9,3 +9,7 @@ export function resEl(card, cls, before) {
   before.before(el);
   return el;
 }
+
+export function faceTo(d, x, z, dt) {
+  d.h += clamp(angDiff(Math.atan2(-(x - d.x), -(z - d.z)), d.h), -8 * dt, 8 * dt);
+}

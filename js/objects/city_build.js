@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { CITY_TX as CTX } from '../data/city_tx.js';
-import { AREA_TX as TXA } from '../data/tx.js';
+import { AREA_TX as TXA } from '../data/TX.js';
 import { bakeCity, dressCity } from './city_dress.js';
+import { box, cyl, mat, sceneGeo } from '../utils/GeoUtils.js';
+import { boardTexture } from '../textures/Board.js';
 
 const GRID = 60;
 const CELL_COUNT = GRID * GRID;
@@ -33,8 +35,8 @@ const COLORS = {
 const cellCenter = i => [i % GRID * TILE - HALF_SPAN + 1, Math.floor(i / GRID) * TILE - HALF_SPAN + 1];
 
 export function buildCity(city, H) {
-  const originalChildren = new Set(H.sceneGeo.children);
-  const { sceneGeo, box, cyl, mat, board, boardTexture } = H;
+  const originalChildren = new Set(sceneGeo.children);
+  const { board } = H;
   const C = COLORS;
   const B = box;
   const jets = [];
@@ -113,8 +115,7 @@ export function buildCity(city, H) {
     const frame = B(w + SIGN_FRAME, w * SIGN_ASPECT + SIGN_FRAME, SIGN_THICKNESS, warning ? C.red : C.dark, x, y, z, [0, ry, 0]);
     frame.userData.cityLive = true;
 
-    const boards = [1, -1].map(side =>
-      board(boardTexture(lines), x + Math.sin(ry) * .07 * side, z + Math.cos(ry) * .07 * side, ry + (side < 0 ? Math.PI : 0), y, w));
+    const boards = [1, -1].map(side => board(boardTexture(lines), x + Math.sin(ry) * .07 * side, z + Math.cos(ry) * .07 * side, ry + (side < 0 ? Math.PI : 0), y, w));
     for (const b of boards) if (b?.material) b.material.transparent = true;
 
     H.signs?.push({ x, y, z, ry, hw, hh, fr: frame, bs: boards, a: 1 });
