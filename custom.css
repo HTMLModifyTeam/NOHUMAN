@@ -184,17 +184,12 @@
 }
 
 /* Toggle buttons: "on" state */
-#extraMenu #noclipBtn[aria-pressed="true"],
+#extraMenu #humanEspBtn[aria-pressed="true"],
 #extraMenu #followerEspBtn[aria-pressed="true"],
 #extraMenu #cheatAnsBtn[aria-pressed="true"],
 #extraMenu .no-suspicion[aria-pressed="true"] {
   background: var(--x-green);
   border-color: var(--x-ink);
-  color: #fff;
-}
-
-#extraMenu #humanEspBtn[aria-pressed="true"] {
-  background: var(--x-red);
   color: #fff;
 }
 

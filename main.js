@@ -641,10 +641,7 @@ function confine(d) {
   d.x = p.x;
   d.z = p.z;
   d.gy = p.y;
-  d._citySafe = {
-    x: d.x,
-    z: d.z
-  };
+  d._citySafe = { x: d.x, z: d.z };
 }
 const areaOf = p => CITY.areaOf(p.x, p.z);
 const pathLen = (d, tx, tz) => CITY.pathLen(d, { x: tx, z: tz });
@@ -1787,7 +1784,7 @@ function fmtSus(why, by, quiet) {
   return fmt;
 }
 
-let noSuspicion = false, cheatAnsEnabled = false, noclipEnabled = false;
+let noSuspicion = false, cheatAnsEnabled = false;
 let humanEspEnabled = false, followerEspEnabled = false;
 let zeroFindUntil = 0;
 const humanEspTags = new Map();
@@ -18325,7 +18322,7 @@ addEventListener('keydown', e => {
     return;
   }
   if (e.code === 'Space') {
-    if (!noclipEnabled) doJump();
+    doJump();
     e.preventDefault();
   }
   if (e.code === 'KeyE') {
@@ -18447,14 +18444,7 @@ function toggleExtraMenu() {
   else { $('extraMenu').style.top = ''; $('extraMenu').style.maxHeight = ''; }
   $('extraBtn').setAttribute('aria-expanded', String(open));
 }
-function toggleNoclip() {
-  noclipEnabled = !noclipEnabled;
-  if (!noclipEnabled) { me.jump = 0; vy = 0; }
-  const button = $('noclipBtn');
-  button.textContent = 'NOCLIP: ' + (noclipEnabled ? 'ON' : 'OFF');
-  button.setAttribute('aria-pressed', String(noclipEnabled));
-  toast('Noclip ' + (noclipEnabled ? 'enabled.' : 'disabled.'), 2.3);
-}
+
 function toggleNoSuspicion() {
   noSuspicion = !noSuspicion;
   const button = $('noSuspicionBtn');
@@ -18675,7 +18665,6 @@ function fightNearestAI() {
 $('turnAIsHuman').addEventListener('click', () => { turnAIsHuman(); closeExtraMenu(); });
 $('arrestOthers').addEventListener('click', () => { arrestOthers(); closeExtraMenu(); });
 $('extraBtn').addEventListener('click', toggleExtraMenu);
-$('noclipBtn').addEventListener('click', toggleNoclip);
 document.querySelectorAll('[data-extra-tab]').forEach(tab => tab.addEventListener('click', () => {
   const name = tab.dataset.extraTab;
   document.querySelectorAll('[data-extra-tab]').forEach(item => {
@@ -20681,11 +20670,7 @@ function step(dt, t) {
     cy = Math.cos(yaw),
     vx = -sy * mf + cy * mr,
     vz = -cy * mf - sy * mr;
-  if (noclipEnabled) {
-    me.x += vx * sp * dt;
-    me.z += vz * sp * dt;
-    me.gy = CITY.heightAt(me.x, me.z) ?? me.gy ?? 0;
-  } else {
+  {
     const p = CITY.move(me, me.x + vx * sp * dt, me.z + vz * sp * dt, true);
     me.x = p.x;
     me.z = p.z;
@@ -20702,19 +20687,13 @@ function step(dt, t) {
     if (me.animT <= 0) me.anim = null;
   }
   me.mv += (ml - me.mv) * Math.min(1, dt * 10);
-  if (noclipEnabled) {
-    const vertical = (keys.Space ? 1 : 0) - ((keys.ControlLeft || keys.ControlRight) ? 1 : 0);
-    me.jump = Math.max(0, me.jump + vertical * sp * dt);
-    vy = 0;
-  } else if (vy !== 0 || me.jump > 0) {
     vy -= 16 * dt;
     me.jump += vy * dt;
     if (me.jump <= 0) {
       me.jump = 0;
       vy = 0;
     }
-  }
-  if (!noclipEnabled && !ride && (!mg || mg.kind !== 'swing')) {
+  if (!ride && (!mg || mg.kind !== 'swing')) {
     collide(me);
     if (phase === 'play' && !mg && me.jump < 0.8) bumpDolls(me);
   }
@@ -21096,11 +21075,11 @@ function step(dt, t) {
     // カメラは柵の外へ出さない（出るぶんだけ寄る）
     // CITY: ground-aware camera clearance.
     let dd = 5.2;
-    while (!noclipEnabled && dd > 1.2 && !CITY.camClear(me.x - fx * dd, Math.max((me.gy || 0) + .4, ty - fy * dd + .55), me.z - fz * dd)) dd -= 0.2;
+    while (dd > 1.2 && !CITY.camClear(me.x - fx * dd, Math.max((me.gy || 0) + .4, ty - fy * dd + .55), me.z - fz * dd)) dd -= 0.2;
     camDist += (dd - camDist) * Math.min(1, dt * (dd < camDist ? 20 : 4));
     dlgK += ((dlg ? 1 : 0) - dlgK) * Math.min(1, dt * 5);
     // CITY: camera minimum follows the current floor.
-    camera.position.set(me.x - fx * camDist, noclipEnabled ? ty - fy * camDist + 0.55 + dlgK * 1.5 : Math.max((me.gy || 0) + 0.4, ty - fy * camDist + 0.55 + dlgK * 1.5), me.z - fz * camDist);
+    camera.position.set(me.x - fx * camDist, Math.max((me.gy || 0) + 0.4, ty - fy * camDist + 0.55 + dlgK * 1.5), me.z - fz * camDist);
     camera.rotation.set(pitch - 0.08 - dlgK * 0.34, yaw, 0);
   }
   if (shakeT > 0) {
