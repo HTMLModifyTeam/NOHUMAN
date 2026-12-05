@@ -2,6 +2,10 @@ import * as THREE from 'three';
 import { CITY_TX as CTX } from '../data/city_tx.js';
 import { AREA_TX as TXA } from '../data/TX.js';
 import { cyl, mat, sceneGeo } from '../utils/GeoUtils.js';
+import { textTex } from '../utils/CanvasUtils.js';
+import { hedge, plane, ob } from './objects.js';
+import { COLORS as C } from './city_build.js';
+import { secCam } from '../objects/Basics.js';
 
 const GRID = 60;
 const CELL = 2;
@@ -10,7 +14,7 @@ const ACCENT = 0xAE9279;
 const UP = new THREE.Vector3(0, 1, 0);
 const CROSSWALKS = [[0, -25, 0], [0, 25, 0], [-25, 0, Math.PI / 2], [25, 0, Math.PI / 2]];
 
-export function dressCity(city, H, { B, sign, C }) {
+export function dressCity(city, { B, sign }) {
   const dir = new THREE.Vector3();
 
   const cylinder = (r, h, c, x, y, z) => cyl(r, r, h, c, x, y, z, 12);
@@ -29,10 +33,7 @@ export function dressCity(city, H, { B, sign, C }) {
   };
 
   const markLive = childCount => {
-    for (const child of sceneGeo.children.slice(childCount))
-      child.traverse(o => {
-        o.userData.cityLive = true;
-      });
+    for (const child of sceneGeo.children.slice(childCount)) child.traverse(o => o.userData.cityLive = true);
   };
 
   const bench = (x, y, z) => {
@@ -79,8 +80,8 @@ export function dressCity(city, H, { B, sign, C }) {
     B(1.4, .05, 1.4, C.dark, x, y + .52, z);
     if (tree) {
       cylinder(.12, 2.7, C.grey, x, y + .5, z);
-      H.hedge(x, z, 1.7, 1.7, 1.5, y + 2.5);
-    } else H.hedge(x, z, 1.35, 1.35, .65, y + .5);
+      hedge(x, z, 1.7, 1.7, 1.5, y + 2.5);
+    } else hedge(x, z, 1.35, 1.35, .65, y + .5);
   };
 
   const umbrella = (x, y, z) => {
@@ -258,7 +259,7 @@ export function dressCity(city, H, { B, sign, C }) {
     for (const seat of city.seats.filter(s => s.zone === zone.id && s.stool)) {
       cylinder(.07, .48, C.grey, seat.x, 0, seat.z);
       cylinder(.28, .09, C.dark, seat.x, .48, seat.z);
-      H.ob(seat.x, seat.z, .28);
+      ob(seat.x, seat.z, .28);
     }
     for (const dz of [-3.8, 3.8]) B(.12, 3.55, .12, C.grey, x, 1.775, z + dz);
     for (let dz = -4; dz <= 4; dz += .8) B(5.1, .08, .4, C.dark, x + side * 1.1, 3.6, z + dz);
@@ -266,7 +267,7 @@ export function dressCity(city, H, { B, sign, C }) {
     const endWall = B(5.1, 1.1, .12, C.dark, x + side * 1.1, .55, z - 4.1);
     endWall.scale.x = 1.8 / 5.1;
     endWall.position.x = x;
-    const neon = H.textTex(1024, 128, (g, w, h) => {
+    const neon = textTex(1024, 128, (g, w, h) => {
       g.fillStyle = '#26343d';
       g.fillRect(0, 0, w, h);
       g.fillStyle = '#8ed6e0';
@@ -274,7 +275,7 @@ export function dressCity(city, H, { B, sign, C }) {
       g.font = 'bold 92px sans-serif';
       g.fillText(CTX.barNeon, w / 2, 98);
     });
-    H.plane(neon, 5.8, .72, x - side * .78, 3.15, z, side * Math.PI / 2);
+    plane(neon, 5.8, .72, x - side * .78, 3.15, z, side * Math.PI / 2);
     sign([CTX.barNeon, CTX.barMenu[1], CTX.header], x + side * .1, 3.0, z + 4.15, 0, 3.6);
     sign([...CTX.barMenu, CTX.header], x, 1.9, z + 4.17, 0, 2.3);
     safeWall(zone.gateSide === 'W' ? x1 + .2 : x0 - .2, (z0 + z1) / 2, .35, z1 - z0, 3.8, C.dark);
@@ -431,7 +432,7 @@ export function dressCity(city, H, { B, sign, C }) {
     inlayDeck(zone);
   }
 
-  const stencilTexture = H.textTex(256, 64, (g, w) => {
+  const stencilTexture = textTex(256, 64, (g, w) => {
     g.fillStyle = '#465760';
     g.font = 'bold 35px sans-serif';
     g.textAlign = 'center';
@@ -444,7 +445,7 @@ export function dressCity(city, H, { B, sign, C }) {
       const dz = ry ? 0 : k * .42;
       B(ry ? .2 : 2.8, .018, ry ? 2.8 : .2, C.white, x + dx, .025, z + dz);
     }
-    const stencil = H.plane(stencilTexture, 2, .5, x, .04, z + 3, 0);
+    const stencil = plane(stencilTexture, 2, .5, x, .04, z + 3, 0);
     stencil.rotation.x = -Math.PI / 2;
   }
 
@@ -453,7 +454,10 @@ export function dressCity(city, H, { B, sign, C }) {
     for (const dx of [-.7, .7]) cylinder(.09, .6, C.dark, p.x + dx, 0, p.z + .75);
     if (Math.abs(p.z) % 3 === 1) {
       const before = sceneGeo.children.length;
-      H.secCam(p.x, p.z, 3.4, false);
+      secCam([p.x, p.z], {
+        height: 3.4,
+        broken: false
+      });
       markLive(before);
     }
   }

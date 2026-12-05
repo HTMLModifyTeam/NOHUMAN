@@ -177,12 +177,6 @@
   border-color: var(--x-red);
 }
 
-#extraMenu .security-kiss {
-  background: #fff0f0;
-  color: #a72525;
-  border-color: var(--x-red);
-}
-
 /* Toggle buttons: "on" state */
 #extraMenu #humanEspBtn[aria-pressed="true"],
 #extraMenu #followerEspBtn[aria-pressed="true"],
@@ -263,6 +257,30 @@
     gap: 5px;
     max-width: calc(100vw - 150px);
   }
+}
+
+.titleModes {
+  display: flex;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.titleModes button {
+  min-height: 30px;
+  border: 2px solid var(--x-ink);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--x-ink);
+  font: 800 11px/1 var(--x-mono);
+  padding: 0px 25px;
+  margin: 0px auto 0px;
+  cursor: pointer;
+}
+
+.titleModes #stopTimerBtn[aria-pressed="true"],
+.titleModes #noLogBtn[aria-pressed="true"] {
+  background: var(--x-red);
+  color: #fff;
 }
 
 @media (prefers-reduced-motion: reduce) {

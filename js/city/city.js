@@ -775,13 +775,6 @@ export function generateCity(seed = 0) {
       refreshSpots();
       return true;
     },
-    stats() {
-      return {
-        walkable: tiles.filter(t => t.type !== 'blocked').length,
-        cache: routeCache.size,
-        components: new Set([...component].filter(c => c >= 0)).size
-      };
-    },
     lineClear: trace
   };
 }

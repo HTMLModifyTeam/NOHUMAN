@@ -13,3 +13,9 @@ export function canvasTex(c) {
   t.magFilter = t.minFilter = NearestFilter;
   return t;
 }
+
+export function textTex(w, h, draw) {
+  const c = makeCanvas(w, h);
+  draw(c.getContext('2d'), w, h);
+  return canvasTex(c);
+}

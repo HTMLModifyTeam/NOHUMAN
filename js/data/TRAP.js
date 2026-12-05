@@ -11,6 +11,13 @@ export const TRAP_TX = {
     fail: ['…Hm. You didn\'t look.', 'Tch. No interest in your feet.'],
     why: 'looked down when told your shoelace was untied'
   },
+  robocat: {
+    btn: 'Pet the robo-cat',
+    meow: 'meow',
+    caught: ['Only humans react to cats. You look suspicious.'],
+    fail: ['…Tch. Not into cats, huh.', 'Of course. Just a four-legged unit to you.'],
+    why: 'tried to pet the robo-cat'
+  },
   scam: {
     unei: {
       mode: 'big',
@@ -150,7 +157,7 @@ export const TRAP_TX = {
 };
 
 export const TRAP_DECK = {
-  1: ['ufo', 'kutsu', 'yama'],
+  1: ['ufo', 'kutsu', 'yama', 'robocat'],
   2: ['unei', 'mom', 'delivery', 'wallet', 'freeze', 'toilet', 'bonus', 'bait2'],
   3: ['mul', 'pi', 'factor', 'terms', 'count', 'unei']
 };
@@ -171,5 +178,6 @@ export const TRAP_KIND = {
   pi: 'hard',
   factor: 'hard',
   terms: 'hard',
-  count: 'hard'
+  count: 'hard',
+  robocat: 'world',
 };

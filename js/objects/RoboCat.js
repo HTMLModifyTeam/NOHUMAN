@@ -2,9 +2,10 @@ import * as THREE from 'three';
 import { shadowMat } from '../data/Materials.js';
 import { TRAP_TX } from '../data/TRAP.js';
 import { mat, sceneGeo, shadowGeo } from '../utils/GeoUtils.js';
-import { pick } from '../utils/Random.js';
+import { pick, R } from '../utils/Random.js';
 import { faceTo } from '../utils/utils.js';
 import DollFactory from './Doll.js';
+import { textTex } from '../utils/CanvasUtils.js';
 
 const COLORS = Object.freeze({
   fur: 0xF4F1EA,
@@ -36,6 +37,7 @@ export default class RoboCat {
 
   constructor(env = {}) {
     this.#env = env;
+    this.sceneSpr = this.#dep('sceneSpr');
   }
 
   #dep(name) {
@@ -49,7 +51,7 @@ export default class RoboCat {
   }
 
   #getPuffTexture() {
-    this.#puffTexture ??= this.#dep('textTex')(96, 96, ctx => {
+    this.#puffTexture ??= textTex(96, 96, ctx => {
       ctx.fillStyle = '#fff';
       ctx.beginPath();
       ctx.arc(48, 48, 40, 0, TWO_PI);
@@ -151,11 +153,9 @@ export default class RoboCat {
     const dz = o.tgt.z - o.z;
     const distance = Math.hypot(dx, dz);
 
-    if (distance > ARRIVE_DISTANCE && !o.left) {
+    if (distance > ARRIVE_DISTANCE && !o.left)
       this.#tickWalk(o, r, dt, dx, dz, distance);
-    } else {
-      this.#tickIdle(o, r, dt);
-    }
+    else this.#tickIdle(o, r, dt);
 
     r.root.position.copy(o.g.position);
     r.root.rotation.y = o.g.rotation.y;
@@ -199,7 +199,7 @@ export default class RoboCat {
 
     r.meowT -= dt;
     if (r.meowT <= 0) {
-      r.meowT = this.#dep('R')(2.6, 3.6);
+      r.meowT = R(2.6, 3.6);
       r.bub.visible = true;
       r.bubT = 1.1;
     }
@@ -228,7 +228,6 @@ export default class RoboCat {
   #finishTransform(o) {
     const CITY = this.#dep('CITY');
     const me = this.#dep('me');
-    const R = this.#dep('R');
     const { w } = o;
     const T = TRAP_TX.robocat;
     const alive = () => w && !w.gone;
@@ -267,7 +266,6 @@ export default class RoboCat {
 
   puff(o, scale) {
     const texture = this.#getPuffTexture();
-    const sceneSpr = this.#dep('sceneSpr');
 
     for (let i = 0; i < PUFF_COUNT; i++) {
       const angle = i / PUFF_COUNT * TWO_PI;
@@ -277,20 +275,18 @@ export default class RoboCat {
 
       sprite.position.set(o.x + cos * 0.35, 0.4 + Math.random() * 0.6, o.z + sin * 0.35);
       sprite.scale.setScalar(0.45 * scale);
-      sceneSpr.add(sprite);
+      this.sceneSpr.add(sprite);
 
       this.#puffs.push({ sp: sprite, t: 0, vx: cos * 0.8, vz: sin * 0.8 });
     }
   }
 
   pufftick(dt) {
-    const sceneSpr = this.#dep('sceneSpr');
-
     this.#puffs = this.#puffs.filter(p => {
       p.t += dt;
 
       if (p.t > PUFF_LIFETIME) {
-        sceneSpr.remove(p.sp);
+        this.sceneSpr.remove(p.sp);
         p.sp.material.dispose();
         return false;
       }

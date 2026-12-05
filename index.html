@@ -17,7 +17,10 @@
           <div class="hdr"><span>AI-ONLY ZONE / ENTRY CHECK</span><span id="clock">--:--:--</span></div>
           <p class="ttl">NO HUMANS ALLOWED</p>
           <p class="sub" data-t="sub"></p>
-          <button type="button" id="stopTimerBtn" aria-pressed="false">STOP TIMER: OFF</button>
+          <div class="titleModes">
+            <button type="button" id="stopTimerBtn" aria-pressed="false">STOP TIMER: OFF</button>
+            <button type="button" id="noLogBtn" aria-pressed="false">NO LOG: OFF</button>
+          </div>
           <p class="lead" data-t="lead"></p>
           <div id="captcha">
             <div id="cbox"></div>
@@ -39,7 +42,6 @@
           </div>
           <div class="customNameFields">
             <label>Custom family<input id="customFamily" type="text" maxlength="18" placeholder="Optional" autocomplete="off"></label>
-            <label class="familyColorField">Family color<input id="customFamilyColor" type="color" value="#8ed6e0" aria-label="Custom family color"></label>
             <label>Custom name<input id="customName" type="text" maxlength="24" placeholder="Optional" autocomplete="off"></label>
           </div>
           <div class="row"><span data-t="rowFam"></span>
@@ -95,7 +97,6 @@
           <button class="btn arrest-all" id="arrestOthers">ARREST OTHERS</button>
           <button class="btn turn-human" id="turnAIsHuman">AI TO HUMANS</button>
           <button class="btn" id="fightBtn">FIGHT</button>
-          <button class="btn security-kiss" id="securityKissBtn">SECURITY KISS</button>
         </section>
         <section class="extraPanel" role="tabpanel" data-extra-panel="solvers" hidden>
           <button class="btn find-zero" id="findZeroBtn">FIND ZERO</button>

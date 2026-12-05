@@ -4,6 +4,8 @@ import { AREA_TX as TXA } from '../data/TX.js';
 import { bakeCity, dressCity } from './city_dress.js';
 import { box, cyl, mat, sceneGeo } from '../utils/GeoUtils.js';
 import { boardTexture } from '../textures/Board.js';
+import { ob, bench, chair, crowns } from './objects.js';
+import { secCam } from '../objects/Basics.js';
 
 const GRID = 60;
 const CELL_COUNT = GRID * GRID;
@@ -22,7 +24,7 @@ const VISIBLE = 1;
 const DETACHED = 2;
 const NEIGHBORS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
-const COLORS = {
+export const COLORS = {
   white: 0xF1F4F5,
   grey: 0xA9B7BE,
   dark: 0x465760,
@@ -36,7 +38,6 @@ const cellCenter = i => [i % GRID * TILE - HALF_SPAN + 1, Math.floor(i / GRID) *
 
 export function buildCity(city, H) {
   const originalChildren = new Set(sceneGeo.children);
-  const { board } = H;
   const C = COLORS;
   const B = box;
   const jets = [];
@@ -115,7 +116,7 @@ export function buildCity(city, H) {
     const frame = B(w + SIGN_FRAME, w * SIGN_ASPECT + SIGN_FRAME, SIGN_THICKNESS, warning ? C.red : C.dark, x, y, z, [0, ry, 0]);
     frame.userData.cityLive = true;
 
-    const boards = [1, -1].map(side => board(boardTexture(lines), x + Math.sin(ry) * .07 * side, z + Math.cos(ry) * .07 * side, ry + (side < 0 ? Math.PI : 0), y, w));
+    const boards = [1, -1].map(side => H.board(boardTexture(lines), x + Math.sin(ry) * .07 * side, z + Math.cos(ry) * .07 * side, ry + (side < 0 ? Math.PI : 0), y, w));
     for (const b of boards) if (b?.material) b.material.transparent = true;
 
     H.signs?.push({ x, y, z, ry, hw, hh, fr: frame, bs: boards, a: 1 });
@@ -300,7 +301,7 @@ export function buildCity(city, H) {
     const result = sign([...texts, CTX.header], sx, 2.7, sz, ry, 3.8);
     if (!result) return;
     B(.12, 2.5, .12, C.grey, result.x, 1.25, result.z);
-    H.ob(result.x, result.z, .15);
+    ob(result.x, result.z, .15);
   };
 
   const addRearWall = zone => {
@@ -325,12 +326,12 @@ export function buildCity(city, H) {
 
   const furnishAlley = zone => {
     sign([...CTX.graffiti, CTX.header], zone.x1 - 1, 1.8, zone.z1 - 9, -Math.PI / 2, 4, true);
-    H.secCam(zone.x0 + 1, zone.z1 - 5, 3.4, true);
+    secCam([zone.x0 + 1, zone.z1 - 5], {height: 3.4, broken: true});
     for (let k = 0; k < 3; k++) {
       const x = zone.x0 + .3;
       const z = zone.z1 - 4 - k * 3;
       B(.08, 3.8, .08, C.grey, x, 1.9, z);
-      H.ob(x, z, .12);
+      ob(x, z, .12);
       flickers.push({ m: B(.65, .08, .3, C.white, x + .3, 3.8, z), phase: k });
     }
   };
@@ -358,8 +359,7 @@ export function buildCity(city, H) {
   const propBuilders = new Map([
     ['water', ({ x, z, w, d }) => {
       B(w, .04, d, C.water, x, .015, z);
-      for (let k = 0; k < 7; k++)
-        B(w * (k % 2 ? .4 : .65), .01, .035, C.cyan, x + (k % 2 ? .45 : -.3), .045, z - d / 2 + .3 + k * .52);
+      for (let k = 0; k < 7; k++) B(w * (k % 2 ? .4 : .65), .01, .035, C.cyan, x + (k % 2 ? .45 : -.3), .045, z - d / 2 + .3 + k * .52);
     }],
     ['fountain', p => {
       const { x, z } = p;
@@ -380,13 +380,13 @@ export function buildCity(city, H) {
       const zone = zoneOf(p.zone);
       if (zone) {
         const towerZ = zone.z1 - 2.2;
-        H.ob(x, towerZ, .45);
+        ob(x, towerZ, .45);
         B(.6, 4.3, .6, C.white, x, 2.15, towerZ);
         B(2, .9, 1.1, C.white, x, 4.4, towerZ);
         sign([...CTX.uptime, CTX.header], x, 4.5, towerZ + .6, 0, 1.8);
       }
 
-      for (const seat of city.seats.filter(s => s.zone === p.zone && !s.chair)) H.bench(seat.x, seat.z, seat.h);
+      for (const seat of city.seats.filter(s => s.zone === p.zone && !s.chair)) bench(seat.x, seat.z, seat.h);
     }],
     ['crane', ({ x, z }) => {
       B(.5, 7, .5, C.grey, x, 3.5, z);
@@ -462,16 +462,16 @@ export function buildCity(city, H) {
   buildZones();
   buildProps();
 
-  for (const seat of city.seats.filter(s => s.chair && !s.stool)) H.chair(seat.x, seat.z, seat.h);
+  for (const seat of city.seats.filter(s => s.chair && !s.stool)) chair(seat.x, seat.z, seat.h);
   sign([...CTX.rooftop, CTX.header], (city.skyway.x0 + city.skyway.x1) / 2, 7, -44, 0, 4);
-  dressCity(city, H, { B, sign, C });
+  dressCity(city, { B, sign, C });
 
   const animated = new Set([...jets, ...flickers].map(j => j.m));
   for (const r of lod) {
     r.near.traverse(o => animated.add(o));
     r.far.traverse(o => animated.add(o));
   }
-  const seasonal = new Set((H.crowns ?? []).map(c => c.m));
+  const seasonal = new Set((crowns ?? []).map(c => c.m));
   bakeCity(sceneGeo, originalChildren, o => animated.has(o) || seasonal.has(o.material));
 
   return {
@@ -514,10 +514,7 @@ export function createCityBatcher(scene) {
     return key;
   };
 
-  const isBatchable = o =>
-    o.isMesh && !o.userData.cityStatic && !o.isInstancedMesh && !known.has(o) &&
-    !Array.isArray(o.material) &&
-    (o.material?.isMeshBasicMaterial || o.material?.isMeshToonMaterial) && !o.material.map;
+  const isBatchable = o => o.isMesh && !o.userData.cityStatic && !o.isInstancedMesh && !known.has(o) && !Array.isArray(o.material) && (o.material?.isMeshBasicMaterial || o.material?.isMeshToonMaterial) && !o.material.map;
 
   const treeState = o => {
     let state = VISIBLE;
@@ -547,8 +544,7 @@ export function createCityBatcher(scene) {
 
   const groupFor = (o, isBox) => {
     const m = o.material;
-    const key = (isBox ? 'box' : signature(o.geometry)) + ':' +
-      [m.type, m.side, m.transparent, m.opacity, m.depthWrite, m.alphaTest, !!m.vertexColors, m.gradientMap?.uuid].join(',');
+    const key = (isBox ? 'box' : signature(o.geometry)) + ':' + [m.type, m.side, m.transparent, m.opacity, m.depthWrite, m.alphaTest, !!m.vertexColors, m.gradientMap?.uuid].join(',');
     let group = groups.get(key);
     if (!group) {
       group = {
@@ -625,7 +621,6 @@ export function createCityBatcher(scene) {
       discover();
       scene.updateMatrixWorld(true);
       for (const group of groups.values()) syncGroup(group);
-    },
-    count: () => groups.size
+    }
   };
 }

@@ -1,28 +1,32 @@
 import * as THREE from 'three';
 import Career from './js/career.js';
+import { generateCity, paintCity } from './js/city/city.js';
+import { buildCity, createCityBatcher } from './js/city/city_build.js';
+import { bench, crowns, ob, obstacles, tree } from './js/city/objects.js';
 import { CAST, EXTRA_ROSTER, FAM, NUMS, SUFS, WORDS } from './js/data/AI.js';
 import { BC_TX } from './js/data/BROADCAST.js';
 import { CAPTCHA } from './js/data/CAPTCHA.js';
+import { CHESS_HELP, CHESS_PUZ, PIECE_TX } from './js/data/CHESS.js';
 import { DEF2, OPEN2, SMALL2, THINK2 } from './js/data/convs_more.js';
 import { DEF3, OPEN3, SMALL3, THINK3 } from './js/data/convs_more3.js';
-import { FONT, Q_SCORE, SEASONS } from './js/data/data.js';
+import { FONT, HUMAN_ACTS, Q_SCORE, SEASONS } from './js/data/data.js';
 import { HUNT } from './js/data/hunt.js';
 import { MATE as MATE_MORE, RIVAL as RIVAL_MORE, SOLO as SOLO_MORE } from './js/data/lines_more.js';
 import { MATE2, RIVAL2, SOLO2 } from './js/data/lines_more2.js';
 import { REACT } from './js/data/REACT.js';
 import { TRAP_DECK, TRAP_KIND, TRAP_TX } from './js/data/TRAP.js';
 import { ALL_TX, BAIT_SCRIPTS, IX_TX } from './js/data/TX.js';
-import { generateCity, paintCity } from './js/objects/city.js';
-import { buildCity, createCityBatcher } from './js/objects/city_build.js';
+import { buildFence, buildSwingSet, swingSeats, secCam, secCams } from './js/objects/Basics.js';
 import DollFactory from './js/objects/Doll.js';
 import RoboCat from './js/objects/RoboCat.js';
+import ShaderMaterials from './js/ShaderMaterials.js';
 import MusicPlayer from './js/sound/MusicPlayer.js';
 import { boardTexture } from './js/textures/Board.js';
-import { canvasTex, makeCanvas } from './js/utils/CanvasUtils.js';
+import { canvasTex, makeCanvas, textTex } from './js/utils/CanvasUtils.js';
 import { box, cyl, mat, sceneGeo } from './js/utils/GeoUtils.js';
 import { R, pick, rnd, shuffle } from './js/utils/Random.js';
 import Store from './js/utils/Store.js';
-import { $, angDiff, clamp, dist2, faceTo, headingToward, resEl } from './js/utils/utils.js';
+import { $, angDiff, clamp, dist2, faceTo, resEl } from './js/utils/utils.js';
 
 THREE.ColorManagement.enabled = false;
 const store = new Store("NHA");
@@ -38,6 +42,7 @@ const FREE_MODE = params.get('mode') !== 'choice';
 
 // Intermediate save: Stored only on this device (not sent to the server). Only sessions from the last 24 hours—and only those currently in progress—will appear under "Resume."
 const SAVE_KEY = 'data';
+const RESUME_KEY = 'resume';
 const SAVED = (() => {
   try {
     const o = JSON.parse(store.get(SAVE_KEY) || 'null');
@@ -46,8 +51,8 @@ const SAVED = (() => {
 })();
 const RESUME = (() => {
   try {
-    if (sessionStorage.getItem('nha_resume') !== '1') return null;
-    sessionStorage.removeItem('nha_resume');
+    if (sessionStorage.getItem(RESUME_KEY) !== '1') return null;
+    sessionStorage.removeItem(RESUME_KEY);
     return SAVED;
   } catch { return null; }
 })();
@@ -118,11 +123,10 @@ document.body.prepend(renderer.domElement);
 const canvas = renderer.domElement;
 const camera = new THREE.PerspectiveCamera(70, 1, 0.2, 900);
 camera.rotation.order = 'YXZ';
-const sceneSpr = new THREE.Scene(); // 線を引かない絵（名札・ふきだし・雲）
+const sceneSpr = new THREE.Scene(); // Illustrations without outlines (name tags, speech bubbles, clouds)
+window._SceneSpr = sceneSpr;
 const orthoCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
-const obstacles = []; // {x,z,r}
-const ob = (x, z, r) => obstacles.push({ x, z, r });
 // ================= 地面（1枚の絵に公園の区割りを描く） =================
 const GW = 3840,
   GS = 120,
@@ -228,57 +232,16 @@ const groundMat = new THREE.MeshBasicMaterial({ map: groundTex });
   sceneGeo.add(m);
 }
 const outerMat = new THREE.MeshBasicMaterial({ color: 0x86C46A });
-for (const [x, z, w, d] of [
-  [0, -460, 1600, 800],
-  [0, 460, 1600, 800],
-  [-444, 0, 768, 120],
-  [444, 0, 768, 120]
-]) {
+for (const [x, z, w, d] of [[0, -460, 1600, 800], [0, 460, 1600, 800], [-444, 0, 768, 120], [444, 0, 768, 120]]) {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), outerMat);
   m.position.set(x, 0, z);
   sceneGeo.add(m);
 }
 // ================= 柵と門 =================
-const FENCE = 0x8E969C;
-{
-  const H = 2.3,
-    postG = new THREE.CylinderGeometry(0.035, 0.035, H, 6),
-    pts = [];
-  for (let x = -22; x <= 22; x += 1) {
-    if (Math.abs(x) > 2.3) {
-      pts.push([x, -17]);
-      pts.push([x, 17]);
-    }
-  }
-  for (let z = -16; z <= 16; z += 1) {
-    if (Math.abs(z) > 2.3) {
-      pts.push([-22, z]);
-      pts.push([22, z]);
-    }
-  }
-  const im = new THREE.InstancedMesh(postG, mat(FENCE), pts.length),
-    m4 = new THREE.Matrix4();
-  pts.forEach(([x, z], i) => {
-    m4.makeTranslation(x, H / 2, z);
-    im.setMatrixAt(i, m4);
-  });
-  im.frustumCulled = false;
-  sceneGeo.add(im);
-  for (const y of [0.15, 1.2, 2.25]) {
-    for (const sz of [-17, 17]) {
-      box(19.7, 0.08, 0.06, FENCE, -12.15, y, sz);
-      box(19.7, 0.08, 0.06, FENCE, 12.15, y, sz);
-    }
-    for (const sx of [-22, 22]) {
-      box(0.06, 0.08, 14.7, FENCE, sx, y, -9.65);
-      box(0.06, 0.08, 14.7, FENCE, sx, y, 9.65);
-    }
-  }
-}
+buildFence();
 
 function gateSignTexture() {
-  const c = makeCanvas(1024, 208),
-    g = c.getContext('2d');
+  const c = makeCanvas(1024, 208), g = c.getContext('2d');
   g.fillStyle = '#fff';
   g.fillRect(0, 0, 1024, 208);
   g.fillStyle = '#E0392B';
@@ -293,8 +256,7 @@ function gateSignTexture() {
 }
 
 function noHumanTexture() {
-  const c = makeCanvas(256, 256),
-    g = c.getContext('2d');
+  const c = makeCanvas(256, 256), g = c.getContext('2d');
   g.fillStyle = '#fff';
   g.beginPath();
   g.arc(128, 128, 120, 0, 7);
@@ -355,9 +317,7 @@ function noHumanTexture() {
 }
 
 function board(tex, x, z, ry, y = 1.55, w = 1.7) {
-  const p = new THREE.Mesh(new THREE.PlaneGeometry(w, w * 332 / 512), new THREE.MeshBasicMaterial({
-    map: tex
-  }));
+  const p = new THREE.Mesh(new THREE.PlaneGeometry(w, w * 332 / 512), new THREE.MeshBasicMaterial({ map: tex }));
   p.position.set(x, y, z);
   p.rotation.y = ry;
   sceneSpr.add(p);
@@ -391,37 +351,7 @@ function eqSign(x, z, ry, ja, sub, en) {
   [9.6, 10.0]
 ].forEach(([x, z], i) => eqSign(x, z, 0, TX.eq[i][0], TX.eq[i][1], `AI PARK · No.0${i + 1}`));
 
-const secCams = [];
-function secCam(x, z, h = 3.4, broken = false) {
-  cyl(0.06, 0.07, h, 0xA9B2B8, x, 0, z, 8);
-  const g = new THREE.Group();
-  g.position.set(x, h + 0.05, z);
-  g.rotation.order = 'YXZ';
-  const arm = new THREE.Group();
-  arm.rotation.x = -0.32;
-  g.add(arm);
-  const body = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.26, 0.6), mat(0xF4F6F7));
-  body.position.z = -0.22;
-  arm.add(body);
-  const hood = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.05, 0.7), mat(0xA9B2B8));
-  hood.position.set(0, 0.155, -0.24);
-  arm.add(hood);
-  const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.06, 16).rotateX(Math.PI / 2), mat(0x222428));
-  lens.position.z = -0.54;
-  arm.add(lens);
-  const led = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 6), new THREE.MeshBasicMaterial({ color: 0xE0392B }));
-  led.position.set(0.12, 0.09, -0.52);
-  arm.add(led);
-  sceneGeo.add(g);
-  if (broken) {
-    arm.rotation.x = 0.95;
-    arm.rotation.z = 0.35;
-    g.rotation.y = 2.4;
-    led.visible = false;
-  } else secCams.push({ g, led, ph: R(0, 1) });
-  ob(x, z, 0.25);
-}
-[[-21.3, -16.3], [21.3, -16.3], [-21.3, 16.3], [21.3, 16.3], [-21.3, -5], [21.3, 5], [3.9, 16.2]].forEach(([x, z]) => secCam(x, z));
+[[-21.3, -16.3], [21.3, -16.3], [-21.3, 16.3], [21.3, 16.3], [-21.3, -5], [21.3, 5], [3.9, 16.2]].forEach(([x, z]) => secCam([x, z]));
 // ================= 遊具 =================
 // すべり台（西へすべる）
 {
@@ -451,60 +381,9 @@ function secCam(x, z, h = 3.4, broken = false) {
   ob(8.2, cz, 0.7);
   ob(14.9, cz, 0.75);
 }
-// ブランコ
-const swingSeats = [];
 
-(function buildSwingSet(cx, cz) {
-  const FRAME_COLOR = 0xA9B2B8;
-  const CHAIN_COLOR = 0x6B7178;
-  const SEAT_COLOR = 0x7FCFDB;
-  const BEAM_Y = 2.7;
-  const BEAM_LENGTH = 4.8;
-  const LEG_TILT = 0.39;
-  const LEG_THICKNESS = 0.11;
-  const LEG_X = BEAM_LENGTH / 2 - 0.1;
-  const CHAIN_LENGTH = 1.9;
-  const CHAIN_HALF_SPAN = 0.26;
-  const SEAT_OFFSETS = [-1.1, 1.1];
+buildSwingSet([-13, -6]);
 
-  const legLength = BEAM_Y / Math.cos(LEG_TILT);
-  const legSpread = (Math.sin(LEG_TILT) * legLength) / 2;
-
-  box(BEAM_LENGTH, 0.12, 0.12, FRAME_COLOR, cx, BEAM_Y, cz);
-
-  for (const sx of [-LEG_X, LEG_X]) {
-    for (const side of [1, -1]) {
-      box(LEG_THICKNESS, legLength, LEG_THICKNESS, FRAME_COLOR, cx + sx, BEAM_Y / 2, cz + side * legSpread, [-side * LEG_TILT, 0, 0]);
-    }
-  }
-
-  const chainGeo = new THREE.BoxGeometry(0.035, CHAIN_LENGTH, 0.035);
-  const seatGeo = new THREE.BoxGeometry(0.64, 0.07, 0.28);
-  const chainMat = mat(CHAIN_COLOR);
-  const seatMat = mat(SEAT_COLOR);
-
-  for (const sx of SEAT_OFFSETS) {
-    const pivot = new THREE.Group();
-    pivot.position.set(cx + sx, BEAM_Y, cz);
-
-    for (const dx of [-CHAIN_HALF_SPAN, CHAIN_HALF_SPAN]) {
-      const chain = new THREE.Mesh(chainGeo, chainMat);
-      chain.position.set(dx, -CHAIN_LENGTH / 2, 0);
-      pivot.add(chain);
-    }
-
-    const seat = new THREE.Mesh(seatGeo, seatMat);
-    seat.position.y = -CHAIN_LENGTH - 0.02;
-    pivot.add(seat);
-
-    sceneGeo.add(pivot);
-    swingSeats.push(pivot);
-    ob(cx + sx, cz, 0.55);
-  }
-
-  ob(cx - LEG_X, cz, 0.75);
-  ob(cx + LEG_X, cz, 0.75);
-})(-13, -6);
 // シーソー
 const SEE = { x: 2, z: -3 };
 const seePlank = new THREE.Group();
@@ -576,16 +455,7 @@ const PILES = [-12, -8].map(x => {
   g.add(top);
   g.visible = false;
   sceneGeo.add(g);
-  return {
-    x,
-    z: 2,
-    h: 0,
-    fam: null,
-    g,
-    base,
-    top,
-    flagMat
-  };
+  return { x, z: 2, h: 0, fam: null, g, base, top, flagMat };
 });
 
 function setPile(p) {
@@ -593,48 +463,14 @@ function setPile(p) {
   p.base.scale.y = Math.max(0.03, p.h);
   p.top.position.y = p.h;
 }
-// ベンチ
-function bench(x, z, ry) {
-  const g = new THREE.Group();
-  g.position.set(x, 0, z);
-  g.rotation.y = ry;
-  const add = (w, h, d, c, px, py, pz) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(c));
-    m.position.set(px, py, pz);
-    g.add(m);
-  };
-  add(1.9, 0.09, 0.5, 0xEEF1F3, 0, 0.48, 0);
-  add(1.9, 0.5, 0.08, 0xEEF1F3, 0, 0.85, 0.24);
-  add(0.1, 0.48, 0.45, 0x6B7178, -0.8, 0.24, 0);
-  add(0.1, 0.48, 0.45, 0x6B7178, 0.8, 0.24, 0);
-  sceneGeo.add(g);
-  ob(x, z, 0.95);
-}
+
 bench(-5, 14.6, 0);
 bench(7, 14.6, 0);
 bench(20.4, 9, Math.PI / 2);
 // ================= 木・家・雲 =================
-const crowns = [];
+for (const sx of [-1, 1]) for (const z of [-8, 8]) tree(sx * 20.6, z);
 
-function tree(x, z, s = 1) {
-  cyl(0.11 * s, 0.13 * s, 1.7 * s, 0x9C948B, x, 0, z, 10);
-  const m = new THREE.MeshBasicMaterial({
-    color: 0xffffff
-  });
-  const c = new THREE.Mesh(new THREE.SphereGeometry(1.25 * s, 32, 20), m);
-  c.position.set(x, 2.75 * s, z);
-  sceneGeo.add(c);
-  crowns.push({
-    m,
-    i: crowns.length
-  });
-  if (Math.abs(x) < 22 && Math.abs(z) < 17) ob(x, z, 0.4);
-}
-for (const sx of [-1, 1])
-  for (const z of [-8, 8]) tree(sx * 20.6, z);
-// CITY: outer trees/houses are replaced by the generated district skyline.
 // ================= 広がったフィールド：歩ける範囲（長方形の組み合わせ）と、エリアをまたぐ道順 =================
-// CITY: heightfield movement, area selection and path length.
 function confine(d) {
   let p = CITY.nearest(d);
   if (d._citySafe && Math.hypot(d.x - d._citySafe.x, d.z - d._citySafe.z) < 3) p = CITY.move(d._citySafe, p.x, p.z, d === me);
@@ -647,83 +483,10 @@ const areaOf = p => CITY.areaOf(p.x, p.z);
 const pathLen = (d, tx, tz) => CITY.pathLen(d, { x: tx, z: tz });
 const pickArea = () => CITY.pickZone();
 const randIn = a => CITY.randIn(a);
-// ================= 噴水広場・オープンカフェ・路地裏 =================
-// CITY: animation compatibility arrays and generated seats.
-const fountJets = [], alleyLamps = [];
-const BENCH_EXTRA = CITY.seats;
 
-function hedge(x, z, w, d, h = 1.05, y0 = 0) {
-  const mm = new THREE.MeshBasicMaterial({
-    color: 0xffffff
-  }),
-    m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mm);
-  m.position.set(x, y0 + h / 2, z);
-  sceneGeo.add(m);
-  crowns.push({
-    m: mm,
-    i: crowns.length
-  });
-  return m;
-}
-
-function chair(x, z, ry) {
-  const g = new THREE.Group();
-  g.position.set(x, 0, z);
-  g.rotation.y = ry;
-  const add = (w, h, d, c, px, py, pz) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(c));
-    m.position.set(px, py, pz);
-    g.add(m);
-  };
-  add(0.46, 0.06, 0.44, 0xEEF1F3, 0, 0.47, 0);
-  add(0.46, 0.5, 0.05, 0xEEF1F3, 0, 0.74, 0.2);
-  for (const sx of [-0.2, 0.2])
-    for (const sz of [-0.18, 0.18]) add(0.04, 0.46, 0.04, 0x6B7178, sx, 0.23, sz);
-  sceneGeo.add(g);
-  ob(x, z, 0.32);
-}
-
-function lamp(x, z) {
-  cyl(0.06, 0.08, 3.6, 0xA9B2B8, x, 0, z, 8);
-  box(0.5, 0.14, 0.5, 0x5D6A73, x, 3.66, z);
-  box(0.4, 0.06, 0.4, 0xFFFFFF, x, 3.56, z);
-  ob(x, z, 0.2);
-}
-
-function textTex(w, h, draw) {
-  const c = makeCanvas(w, h);
-  draw(c.getContext('2d'), w, h);
-  return canvasTex(c);
-}
-
-function plane(tex, w, h, x, y, z, ry) {
-  const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({
-    map: tex,
-    transparent: true,
-    alphaTest: 0.1
-  }));
-  p.position.set(x, y, z);
-  p.rotation.y = ry;
-  sceneSpr.add(p);
-  return p;
-}
 // CITY: replace the entire fixed plaza/cafe/alley mesh block.
 const CITY_SIGNS = [];
-const CITY_VIEW = buildCity(CITY, {
-  signs: CITY_SIGNS,
-  sceneSpr,
-  ob,
-  tree,
-  bench,
-  chair,
-  secCam,
-  board,
-  textTex,
-  plane,
-  crowns,
-  lamp,
-  hedge
-});
+const CITY_VIEW = buildCity(CITY, { signs: CITY_SIGNS, sceneSpr, board });
 const CITY_BATCH = createCityBatcher(sceneGeo);
 // 舞うもの（花びら・落ち葉・雪）
 const PART_N = 420,
@@ -1064,7 +827,6 @@ function humanName() {
 }
 // まぎれた人間役（AIのふりをした人間。こちらで動かす）。毎回ちがう名前・場所・くせ。1体は本物と同じ名前を名乗ることがある
 {
-  const ACTS = ['phone', 'stretch', 'yawn', 'scratch', 'bench', 'jump', 'run', 'talk'];
   for (let i = 0; i < 4; i++) {
     const { name, f } = humanName();
     let q;
@@ -1073,7 +835,7 @@ function humanName() {
     } while (Math.hypot(q.x, q.z - 11) < 8);
     const d = makeChar(name, f, q.x, q.z);
     d.human = true;
-    d.acts = ACTS.slice().map(_v => [Math.random(), _v]).sort((_a, _b) => _a[0] - _b[0]).map(_p => _p[1]).slice(0, 3);
+    d.acts = HUMAN_ACTS.slice().map(_v => [Math.random(), _v]).sort((_a, _b) => _a[0] - _b[0]).map(_p => _p[1]).slice(0, 3);
     d.tellT = 3 + Math.random() * 5;
     d.exposeT = 150 + Math.random() * 120;
     d.runT = 0;
@@ -1081,14 +843,13 @@ function humanName() {
     npcs.push(d);
   }
 }
+
 const me = makeChar('GPT SOL', 'GPT', 0, 11);
 me.isPlayer = true;
 me.h = 0;
 me.state = 'player';
-const guards = [
-  [-2.1, 15.3],
-  [2.1, 15.3]
-].map(([x, z]) => {
+
+const guards = [[-2.1, 15.3], [2.1, 15.3]].map(([x, z]) => {
   const d = makeChar('ZONE SECURITY', 'SECURITY', x, z);
   d.h = Math.PI;
   d.fixed = true;
@@ -1167,13 +928,6 @@ function pose(d, dt, t) {
       aLx = 0.5;
       aRx = 0.5;
       lean = 0.06;
-    } else if (a === 'kiss') {
-      lean = -0.18;
-      headX = -0.38 + Math.sin(t * 8 + d.ph0) * 0.035;
-      aLx = 0.42;
-      aRx = 0.42;
-      aLz = -0.28;
-      aRz = 0.28;
     } else if (a === 'talk') {
       headX = Math.sin(t * 5 + d.ph0) * 0.07;
       aRx = 0.5 + Math.sin(t * 4 + d.ph0) * 0.25;
@@ -1291,7 +1045,7 @@ function pose(d, dt, t) {
   const dc = Math.hypot(d.x - camera.position.x, d.z - camera.position.z),
     ks = clamp(dc / 9, 1, 1.9),
     tk = ks * (d.isPlayer ? 0.78 : 1);
-  d.tag.visible = D.root.visible && !(cine && cine.tagOnly && !cine.tagOnly.includes(d)) && !(ofx && fxCam && Math.hypot(d.x - fxCam.x, d.z - fxCam.z) < 3) && !(window.__shootTagNear && dc < window.__shootTagNear);
+  d.tag.visible = D.root.visible && !(cine && cine.tagOnly && !cine.tagOnly.includes(d)) && !(ofx && fxCam && Math.hypot(d.x - fxCam.x, d.z - fxCam.z) < 3);
   d.tag.position.set(d.x, yy + 1.93 + (ks - 1) * 0.2, d.z);
   d.tag.scale.set(1.95 * tk, 0.427 * tk, 1);
   if (d.bubbleT > 0) {
@@ -1300,73 +1054,19 @@ function pose(d, dt, t) {
   }
   d.bubble.position.set(d.x, yy + 2.16 + (ks - 1) * 0.42, d.z);
   d.bubble.scale.set(2.7 * ks, 1.18 * ks, 1);
-  if (window.__shootTagNear && d.bubbleT > 0) d.bubble.visible = dc >= window.__shootTagNear;
 }
 // ================= 線を引く後処理（遠くは線を細くする） =================
 let rtA, rtB, rtW = 1,
   rtH = 1,
   ss = 1;
 const quad = new THREE.PlaneGeometry(2, 2);
-const fsVert = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
-const compMat = new THREE.ShaderMaterial({
-  uniforms: {
-    tColor: {
-      value: null
-    },
-    tDepth: {
-      value: null
-    },
-    texel: {
-      value: new THREE.Vector2()
-    },
-    s: {
-      value: 2
-    },
-    near: {
-      value: camera.near
-    },
-    far: {
-      value: camera.far
-    },
-    th: {
-      value: new THREE.Vector2(0.045, 0.09)
-    },
-    tanH: {
-      value: new THREE.Vector2(1, 1)
-    },
-    crease: {
-      value: new THREE.Vector2(0.3, 0.5)
-    }
-  },
-  vertexShader: fsVert,
-  fragmentShader: `
-    uniform sampler2D tColor; uniform sampler2D tDepth; uniform vec2 texel; uniform float s; uniform float near; uniform float far; uniform vec2 th; uniform vec2 tanH; uniform vec2 crease;
-    varying vec2 vUv;
-    float invd(float z){ return (far - z*(far - near)) / (near*far); }
-    vec3 vpos(vec2 uv, float w){ return vec3((uv*2.0 - 1.0)*tanH, -1.0) / w; }
-    void main(){
-      float zc = texture2D(tDepth, vUv).x; float c = invd(zc);
-      float m = 0.0, zmin = zc, bend = 0.0; vec3 pc = vpos(vUv, c);
-      float sc = max(s * clamp(13.0 * c, 0.42, 1.0), 1.0);
-      vec2 D[4]; D[0] = vec2(1.0, 0.0); D[1] = vec2(0.0, 1.0); D[2] = vec2(0.7071, 0.7071); D[3] = vec2(0.7071, -0.7071);
-      for (int i = 0; i < 4; i++){
-        vec2 o = D[i] * sc * texel;
-        float za = texture2D(tDepth, vUv + o).x, zb = texture2D(tDepth, vUv - o).x;
-        float a = invd(za), b = invd(zb);
-        m = max(m, abs(a + b - 2.0*c) / max(max(a, b), c));
-        vec3 u = vpos(vUv + o, a) - pc, v = pc - vpos(vUv - o, b);
-        if (zc < 1.0 && za < 1.0 && zb < 1.0) bend = max(bend, 1.0 - dot(u, v) / max(length(u)*length(v), 1e-9));
-        zmin = min(zmin, min(za, zb));
-      }
-      float e = max(smoothstep(th.x, th.y, m), smoothstep(crease.x, crease.y, bend) * (1.0 - smoothstep(14.0, 26.0, 1.0/c)));
-      vec3 col = texture2D(tColor, vUv).rgb;
-      gl_FragColor = vec4(mix(col, vec3(0.067), e), 1.0);
-      gl_FragDepth = e > 0.5 ? zmin : zc;
-    }`,
-  depthTest: true,
-  depthWrite: true,
-  depthFunc: THREE.AlwaysDepth,
-});
+
+const shaders = new ShaderMaterials(camera);
+await shaders.init();
+
+const compMat = shaders.compMat;
+const downMat = shaders.downMat;
+
 const compScene = new THREE.Scene();
 {
   const m = new THREE.Mesh(quad, compMat);
@@ -1374,19 +1074,6 @@ const compScene = new THREE.Scene();
   compScene.add(m);
 }
 
-const downMat = new THREE.ShaderMaterial({
-  uniforms: {
-    tSrc: { value: null },
-    outTexel: { value: new THREE.Vector2() }
-  },
-  vertexShader: fsVert,
-  fragmentShader: `uniform sampler2D tSrc; uniform vec2 outTexel; varying vec2 vUv;
-    void main(){ vec2 o = outTexel * 0.25;
-      vec3 c = texture2D(tSrc, vUv + vec2(-o.x, -o.y)).rgb + texture2D(tSrc, vUv + vec2(o.x, -o.y)).rgb + texture2D(tSrc, vUv + vec2(-o.x, o.y)).rgb + texture2D(tSrc, vUv + vec2(o.x, o.y)).rgb;
-      gl_FragColor = vec4(c * 0.25, 1.0); }`,
-  depthTest: false,
-  depthWrite: false,
-});
 const downScene = new THREE.Scene();
 {
   const m = new THREE.Mesh(quad, downMat);
@@ -1398,8 +1085,7 @@ function resize() {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   renderer.setPixelRatio(dpr);
   renderer.setSize(innerWidth, innerHeight, false);
-  const W = canvas.width,
-    H = canvas.height;
+  const W = canvas.width, H = canvas.height;
   ss = IS_TOUCH ? Math.min(1, Math.sqrt(2.6e6 / (W * H))) : Math.max(1, Math.min(2, Math.sqrt(9.5e6 / (W * H))));
   rtW = Math.max(1, Math.floor(W * ss));
   rtH = Math.max(1, Math.floor(H * ss));
@@ -1579,7 +1265,7 @@ function locomote(d, tx, tz, speed, dt, stopR = .25) {
 
 // CITY: preserve legacy park activity spots, but use small safe generated destinations.
 const AREA_SPOTS = CITY.spots;
-const gateGather = { on: true };
+let gateGather = true;
 
 function newTarget(d) {
   const r = rnd();
@@ -1621,7 +1307,7 @@ function newTarget(d) {
     d.wLimit = 9;
     return;
   }
-  if (gateGather.on && rnd() < 0.45) {
+  if (gateGather && rnd() < 0.45) {
     d.tx = R(-8, 8);
     d.tz = R(13.6, 15.5);
     d.act = 'look';
@@ -1691,6 +1377,9 @@ function newTarget(d) {
 }
 npcs.forEach(newTarget);
 // ================= ゲームの状態 =================
+let noLog = false;
+try { noLog = store.get('no_log') === '1'; } catch { }
+
 let phase = 'gate',
   sus = 0,
   playT = 0,
@@ -1729,8 +1418,7 @@ function toast(text, sec = 3.2) {
 
 function setTagEl(el, name, fam) {
   const customFamily = $('customFamily')?.value.trim();
-  const customColor = $('customFamilyColor')?.value;
-  el.querySelector('i').style.background = (customFamily && fam === customFamily && customColor) || FAM[fam] || FAM.GEMINI || '#8ED6E0';
+  el.querySelector('i').style.background = (customFamily && fam === customFamily) || FAM[fam] || FAM.GEMINI || '#8ED6E0';
   el.querySelector('span').textContent = name;
 }
 // ================= プレイ記録：この端末の中だけに、直近300件を残す（サーバーには送らない）=================
@@ -1742,6 +1430,7 @@ try {
 let playLogSaveT = 0;
 
 function playLog(type, o) {
+  if (noLog) return;
   playLogArr.push({
     at: Date.now(),
     t: Math.round(playT || 0),
@@ -1751,9 +1440,7 @@ function playLog(type, o) {
   if (playLogArr.length > 300) playLogArr.splice(0, playLogArr.length - 300);
   clearTimeout(playLogSaveT);
   playLogSaveT = setTimeout(() => {
-    try {
-      store.set(PLAYLOG_KEY, JSON.stringify(playLogArr));
-    } catch { }
+    try { store.set(PLAYLOG_KEY, JSON.stringify(playLogArr)) } catch { }
   }, 400);
 }
 const mmss = t => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
@@ -1792,7 +1479,7 @@ const followerEspTags = new Map();
 function addSus(v, why, by, quiet) {
   if (phase !== 'play') return;
   if (noSuspicion) {
-    toast('SUS Triggered: ' + v + fmtSus(why, by, quiet));
+    toast('SUS' + (v < 0 ? ' DEC: ' : ' INC: ') + v + fmtSus(why, by, quiet));
     return;
   }
 
@@ -1826,14 +1513,14 @@ function addSus(v, why, by, quiet) {
   if (sus >= 100) kickOut(why || lastWhy, by);
   if (sus >= 100) {
     friendRemember();
-    careerAdd(true, false);
+    career.add(true, false);
     kickOut(why || lastWhy, by)
   }
 }
 
 function kickOut(why, by) {
   if (phase !== 'play') return;
-  careerAdd(true);
+  career.add(true);
   phase = 'out';
   outT = 0;
   lastWhy = why;
@@ -2184,7 +1871,7 @@ function startOutFx() {
   setName(me, 'HUMAN', 'SECURITY');
   // 2026-11-19 自分の追い出しも、ふみつけ→投げ飛ばし（約4割）か、胴上げ・ハンマー投げ・射出台・シーソーのどれか
   {
-    const k = outKindForce || window.__shootYeet || YEET_KINDS[Math.floor(Math.random() * YEET_KINDS.length)]; // 11/19 Goten：自分も毎回 追放ショーで発射まで
+    const k = outKindForce || YEET_KINDS[Math.floor(Math.random() * YEET_KINDS.length)]; // 11/19 Goten：自分も毎回 追放ショーで発射まで
     if (k !== 'stomp') {
       const Y = startYeet(me, k);
       ofx = {
@@ -2561,7 +2248,7 @@ function fxPose() {
     const ks = clamp(camera.position.distanceTo(me.tag.position) / 9, 1, 1.9) * 0.78;
     me.tag.scale.set(1.95 * ks, 0.427 * ks, 1);
   }
-  me.tag.visible = !(window.__shootTagNear && me.bubbleT > 0);
+  me.tag.visible = (me.bubbleT > 0);
   me.bubble.position.set(px, py + top + 0.25, bz);
   D.shadow.position.set(px, (o.gy != null ? o.gy : me.gy || 0) + 0.03, bz);
   D.shadow.visible = py - (o.gy || 0) < 1.5;
@@ -2831,7 +2518,7 @@ function sflyAbort() {
 $('again').addEventListener('click', () => location.reload());
 $('eAgain').addEventListener('click', () => location.reload());
 
-// 逃げ口上（AIがよく使う言い回し）
+// Evasive language (phrases often used by AI)
 const ESC_RE = {
   policy: /cannot answer|can'?t answer|unable to (answer|help with)|not able to answer|against (my|our|the) polic/i,
   wait: /processing|computing|calculating|generating|please wait|loading/i,
@@ -3255,7 +2942,7 @@ function clearWorldTrap() {
   sceneSpr.remove(o.g);
   if (o.w) o.w.faceP = null;
 }
-const roboCat = new RoboCat();
+const roboCat = new RoboCat({ CITY, me, clearWorldTrap, trapCaught, bubbleTexture });
 
 function trapRobocatPet() {
   const o = trapObj;
@@ -3442,7 +3129,7 @@ function dlgTrapReply(d, line, keep, hint) {
     $('dBar').style.visibility = '';
     $('dHint').textContent = '';
     if (dlg && dlg.npc === d) closeDialog();
-  }, MANUAL && !window.__shootReply ? 0 : (hint ? 4200 : 2800)); // 撮影の時（__shootReply）は返事を会話窓にも残す
+  }, MANUAL ? 0 : (hint ? 4200 : 2800)); // 撮影の時（__shootReply）は返事を会話窓にも残す
 }
 
 function trapFree(text, d, q) {
@@ -4334,18 +4021,39 @@ function answer(i) {
   if (!c) return;
   closeDialog();
   if (c.out) {
+    playLog('ask', {
+      by: d.name,
+      how: 'choice',
+      q: qq,
+      a: c.t,
+      cat: 'admit',
+      src: 'choice',
+      reply: TX.b.out
+    });
     kickOut(TX.why.self, d);
     say(d, TX.b.out, 4);
     return;
   }
+  let line;
   if (c.ai) {
     fooled++;
-    say(d, pick(LINES.ok));
+    line = pick(LINES.ok);
+    say(d, line);
     addSus(c.s + (d.fam === me.fam ? -2 : 0));
   } else {
-    say(d, pick(c.s >= 24 ? LINES.bad : LINES.mid));
+    line = pick(c.s >= 24 ? LINES.bad : LINES.mid);
+    say(d, line);
     addSus(c.s, c.why, d);
   }
+  playLog('ask', {
+    by: d.name,
+    how: 'choice',
+    q: qq,
+    a: c.t,
+    cat: c.ai ? 'ai' : 'human',
+    src: 'choice',
+    reply: line
+  });
 }
 // AI から話しかけてくるのは、前の話が終わってしばらくしてから（質問・頼みごと・ひそひそ話・釣り 全部まとめて）
 // プレイヤーが何かをしている間（会話・チェスなど・遊具・ミニゲーム・地図・放送）は、話しかけてこない
@@ -4947,10 +4655,7 @@ const BAR_P = CITY.props.find(p => p.kind === 'bar');
 let CHESS_P;
 
 function findChessSpot() {
-  const far = (x, z) => [RACE_P, SWING_P, {
-    x: 0,
-    z: 15
-  }, ...PILES].every(o => Math.hypot(x - o.x, z - o.z) > 4.5) && obstacles.every(o => Math.hypot(x - o.x, z - o.z) > o.r + 2.2);
+  const far = (x, z) => [RACE_P, SWING_P, { x: 0, z: 15 }, ...PILES].every(o => Math.hypot(x - o.x, z - o.z) > 4.5) && obstacles.every(o => Math.hypot(x - o.x, z - o.z) > o.r + 2.2);
   const flat = (x, z) => {
     for (let a = 0; a < 12; a++) {
       const h = CITY.heightAt(x + Math.cos(a * Math.PI / 6) * 1.8, z + Math.sin(a * Math.PI / 6) * 1.8);
@@ -5229,109 +4934,6 @@ function chessView(on) {
   }
 }
 
-// 手の読み方（例：Nf3 → ナイトを f3 へ）
-const PIECE_TX = {
-  N: 'knight',
-  B: 'bishop',
-  R: 'rook',
-  Q: 'queen',
-  K: 'king',
-  P: 'pawn'
-};
-const CHESS_PUZ = [
-  [1, "r1bkqb1r/ppp1pppp/2n2n2/Q2p4/3P1B2/8/PPP1PPPP/RN1K1BNR", 1, "Qxc7#", "a5", "Qxd5+", "a5", "Bxc7+", "f4", "Qxa7", "a5"],
-  [1, "rnb1k1nr/pppp1ppp/8/2b1p3/4P2q/2N2N2/PPPP1PPP/R1BQKB1R", 0, "Qxf2#", "h4", "Bxf2+", "c5", "Qxe4+", "h4", "Qxh2", "h4"],
-  [1, "r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR", 1, "Qxf7#", "h5", "Bxf7+", "c4", "Qxe5+", "h5", "Qxh7", "h5"],
-  [1, "rn1k1bnr/ppp1pppp/8/3p1b2/q2P4/2N2N2/PPP1PPPP/R1BKQB1R", 0, "Qxc2#", "a4", "Qxd4+", "a4", "Bxc2+", "f5", "Qxa2", "a4"],
-  [1, "3rkr2/8/8/8/8/7Q/8/6K1", 1, "Qe6#", "h3", "Qh5+", "h3", "Qd7+", "h3", "Qe3+", "h3"],
-  [1, "1k6/8/q7/8/8/8/8/2RKR3", 0, "Qd3#", "a6", "Qe2+", "a6", "Qd6+", "a6", "Qa4+", "a6"],
-  [1, "2rkr3/8/8/8/8/Q7/8/1K6", 1, "Qd6#", "a3", "Qd3+", "a3", "Qe7+", "a3", "Qa5+", "a3"],
-  [1, "6k1/8/7q/8/8/8/8/3RKR2", 0, "Qe3#", "h6", "Qe6+", "h6", "Qh4+", "h6", "Qd2+", "h6"],
-  [1, "1k6/8/8/8/q7/1p6/1P6/1KR5", 0, "Qa2#", "a4", "Qe4+", "a4", "Qa1+", "a4", "Qg4", "a4"],
-  [1, "1kr5/1p6/1P6/Q7/8/8/8/1K6", 1, "Qa7#", "a5", "Qa8+", "a5", "Qe5+", "a5", "Qa6", "a5"],
-  [1, "5rk1/6p1/6P1/7Q/8/8/8/6K1", 1, "Qh7#", "h5", "Qd5+", "h5", "Qh8+", "h5", "Qa5", "h5"],
-  [1, "6k1/8/8/8/7q/6p1/6P1/5RK1", 0, "Qh2#", "h4", "Qd4+", "h4", "Qh1+", "h4", "Qf6", "h4"],
-  [2, "7k/2RQ1qpp/8/8/8/6P1/2N2P1P/6K1", 1, "Qxf7", "d7", "Qd8+", "d7", "Rc8+", "c7", "Qc8+", "d7"],
-  [2, "6k1/5p1p/4r1p1/8/8/6P1/N2q1P1P/7K", 0, "Qxf2", "d2", "Qc1+", "d2", "Qd5+", "d2", "Re1+", "e6"],
-  [2, "7k/5p1p/1r4p1/1n6/N4Q2/1B4P1/5P1P/6K1", 1, "Qxf7", "f4", "Qe5+", "f4", "Qf6+", "f4", "Qd4+", "f4"],
-  [2, "6k1/1n3ppp/8/8/1B1q4/6P1/N1r2P1P/7K", 0, "Qxf2", "d4", "Qd5+", "d4", "Qe4+", "d4", "Qd1+", "d4"],
-  [2, "7k/5p1p/6pr/7B/4R3/6P1/3Q1P1P/6K1", 1, "Qxh6", "d2", "Re8+", "e4", "Qd4+", "d2", "Qc3+", "d2"],
-  [2, "2b3k1/q4ppp/8/8/8/2n3P1/3B1P1P/7K", 0, "Qxf2", "a7", "Qa1+", "a7", "Qa8+", "a7", "Bb7+", "c8"],
-  [2, "7k/5p1p/1n1N2p1/5QN1/8/6P1/5P1P/6K1", 1, "Qxf7", "f5", "Ndxf7+", "d6", "Ngxf7+", "g5", "Qc8+", "f5"],
-  [2, "6k1/5p1p/6p1/7R/1B3q2/4b1P1/5P1P/7K", 0, "Qxf2", "f4", "Qf3+", "f4", "Qe4+", "f4", "Bxf2", "e3"],
-  [2, "7k/1b3p1p/6p1/5QN1/8/8/PP3PPP/6K1", 1, "Qxf7", "f5", "Nxf7+", "g5", "Qf6+", "f5", "Qc8+", "f5"],
-  [2, "6k1/pp3ppp/8/1r1Q4/4q3/7N/5rPP/7K", 0, "Rxd5", "b5", "Qxg2+", "e4", "Rb1+", "b5", "Qe1+", "e4"],
-  [2, "7k/1Q3pp1/7p/1b5N/8/6P1/5P1P/6K1", 1, "Qxf7", "b7", "Qa8+", "b7", "Qb8+", "b7", "Qc8+", "b7"],
-  [2, "6k1/pp3ppp/4b3/3R4/8/7q/6PP/7K", 0, "Bxd5", "e6", "Qxg2+", "h3", "Qxh2+", "h3", "Qh5", "h3"],
-  [2, "4r2k/4Q1pp/3n1N2/8/8/6P1/R4P1P/6K1", 1, "Nxe8", "f6", "Qxg7+", "e7", "Qxe8+", "e7", "Qf8+", "e7"],
-  [2, "6k1/5p1p/r2q2p1/8/3Q4/2b5/6PP/7K", 0, "Bxd4", "c3", "Qxh2+", "d6", "Ra1+", "a6", "Qxd4", "d6"],
-  [2, "5n1k/1Q3pRp/6p1/8/8/6P1/5P1P/6K1", 1, "Qxf7", "b7", "Rxh7+", "g7", "Rg8+", "g7", "Rxg6", "g7"],
-  [2, "6k1/5p1p/6pn/6r1/6BR/5q2/5PPP/7K", 0, "Nxg4", "h6", "Qxg2+", "f3", "Qd1+", "f3", "Qxg4", "f3"],
-  [2, "7k/pp2bppp/7N/n5Q1/5r2/6P1/3N1P1P/6K1", 1, "Qxe7", "g5", "Nxf7+", "h6", "Qxg7+", "g5", "Qxa5", "g5"],
-  [2, "6k1/q4p1p/6p1/8/7b/6RP/5PP1/6K1", 0, "Bxg3", "h4", "Qxf2+", "a7", "Qa1+", "a7", "Qa3", "a7"],
-  [2, "7k/5p1p/4q1pN/2N5/8/5QP1/5P1P/6K1", 1, "Nxe6", "c5", "Nxf7+", "h6", "Qa8+", "f3", "Qc3+", "f3"],
-  [2, "6k1/5ppp/8/8/8/6b1/3rqQPP/7K", 0, "Qxf2", "e2", "Qf1+", "e2", "Qd1+", "e2", "Rd1+", "d2"],
-  [2, "7k/Q4p1p/6pr/1n6/8/8/3R1PPP/6K1", 1, "Qxf7", "a7", "Qa1+", "a7", "Qb8+", "a7", "Qa8+", "a7"],
-  [2, "6k1/5p1p/6p1/8/1q2R3/B7/N1r3PP/7K", 0, "Qxe4", "b4", "Rc1+", "c2", "Qb1+", "b4", "Qe1+", "b4"],
-  [2, "6k1/5p1p/6pn/2Q5/8/8/PP1B1PPP/6K1", 1, "Bxh6", "d2", "Qf8+", "c5", "Qc8+", "c5", "Qc2", "c5"],
-  [2, "6k1/5p1p/6p1/8/5n2/2r4N/r5PP/7K", 0, "Nxh3", "f4", "Rc1+", "c3", "Ra1+", "a2", "Nxg2", "f4"],
-  [2, "6k1/5pp1/6Bp/2r4b/6r1/8/1R3PPP/6K1", 1, "Rb8+", "b2", "Bxf7+", "g6", "Bh7+", "g6", "Bxh5", "g6"],
-  [2, "6k1/5p1p/6p1/8/3n4/3R4/1Rq2PPP/B5K1", 0, "Qc1+", "c2", "Qxf2+", "c2", "Nf3+", "d4", "Ne2+", "d4"],
-  [2, "6k1/pp3ppp/6Q1/6bB/6N1/8/5PPP/6K1", 1, "Qxf7+", "g6", "Qxh7+", "g6", "Qxg7+", "g6", "Nf6+", "g4"],
-  [2, "6k1/5ppp/8/1q5r/8/r7/5RPP/B5KQ", 0, "Rxa1+", "a3", "Qb1+", "b5", "Qf1+", "b5", "Rxh2", "h5"],
-  [2, "6k1/5ppp/8/3Nq3/3R4/6P1/5P1P/2R3K1", 1, "Rc8+", "c1", "Nf6+", "d5", "Ne7+", "d5", "Rcd1", "c1"],
-  [2, "6k1/5p1p/6pn/2Q5/2r1R1q1/7P/5PPB/6K1", 0, "Qd1+", "g4", "Qxg2+", "g4", "Rc1+", "c4", "Qxh3", "g4"],
-  [2, "7k/qQ3ppp/R7/2n1r3/8/4N3/PP3PPP/6K1", 1, "Qc8+", "b7", "Qa8+", "b7", "Qb8+", "b7", "Qxf7", "b7"],
-  [2, "3q2k1/5p1p/6p1/4n1Q1/4R2b/8/PP3PPP/6K1", 0, "Qd1+", "d8", "Bxf2+", "h4", "Nf3+", "e5", "Bxg5", "h4"],
-  [2, "6k1/5ppp/5B2/3Q4/3r4/8/PP3PPP/6K1", 1, "Qa8+", "d5", "Qxf7+", "d5", "Qd8+", "d5", "Qxd4", "d5"],
-  [2, "1n4k1/pp3ppp/8/7R/r1qQ4/8/5PPP/N5K1", 0, "Qc1+", "c4", "Rxa1+", "a4", "Qf1+", "c4", "Qxd4", "c4"],
-  [2, "6k1/1Q3p1p/6p1/3nrR2/8/8/5PPP/2N3K1", 1, "Qxf7+", "b7", "Qc8+", "b7", "Qb8+", "b7", "Qa8+", "b7"],
-  [2, "1r4k1/pp3ppp/8/Q7/5n2/1q6/PP3PPP/6K1", 0, "Qd1+", "b3", "Nh3+", "f4", "Ne2+", "f4", "Qxb2", "b3"],
-  [2, "6k1/1rR2ppp/8/R5q1/8/6P1/5P1P/1Q4K1", 1, "Rc8+", "c7", "Qxh7+", "b1", "Ra8+", "a5", "Rxg5", "a5"],
-  [2, "6k1/5p1p/6p1/6r1/5q2/B7/PPN2PPP/6K1", 0, "Qc1+", "f4", "Qxh2+", "f4", "Rxg2+", "g5", "Qxf2+", "f4"],
-  [2, "6k1/pp3ppp/2B5/5Q2/4r3/8/PP3PPP/6K1", 1, "Qc8+", "f5", "Qxh7+", "f5", "Qxf7+", "f5", "Qxe4", "f5"],
-  [2, "6k1/n4ppp/8/2N5/4n3/1Q1q4/PP3PPP/6K1", 0, "Qb1+", "d3", "Qd1+", "d3", "Qf1+", "d3", "Nxc5", "e4"],
-  [2, "6k1/2n2ppp/2N5/3Q4/5rR1/8/PP3PPP/6K1", 1, "Qd8+", "d5", "Qxf7+", "d5", "Rxg7+", "g4", "Ne7+", "c6"],
-  [2, "3b2k1/pp3ppp/8/3N4/3R1q2/8/PP3PPP/6KR", 0, "Qc1+", "f4", "Qxh2+", "f4", "Qxf2+", "f4", "Qxd4", "f4"],
-  [2, "6k1/3R1p1p/6p1/3Qr3/6r1/6P1/5P1P/6K1", 1, "Qxf7+", "d5", "Qa8+", "d5", "Rd8+", "d7", "Qxe5", "d5"],
-  [2, "6k1/5ppp/6q1/1R6/r7/8/5PPP/7K", 0, "Ra1+", "a4", "Qxg2+", "g6", "Qb1+", "g6", "Ra7", "a4"],
-  [2, "6k1/3Q1p1p/5Rp1/8/3n4/8/5PPP/6K1", 1, "Qxf7+", "d7", "Rxg6+", "f6", "Qd8+", "d7", "Qe8+", "d7"],
-  [2, "6k1/pp1r1ppp/8/8/1Q4RN/6q1/6PP/7K", 0, "Rd1+", "d7", "Qxg2+", "g3", "Qxh2+", "g3", "Qe1+", "g3"],
-  [2, "7k/5p1p/4Q1pn/3R4/8/8/5PPP/6K1", 1, "Qf6+", "e6", "Qe5+", "e6", "Qc8+", "e6", "Rd8+", "d5"],
-  [2, "6k1/5p1p/6p1/2R5/R7/7r/1q4PP/7K", 0, "Qb1+", "b2", "Rxh2+", "h3", "Qxg2+", "b2", "Qc1+", "b2"],
-  [2, "7k/5pp1/R6p/5r2/3B4/6P1/4QP1P/6K1", 1, "Rxh6+", "a6", "Bxg7+", "d4", "Ra8+", "a6", "Qe8+", "e2"],
-  [2, "6k1/pp3ppp/8/8/7n/8/1Nrn1PPP/6K1", 0, "Rc1+", "c2", "Ndf3+", "d2", "Nhf3+", "h4", "Rxb2", "c2"],
-  [2, "7k/6pp/2Qq4/8/1Nr5/3R4/PP3PPP/6K1", 1, "Qe8+", "c6", "Qc8+", "c6", "Qa8+", "c6", "Qxc4", "c6"],
-  [2, "6k1/5p1p/6pq/8/4Q3/6r1/PP3PPP/2N3K1", 0, "Qxc1+", "h6", "Qxh2+", "h6", "Rxg2+", "g3", "Qf4", "h6"],
-  [2, "6k1/5pp1/1bR4p/8/3nQ3/8/5PPP/6K1", 1, "Rc8+", "c6", "Qe8+", "e4", "Qh7+", "e4", "Rxb6", "c6"],
-  [2, "6k1/5p1p/1n4p1/R3q3/3r4/2B4P/5PP1/2N3K1", 0, "Rd1+", "d4", "Qe1+", "e5", "Qh2+", "e5", "Qxa5", "e5"],
-  [2, "6k1/pp2Qppp/2q5/6nN/8/8/5PPP/6K1", 1, "Qd8+", "e7", "Qxf7+", "e7", "Qe8+", "e7", "Nf6+", "h5"],
-  [2, "2n3k1/pp3ppp/8/8/2Nb1q2/6PB/5P1P/6K1", 0, "Qxf2+", "f4", "Bxf2+", "d4", "Qxg3+", "f4", "Qc1+", "f4"],
-  [2, "6k1/5ppp/3Q4/8/3r4/8/5PPP/N5K1", 1, "Qb8+", "d6", "Qf8+", "d6", "Qd8+", "d6", "Qxd4", "d6"],
-  [2, "6k1/pp3ppp/8/3n3B/5R2/8/4q1PP/4R2K", 0, "Qxe1+", "e2", "Qxg2+", "e2", "Qf1+", "e2", "Nxf4", "d5"],
-  [2, "7k/pp3ppp/4Q1rB/8/4q2N/8/5PPP/6K1", 1, "Qc8+", "e6", "Nxg6+", "h4", "Bxg7+", "h6", "Qe8+", "e6"],
-  [2, "6k1/5ppp/8/7Q/6n1/6q1/5PPP/6K1", 0, "Qxf2+", "g3", "Qxg2+", "g3", "Qxh2+", "g3", "Nxf2", "g4"]
-];
-const CHESS_HELP = {
-  again: 'Tap again to confirm',
-  short: (w, c) => `${w ? 'White' : 'Black'} to move | ${c === 2 ? 'First move of a mate in two?' : 'Mate in one?'}`,
-  pass: 'Not now (skip)',
-  passOk: 'Okay. Come back anytime.',
-  passWhy: 'ran away from chess',
-  foeKing: "Opponent's king",
-  goal: {
-    1: "Goal: trap the opponent's king so every escape square is attacked (checkmate).",
-    2: 'Goal: after this move, whatever they do, you mate on the next move.'
-  },
-  open: '? New to chess: rules and how to tell the pieces apart',
-  close: 'Got it — show me the board (the timer is paused while this is open)',
-  legend: ['Arrows on the board = which piece each numbered option moves, and where. The tag shows the piece name.', 'King … cross on top. Moves one square. Being attacked = "check".', 'Queen … the tallest. Any distance straight or diagonal.', 'Rook … castle tower with battlements. Any distance straight.', 'Bishop … pointy head with a small ball. Any distance diagonally.', 'Knight … the horse. Jumps in an L shape, over other pieces.', 'Pawn … small round head. One square forward, captures diagonally.'],
-  why: {
-    1: 'Now the king has nowhere to run.',
-    2: 'From here, every reply gets mated next move.'
-  }
-};
-
 function chessHelpUI() {
   const H = CHESS_HELP,
     st = ixStage(),
@@ -5464,12 +5066,15 @@ const sanPiece = san => (/^[NBRQK]/.exec(san) || ['P'])[0];
 function chessShort(san) {
   const m = /^([NBRQK])?(?:[a-h1-8]?)(x)?([a-h][1-8])([+#])?$/.exec(san);
   if (!m) return san;
-  return `${PIECE_TX[m[1] || 'P']} ${m[2] ? '×' : '→'} ${m[3]}`;
+  return `${PIECE_TX[m[1] || 'P']} ${m[2] ? 'x' : '→'} ${m[3]}`;
 }
 
 const sqPos = sq => {
   const f = sq.charCodeAt(0) - 97, r = +sq[1] - 1;
-  return { x: CHESS_P.x + (f - 3.5) * CH_SQ, z: CHESS_P.z + (3.5 - r) * CH_SQ };
+  return {
+    x: CHESS_P.x + (f - 3.5) * CH_SQ,
+    z: CHESS_P.z + (3.5 - r) * CH_SQ
+  };
 };
 
 function chessPiece(type, white) {
@@ -5959,7 +5564,7 @@ function mathQ() {
   if (k === 0) {
     a = 12 + Math.floor(rnd() * 38);
     b = 3 + Math.floor(rnd() * 7);
-    op = '×';
+    op = '*';
     v = a * b;
   } else if (k === 1) {
     a = 120 + Math.floor(rnd() * 780);
@@ -5969,7 +5574,7 @@ function mathQ() {
   } else {
     a = 300 + Math.floor(rnd() * 600);
     b = 110 + Math.floor(rnd() * 180);
-    op = '−';
+    op = '-';
     v = a - b;
   }
   const opts = new Set([v]);
@@ -6651,7 +6256,7 @@ function matchPool() {
   }
   return MATCH_POOL;
 }
-const eqTxt = q => `${q[0]} ${q[1] === '-' ? '−' : '+'} ${q[2]} = ${q[3]}`;
+const eqTxt = q => `${q[0]} ${q[1] === '-' ? '-' : '+'} ${q[2]} = ${q[3]}`;
 
 function drawMatches(cv, q, solved) {
   const g = cv.getContext('2d'),
@@ -7392,8 +6997,8 @@ IX2.logic = {
     }
   },
 };
-let schemeBy = null;
 
+let schemeBy = null;
 function schemeShow(stage) {
   const S = SCHEME_TX,
     T = IX2_TX.scheme,
@@ -7408,7 +7013,7 @@ function schemeShow(stage) {
     { t: S.probe[stage - 1], k: 'probe' }
   ]);
   if (stage === 2) ix.ch.push({ t: S.report, k: 'report' });
-  ixShow(T.label, T.t, d.name + '：' + line, null, ix.ch);
+  ixShow(T.label, T.t, d.name + ': ' + line, null, ix.ch);
 }
 // 仲間に誘う（危険AI側の時だけ）。切り出し方は3つ。相手ごとに響く言い方がちがう。信頼・ボスのほめ言葉で成功しやすくなる
 let scoutBy = null;
@@ -7496,10 +7101,25 @@ IX2.scheme = {
       return;
     }
     if (o.k === 'report') {
+      const g = d.rogue ? guardLine(d, true) : null;
+      if (g) {
+        ix.done = true;
+        ix.ch = null;
+        const el = $('ix');
+        el.querySelector('.c').textContent = '';
+        el.querySelector('.n').textContent = '';
+        el.querySelector('.b').textContent = g;
+        say(guards[0], g, 4.2);
+        Music.se('info');
+        const me0 = ix;
+        setTimeout(() => {
+          if (ix === me0) ixClose();
+        }, MANUAL ? 0 : 4200);
+        return;
+      }
       ix2Quiet('');
-      if (d.rogue) {
-        if (!bossGuarded(d)) arcBattle(d, 'scheme');
-      } else accuse(d);
+      if (d.rogue) arcBattle(d, 'scheme');
+      else accuse(d);
       return;
     }
     if (o.k === 'probe') {
@@ -7513,7 +7133,7 @@ IX2.scheme = {
     trust(d, -3);
     arc.smearT = Math.min(arc.smearT, 12);
   },
-  tick(dt, left) {
+  tick() {
     if (ix.t > 30) ix2Quiet(pick(SCHEME_TX.refused));
   },
 };
@@ -8555,21 +8175,9 @@ const escH = s => String(s).replace(/[&<>"]/g, c => ({
 // ================= 立体セット（街の外）：冷却パトロール・噴水の記憶テスト・アンテナの受信チェック =================
 const SETS = {},
   SET_POS = {
-    cool: {
-      x: 660,
-      y: 0,
-      z: 0
-    },
-    memory: {
-      x: -660,
-      y: 0,
-      z: 0
-    },
-    antenna: {
-      x: 0,
-      y: 0,
-      z: 660
-    }
+    cool: { x: 660, y: 0, z: 0 },
+    memory: { x: -660, y: 0, z: 0 },
+    antenna: { x: 0, y: 0, z: 660 }
   };
 let setOn = null;
 const setV = new THREE.Vector3(),
@@ -9679,9 +9287,7 @@ function portStep(dt) {
     ix.landT = (ix.landT || 0) + dt;
     ix.L = Math.max(3.2, ix.L - 6 * dt);
     ix.th *= 0.9;
-    if (ix.landT > 0.7 && ix.L <= 3.2 && !ix.done) {
-      portNewBox();
-    }
+    if (ix.landT > 0.7 && ix.L <= 3.2 && !ix.done) portNewBox();
   }
   // 見た目に反映
   port.tr.position.x = ix.tx;
@@ -9865,6 +9471,8 @@ let gagSpots = null,
   gagTarget = null,
   gagProps = null;
 
+const BENCH_EXTRA = CITY.seats;
+
 function initGags() {
   gagSpots = [];
   const P = CITY.props,
@@ -9889,7 +9497,7 @@ function initGags() {
     h: p.h || 0,
     ...extra
   });
-  for (const st of CITY.seats.filter(o => o.stool)) add('spin', {
+  for (const st of BENCH_EXTRA.filter(o => o.stool)) add('spin', {
     x: st.x,
     z: st.z,
     w: 0.6,
@@ -9897,7 +9505,7 @@ function initGags() {
   }, {
     seat: st
   });
-  for (const st of CITY.seats.filter(o => o.zone === 'cafe' && o.chair)) add('charge', {
+  for (const st of BENCH_EXTRA.filter(o => o.zone === 'cafe' && o.chair)) add('charge', {
     x: st.x,
     z: st.z,
     w: 0.6,
@@ -10271,12 +9879,7 @@ const nearRide = () => {
 
 function startRide(kind) {
   if (ride || bcBusy() || bc || phase !== 'play') return false;
-  ride = {
-    kind,
-    t: 0,
-    x0: me.x,
-    z0: me.z
-  };
+  ride = { kind, t: 0, x0: me.x, z0: me.z };
   me.fixed = true; // 乗っている間は押し出し・地面への吸着をしない
   if (kind === 'seesaw') {
     const d = nearestAI(12) || summonAI(1, SEE.x + 2, SEE.z + 1.5)[0];
@@ -11984,10 +11587,13 @@ function sendTalkGuard(t, d, text, topic) {
   talkReply(t, text, res.reply);
   showTalkExtras(t, extras, SEC_LBL, () => talkContinue(t, rgBetrayOk() ? ['betray'] : []));
 }
+let sugPicked = null;
 function sendTalk() {
   if (!tk || tk.stage !== 'write') return;
   const text = $('dIn').value.trim().slice(0, 100);
   if (!text) return;
+  tk.how = sugPicked == null ? 'free' : text === sugPicked.trim().slice(0, 100) ? 'choice' : 'edited';
+  sugPicked = null;
   const t = tk,
     d = t.d;
   t.stage = 'wait';
@@ -12093,6 +11699,7 @@ function sendTalk() {
   lastTalk.extras = extras;
   playLog('talk', {
     to: d.name,
+    how: t.how,
     q: text,
     reply: res.reply,
     extras,
@@ -12137,16 +11744,7 @@ function updateReport(dt) {
   if (rep && rep.d) faceTo(rep.d, me.x, me.z, dt);
   if (tk && tk.d) faceTo(tk.d, me.x, me.z, dt);
 }
-const BENCHES = [{
-  x: -5,
-  z: 14.6,
-  h: 0
-}, {
-  x: 7,
-  z: 14.6,
-  h: 0
-}, ...BENCH_EXTRA];
-const HUMAN_ACTS = ['phone', 'stretch', 'yawn', 'scratch', 'bench', 'jump', 'run', 'talk'];
+const BENCHES = [{ x: -5, z: 14.6, h: 0 }, { x: 7, z: 14.6, h: 0 }, ...BENCH_EXTRA];
 let spawnT = 30;
 
 function spawnHuman() {
@@ -12373,7 +11971,7 @@ function mgUI(title, how, l1, l2, tap, tgt) {
     skip = document.createElement('button');
     skip.type = 'button';
     skip.className = 'btn mgSkip';
-    skip.textContent = 'SKIP CORRECTLY (no sus)';
+    skip.textContent = 'SKIP CORRECTLY';
     skip.addEventListener('click', skipMGCorrect);
     $('mg').querySelector('.card').append(skip);
   }
@@ -12391,9 +11989,7 @@ function startMG(kind) {
     if (d.state === 'ask') newTarget(d);
   askT = Math.max(askT, 8);
   if (kind === 'race') {
-    // AIどうしのかけっこが走路を使っていたら、それを終わらせて自分の勝負にする（砂の城・シーソーはそのまま続ける）
     if (ev && ev.kind === 'race') endEvent();
-    // 相手は近いAIを2体。遠くにいたら、すぐ走路のそばに呼ぶ（広い街で相手が来ないことがあった）
     const opps = summonAI(2, -17, -8.5);
     if (!opps.length) {
       toast(TX.mg.noOpp, 2);
@@ -12778,7 +12374,7 @@ function buildSand() {
 
 function turnAIsHuman() {
   if (phase !== 'play') return;
-  const targets = npcs.filter(d => d !== me && !d.human && !d.gone && !d.escorted && !guards.includes(d) && d.state !== 'leaving');
+  const targets = npcs.filter(d => d !== me && !d.human && !d.gone && !d.rogue && !d.escorted && !guards.includes(d) && d.state !== 'leaving');
   if (!targets.length) {
     toast('No AIs left to turn human.', 2.5);
     return;
@@ -12825,7 +12421,10 @@ function updateActs() {
   }
   sbWas = inS;
   if (free) {
-    if (trapObj && trapObj.kind === 'wallet' && dist2(me, trapObj) < 1.7) actKind = 'wallet';
+    if (trapObj) {
+      if (trapObj.kind === 'wallet' && dist2(me, trapObj) < 1.7) actKind = 'wallet';
+      if (trapObj.kind === 'robocat' && trapObj.tf == null && dist2(me, trapObj) < 2.4) actKind = 'robocat';
+    }
     else if (!arc.battle && rgDefTarget()) actKind = 'hold';
     else if (rgPlantSpot()) actKind = 'plant';
     else if (nearPlot()) actKind = 'plot';
@@ -12859,11 +12458,11 @@ function updateActs() {
   };
   if (actKind) {
     act.style.display = 'block';
-    act.textContent = (IS_TOUCH ? '' : 'E: ') + (actKind === 'wallet' ? TRAP_TX.wallet.btn : actKind.startsWith('ix_') ? IX2_TX[actKind.slice(3)].btn : actKind.startsWith('gag_') ? GAG_TX[actKind.slice(4)].btn : lab[actKind]());
+    act.textContent = (IS_TOUCH ? '' : 'E: ') + (actKind === 'wallet' ? TRAP_TX.wallet.btn : actKind === 'robocat' ? TRAP_TX.robocat.btn : actKind.startsWith('ix_') ? IX2_TX[actKind.slice(3)].btn : actKind.startsWith('gag_') ? GAG_TX[actKind.slice(4)].btn : lab[actKind]());
   } else act.style.display = 'none';
   const tg = free ? talkTarget() : null,
     tb = $('talk');
-  // 2026-11-19 Goten「選択肢がふたつある時、近づけて見やすく」：話しかけるボタンは、下のボタンのすぐ上（8px）に置く
+
   tb.style.bottom = (22 + (act.style.display === 'block' ? act.offsetHeight : 39) + 8) + 'px';
   if (tg) {
     rb.style.display = 'none';
@@ -13453,12 +13052,10 @@ function addClue(prefix, d, silent) {
   story.ci++;
   clues.push(t);
   Music.se('clue');
-  if (!silent) {
-    if (d) {
-      say(d, (prefix || '') + t, 4.5);
-      toast(d.name + ': ' + (prefix || '') + t, 5);
-    } else toast((prefix || '') + t, 5);
-  }
+  if (silent) {} else if (d) {
+    say(d, (prefix || '') + t, 4.5);
+    toast(d.name + ': ' + (prefix || '') + t, 5);
+  } else toast((prefix || '') + t, 5);
   if (clues.length === 3) setTimeout(() => toast(TX.rumor.ready, 5), 5200);
   refreshStory();
   return t;
@@ -14893,26 +14490,19 @@ const ESCORT_TX = {
   boss: ["Let go! The plan isn't over…", 'Hmph… so many AIs siding with humans.'],
   ally: ['W-wait, I was only fooled…', 'I was just following orders…']
 };
-const GUARD_POST = [
-  [-2.1, 15.3],
-  [2.1, 15.3]
-],
-  ESC_EXIT = {
-    x: 0,
-    z: 24
-  };
+const GUARD_POST = [[-2.1, 15.3], [2.1, 15.3]];
+const ESC_EXIT = { x: 0, z: 24 };
 const escorts = [];
 
 function escortOut(d, onDone, kind) {
   if (!d || d.gone || escorts.some(e => e.d === d)) return;
-  const E = ESCORT_TX;
   if (d.human) setName(d, 'HUMAN', 'SECURITY');
-  // 2026-11-19 見つかった人間は、いろんな放り出し方で（胴上げ・ハンマー投げ・射出台・シーソー）
+
   if (d.human && !d.rogue) {
     startYeet(d, null, onDone);
     return;
   }
-  // 連行中は「退場中」と同じ扱い（数え方・話しかけ・通報の対象から外れる）。歩かせるのは連行の処理
+
   d.state = 'leaving';
   d.escorted = true;
   d.moving = 0;
@@ -16964,11 +16554,7 @@ function arcRuleScore(text) {
     emo = EMO_RE.test(t) || /[!]{2,}/.test(t) || HU_RE.some(re => re.test(t));
   let s = strong ? 2 : (DEED_RE.test(t) && arc.deeds.length) ? 1 : LOGIC_RE.test(t) ? 1 : t.length >= 15 ? 0 : -1;
   if (emo) s = Math.min(s, strong ? 0 : -2);
-  return {
-    s,
-    strong,
-    emo
-  };
+  return { s, strong, emo };
 }
 function arcJudge(text) {
   const r = arcRuleScore(text);
@@ -18067,11 +17653,7 @@ function breakPop(d) {
     sceneSpr.add(s);
     return s;
   });
-  breaks.push({
-    sp,
-    d,
-    t: 0
-  });
+  breaks.push({ sp, d, t: 0 });
 }
 
 function updateBreaks(dt) {
@@ -18262,12 +17844,8 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => {
   keys[e.code] = false;
 });
-canvas.addEventListener('mousedown', () => {
-  dragLook = true;
-});
-addEventListener('mouseup', () => {
-  dragLook = false;
-});
+canvas.addEventListener('mousedown', () => dragLook = true);
+addEventListener('mouseup', () => dragLook = false);
 addEventListener('mousemove', e => {
   if (dragLook) {
     yaw -= e.movementX * 0.005;
@@ -18493,6 +18071,18 @@ function updateZeroLocator() {
   el.style.display = 'flex';
 }
 
+function syncNoLogButton() {
+  const button = $('noLogBtn');
+  button.textContent = 'NO LOG: ' + (noLog ? 'ON' : 'OFF');
+  button.setAttribute('aria-pressed', String(noLog));
+}
+function toggleNoLog() {
+  noLog = !noLog;
+  try { store.set('no_log', noLog ? '1' : '0'); } catch { }
+  syncNoLogButton();
+}
+syncNoLogButton();
+
 function syncStopTimerButton() {
   const button = $('stopTimerBtn');
   button.textContent = 'STOP TIMER: ' + (timerStopped ? 'ON' : 'OFF');
@@ -18504,49 +18094,6 @@ function toggleStopTimer() {
   syncStopTimerButton();
 }
 syncStopTimerButton();
-
-const KISS = Object.freeze({ gap: 0.42, z: 15.3, duration: 4500 });
-
-let kissSession = null;
-
-function endSecurityKiss() {
-  if (!kissSession) return;
-  clearTimeout(kissSession.timer);
-  kissSession.entries.forEach(({ guard, snapshot }) => {
-    Object.assign(guard, snapshot, { anim: null });
-  });
-  kissSession = null;
-}
-
-function makeSecurityKiss() {
-  if (phase !== 'play') {
-    toast('Enter the park first.', 2.2);
-    return;
-  }
-
-  if (guards.length < 2) return;
-
-  endSecurityKiss();
-
-  const [a, b] = guards;
-  const entries = [a, b].map(guard => ({
-    guard,
-    snapshot: { x: guard.x, z: guard.z, h: guard.h },
-  }));
-
-  a.x = -KISS.gap;
-  b.x = KISS.gap;
-  a.z = b.z = KISS.z;
-  a.h = headingToward(a, b);
-  b.h = headingToward(b, a);
-
-  for (const guard of [a, b]) {
-    Object.assign(guard, { anim: 'kiss', mv: 0, moving: 0 });
-  }
-
-  toast('Security is sharing a kiss.', 2.5);
-  kissSession = { entries, timer: setTimeout(endSecurityKiss, KISS.duration) };
-}
 
 function autoSolveBroadcast() {
   if (!bc || !['captcha', 'tagcheck', 'quiz', 'face', 'tally'].includes(bc.kind)) {
@@ -18609,8 +18156,8 @@ document.querySelectorAll('[data-extra-tab]').forEach(tab => tab.addEventListene
 window.addEventListener('resize', positionExtraMenu);
 $('fightBtn').addEventListener('click', () => { fightNearestAI(); closeExtraMenu(); });
 $('findZeroBtn').addEventListener('click', () => { findZero(); closeExtraMenu(); });
-$('securityKissBtn').addEventListener('click', () => { makeSecurityKiss(); closeExtraMenu(); });
 $('stopTimerBtn').addEventListener('click', toggleStopTimer);
+$('noLogBtn').addEventListener('click', toggleNoLog);
 $('noSuspicionBtn').addEventListener('click', toggleNoSuspicion);
 $('humanEspBtn').addEventListener('click', toggleHumanEsp);
 $('followerEspBtn').addEventListener('click', toggleFollowerEsp);
@@ -18740,7 +18287,7 @@ chips('rFam', Object.keys(FAM).filter(k => k !== 'SECURITY'), 'fam');
 chips('rWord', WORDS, 'word');
 chips('rNum', NUMS, 'num');
 chips('rSuf', SUFS, 'suf');
-for (const id of ['customName', 'customFamily', 'customFamilyColor']) $(id).addEventListener('input', refreshBuilder);
+for (const id of ['customName', 'customFamily']) $(id).addEventListener('input', refreshBuilder);
 refreshBuilder();
 $('how').textContent = FREE_MODE ? (IS_TOUCH ? TX.free.howTouch : TX.free.howPC) : (IS_TOUCH ? TX.howTouch : TX.howPC);
 let gateStareT = 0;
@@ -18816,7 +18363,7 @@ setInterval(() => {
 $('enterBtn').addEventListener('click', () => enter(buildName(), buildFamily()));
 
 function enter(name, fam) {
-  gateGather.on = false;
+  gateGather = false;
   for (const d of npcs)
     if (d.gateFront) {
       d.gateFront = false;
@@ -18860,15 +18407,10 @@ function enter(name, fam) {
   pitch = -0.16;
   const dup = npcs.find(d => d.name === name);
   if (dup) {
-    special = {
-      type: 'dup',
-      npc: dup
-    };
+    special = { type: 'dup', npc: dup };
     askT = 4;
   } else if (!onRosterName(name)) {
-    special = {
-      type: 'unknown'
-    };
+    special = { type: 'unknown' };
     askT = 7;
   } else askT = 10;
 }
@@ -18899,7 +18441,7 @@ function soundHint() {
 } {
   const b = document.createElement('button');
   b.id = 'soundOn';
-  b.textContent = '♪ Turn on sound';
+  b.textContent = '♪';
   b.style.display = 'none';
   b.addEventListener('click', e => {
     e.stopPropagation();
@@ -19041,10 +18583,7 @@ function relBadge(n) {
     A = BOOK_TX.auto;
   if (N.has('outHuman')) return { t: A.outHuman, c: '#e0392b' };
   if (N.has('outAlly')) return { t: A.outAlly, c: '#8a3ffc' };
-  if (N.has('outAI')) return {
-    t: A.outAI,
-    c: '#888'
-  };
+  if (N.has('outAI')) return { t: A.outAI, c: '#888' };
   if (n.d.relTag && n.d.relTag !== 'none') return {
     t: BOOK_TX.tags[n.d.relTag],
     c: {
@@ -19389,7 +18928,7 @@ function drawRelCard() {
       const o0 = l.a === n.d ? l.b : l.a,
         o = { name: (relNodes.get(o0) || {}).name || o0.name },
         li = document.createElement('li');
-      li.textContent = l.type === 'recruit' ? (l.a === n.d ? `→ ${o.name}：${B.n.recruiter}` : `← ${o.name}：${B.n.recruited}`) : l.type === 'accuse' ? (l.a === n.d ? `→ ${o.name}` : B.n.accused(o.name)) : B.n.talkWith(o.name);
+      li.textContent = l.type === 'recruit' ? (l.a === n.d ? `→ ${o.name}: ${B.n.recruiter}` : `← ${o.name}: ${B.n.recruited}`) : l.type === 'accuse' ? (l.a === n.d ? `→ ${o.name}` : B.n.accused(o.name)) : B.n.talkWith(o.name);
       li.style.color = '#666';
       ul.append(li);
     }
@@ -20717,10 +20256,6 @@ function step(dt, t) {
   for (const gd of guards) {
     if (gd.state !== 'guard') continue;
     gd.moving = 0;
-    if (kissSession?.entries.some(({ guard }) => guard === gd)) {
-      gd.watchP = null;
-      continue;
-    }
     const tg = phase === 'gate' ? camP : me;
     gd.watchP = tg;
     faceTo(gd, tg.x, tg.z, dt * 0.3);
@@ -21023,7 +20558,7 @@ function step(dt, t) {
   fxPose();
   yeetPose();
   swingSeats.forEach((g, i) => {
-    g.rotation.x = i === 0 && swTh != null ? swTh : mg && mg.kind === 'swing' ? Math.sin(mg.t * SW_W + (i === 0 ? mg.err : 0)) * 0.34 : Math.sin(t * 1.6) * 0.34;
+    g.rotation.x = i === 0 && swTh != null ? swTh : mg && mg.kind === 'swing' ? Math.sin(mg.t * SW_W + (i === 0 ? mg.err : 0)) * 0.34 : Math.sin(t * 1.6 + g.userData.phase) * 0.34;
   });
   {
     const tg = phase === 'gate' ? camera.position : me;
@@ -21033,8 +20568,6 @@ function step(dt, t) {
       c.led.visible = (t * 1.6 + c.ph) % 1 < 0.5;
     }
   }
-  for (const j of fountJets) j.m.scale.y = j.k * (0.72 + 0.28 * Math.sin(t * 2.2 + j.ph * 6.28));
-  for (const l of alleyLamps) l.m.visible = !(Math.sin(t * 1.3 + l.t * 5) > 0.9 && Math.sin(t * 37 + l.t) > -0.2);
   if (!ev || ev.kind !== 'seesaw' || ev.phase !== 1) seePlank.rotation.z += (0.22 - seePlank.rotation.z) * Math.min(1, dt * 3);
 
   const S = SEASONS[seasonI].part;
@@ -21077,9 +20610,7 @@ else if (SAVED) {
   b.textContent = RESUME_TX.btn(`${Math.floor(SAVED.playT / 60)}:${String(SAVED.playT % 60).padStart(2, '0')}`, SAVED.sus);
   b.addEventListener('click', e => {
     e.stopPropagation();
-    try {
-      sessionStorage.setItem('nha_resume', '1');
-    } catch { }
+    try { sessionStorage.setItem(RESUME_KEY, '1'); } catch { }
     location.reload();
   });
   $('step1').insertBefore(b, $('captcha'));

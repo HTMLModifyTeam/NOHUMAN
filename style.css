@@ -89,20 +89,6 @@ button {
   letter-spacing: 0.12em;
 }
 
-#stopTimerBtn {
-  border: 2px solid var(--ink);
-  border-radius: 999px;
-  background: #fff;
-  padding: 5px 10px;
-  margin: 6px auto 2px;
-  font: 800 11px/1 var(--mono);
-}
-
-#stopTimerBtn[aria-pressed="true"] {
-  background: var(--red);
-  color: #fff;
-}
-
 .lead {
   font-size: 14px;
   line-height: 1.7;
