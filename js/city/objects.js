@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { cyl, box, mat, sceneGeo } from '../utils/GeoUtils.js';
+import { sceneSpr } from '../../main.js';
 
 export const crowns = [];
 
@@ -44,7 +45,7 @@ export function plane(tex, w, h, x, y, z, ry) {
   }));
   p.position.set(x, y, z);
   p.rotation.y = ry;
-  window._SceneSpr.add(p);
+  sceneSpr.add(p);
   return p;
 }
 

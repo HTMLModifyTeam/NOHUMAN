@@ -1,3 +1,4 @@
+import { store } from '../../main.js';
 import { GRUDGE_TX } from '../data/GRUDGE.js';
 
 export default class Grudge {
@@ -45,7 +46,6 @@ export default class Grudge {
     });
 
     Object.assign(this, {
-      store: null,
       npcs: null,
       CITY: null,
     }, o);

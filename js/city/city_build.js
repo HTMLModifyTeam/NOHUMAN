@@ -6,6 +6,7 @@ import { box, cyl, mat, sceneGeo } from '../utils/GeoUtils.js';
 import { boardTexture } from '../textures/Board.js';
 import { ob, bench, chair, crowns } from './objects.js';
 import { secCam } from '../objects/Basics.js';
+import { board } from '../../main.js';
 
 const GRID = 60;
 const CELL_COUNT = GRID * GRID;
@@ -36,7 +37,7 @@ export const COLORS = {
 
 const cellCenter = i => [i % GRID * TILE - HALF_SPAN + 1, Math.floor(i / GRID) * TILE - HALF_SPAN + 1];
 
-export function buildCity(city, H) {
+export function buildCity(city, signs) {
   const originalChildren = new Set(sceneGeo.children);
   const jets = [];
   const flickers = [];
@@ -73,16 +74,13 @@ export function buildCity(city, H) {
     };
 
     if (!inWall(x, z)) {
-      let moved = false;
       for (let k = 0; k < 16; k++) {
         const [a, b] = endsInWall(x, z);
         if (a === b) break;
         const step = a ? -.25 : .25;
         x += dirX * step;
         z += dirZ * step;
-        moved = true;
       }
-      if (moved) H.signFix?.push(key);
     }
 
     y = heightAboveGround(x, z);
@@ -114,10 +112,10 @@ export function buildCity(city, H) {
     const frame = box(w + SIGN_FRAME, w * SIGN_ASPECT + SIGN_FRAME, SIGN_THICKNESS, warning ? COLORS.red : COLORS.dark, x, y, z, [0, ry, 0]);
     frame.userData.cityLive = true;
 
-    const boards = [1, -1].map(side => H.board(boardTexture(lines), x + Math.sin(ry) * .07 * side, z + Math.cos(ry) * .07 * side, ry + (side < 0 ? Math.PI : 0), y, w));
+    const boards = [1, -1].map(side => board(boardTexture(lines), x + Math.sin(ry) * .07 * side, z + Math.cos(ry) * .07 * side, ry + (side < 0 ? Math.PI : 0), y, w));
     for (const b of boards) if (b?.material) b.material.transparent = true;
 
-    H.signs?.push({ x, y, z, ry, hw, hh, fr: frame, bs: boards, a: 1 });
+    signs?.push({ x, y, z, ry, hw, hh, fr: frame, bs: boards, a: 1 });
     return { x, z };
   };
 

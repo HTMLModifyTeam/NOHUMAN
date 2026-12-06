@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import ShaderLoader from './ShaderLoader.js';
+import ShaderLoader from './loaders/ShaderLoader.js';
 
 const SHADER_PATHS = Object.freeze({
   base: 'shaders/vert/base.glsl',
@@ -15,14 +15,12 @@ export default class ShaderMaterials {
   #loader;
   #initPromise = null;
 
-  constructor(camera, loader = new ShaderLoader()) {
+  constructor(camera) {
     if (!camera) throw new Error('ShaderMaterials requires a camera.');
     this.#camera = camera;
-    this.#loader = loader;
+    this.#loader = new ShaderLoader();
 
-    for (const [id, path] of Object.entries(SHADER_PATHS)) {
-      this.#loader.add(id, path);
-    }
+    for (const [id, path] of Object.entries(SHADER_PATHS)) this.#loader.add(id, path);
   }
 
   init() {

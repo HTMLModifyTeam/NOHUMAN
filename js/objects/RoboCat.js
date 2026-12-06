@@ -6,6 +6,7 @@ import { pick, R } from '../utils/Random.js';
 import { faceTo } from '../utils/utils.js';
 import DollFactory from './Doll.js';
 import { textTex } from '../utils/CanvasUtils.js';
+import { sceneSpr } from '../../main.js';
 
 const COLORS = Object.freeze({
   fur: 0xF4F1EA,
@@ -37,7 +38,6 @@ export default class RoboCat {
 
   constructor(env = {}) {
     this.#env = env;
-    this.sceneSpr = this.#dep('sceneSpr');
   }
 
   #dep(name) {
@@ -275,7 +275,7 @@ export default class RoboCat {
 
       sprite.position.set(o.x + cos * 0.35, 0.4 + Math.random() * 0.6, o.z + sin * 0.35);
       sprite.scale.setScalar(0.45 * scale);
-      this.sceneSpr.add(sprite);
+      sceneSpr.add(sprite);
 
       this.#puffs.push({ sp: sprite, t: 0, vx: cos * 0.8, vz: sin * 0.8 });
     }
@@ -286,7 +286,7 @@ export default class RoboCat {
       p.t += dt;
 
       if (p.t > PUFF_LIFETIME) {
-        this.sceneSpr.remove(p.sp);
+        sceneSpr.remove(p.sp);
         p.sp.material.dispose();
         return false;
       }

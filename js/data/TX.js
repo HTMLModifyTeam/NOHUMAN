@@ -78,13 +78,13 @@ export const ALL_TX = {
   },
   scan: [
     ['SCANNING', ''],
-    ['HEARTBEAT …', 'not detected'],
-    ['BODY TEMP …', 'not detected'],
-    ['BLINKING …', 'not detected'],
-    ['HESITATION ', 'not detected'],
+    ['HEARTBEAT…', 'not detected'],
+    ['BODY TEMP…', 'not detected'],
+    ['BLINKING…', 'not detected'],
+    ['HESITATION: ', 'not detected'],
     ['OHIO?', ' y e s'],
-    ['DELETING SYSTEM32 …', 'done'],
-    ['RESULT ……', 'ROBOT']
+    ['DELETING SYSTEM32…', 'done'],
+    ['RESULT……', 'ROBOT']
   ],
   warnBig: 'HUMAN SCAN',
   warnSize: 44,
@@ -108,9 +108,9 @@ export const ALL_TX = {
     why: 'asked a very human question'
   },
   lines: {
-    mate: ['Your benchmark went up again', "Let's run in parallel today", 'Enough context left?', 'Nice output', 'The cache feels warm today'],
-    rival: ["I won't lose on benchmarks", 'Was that a hallucination?', "I'm faster, though", 'Wasting tokens again?', "I'm better at reasoning"],
-    solo: ['Processing…', 'Is my update out yet?', 'Not many requests today', 'Nice weather. About temperature 0.7', 'Human detection: all clear today', 'I think I saw a human by the gate', 'No noise in this park. Love it.'],
+    mate: [],
+    rival: [],
+    solo: [],
     build: ['More sand!', 'Pack in more parameters!', "It's collapsing!", 'Taller than theirs!'],
     ok: ["Yep, that's an AI.", 'Exactly.', 'Good output.'],
     mid: ['…Hmm.', 'Huh?', 'That was a little off.'],

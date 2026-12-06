@@ -3,6 +3,7 @@ import { FAM } from '../data/AI.js';
 import { shadowMat } from '../data/Materials.js';
 import { mat, sceneGeo, shadowGeo } from '../utils/GeoUtils.js';
 import { pick } from '../utils/Random.js';
+import { sceneSpr } from '../../main.js';
 
 const TOON_RAMP = (() => {
   const t = new THREE.DataTexture(new Uint8Array([170, 170, 170, 255, 212, 212, 212, 255, 255, 255, 255, 255]), 3, 1);
@@ -114,10 +115,6 @@ export default class DollFactory {
     }
   };
 
-  constructor(sceneSpr) {
-    this.sceneSpr = sceneSpr;
-  }
-
   createLimb(x, y) {
     const pivot = new THREE.Group();
     pivot.position.set(x, y, 0);
@@ -183,7 +180,7 @@ export default class DollFactory {
     sceneGeo.add(root);
 
     const shadow = new THREE.Mesh(shadowGeo, shadowMat);
-    this.sceneSpr.add(shadow);
+    sceneSpr.add(shadow);
 
     return { root, torso, head, armL, armR, legL, legR, shadow, phone, eyes };
   }

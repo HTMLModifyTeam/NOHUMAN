@@ -1,3 +1,4 @@
+import { store } from '../../main.js';
 import Band from './Band.js';
 
 const MUSIC_STORE_KEY = 'music';
@@ -9,8 +10,7 @@ const FANFARE_DELAY = 0.08;
 const SE_DELAY = 0.01;
 
 export default class MusicPlayer {
-  constructor(store) {
-    this.store = store;
+  constructor() {
     this.ctx = null;
     this.output = null;
     this.band = null;
@@ -25,14 +25,12 @@ export default class MusicPlayer {
 
   loadPreference() {
     try {
-      return this.store.get(MUSIC_STORE_KEY) !== 'off';
+      return store.get(MUSIC_STORE_KEY) !== 'off';
     } catch { return true; }
   }
 
   savePreference() {
-    try {
-      this.store.set(MUSIC_STORE_KEY, this.enabled ? 'on' : 'off');
-    } catch { }
+    store.set(MUSIC_STORE_KEY, this.enabled ? 'on' : 'off');
   }
 
   unlockAudioSession() {

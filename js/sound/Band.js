@@ -9,15 +9,17 @@ const BGM_BPM = Object.freeze({
   pulse: 86
 });
 
-const BGM = (() => {
-  const sd = window.CITY_SEED >>> 0;
+let BGM = null;
+export function reqBGM(seed) {
+  if (BGM !== null) return;
+  const sd = seed >>> 0;
   const requested = params.get('bgm');
-  return {
+  BGM = {
     style: BGM_STYLES.includes(requested) ? requested : BGM_STYLES[sd % BGM_STYLES.length],
     key: ((sd >>> 5) % 5) - 2,
     seed: (sd % 2147483645) + 1
   };
-})();
+}
 
 const ALT_E8 = 60 / 82 / 2;
 

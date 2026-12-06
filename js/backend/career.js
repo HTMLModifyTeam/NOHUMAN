@@ -1,3 +1,4 @@
+import { store } from '../../main.js';
 import { $, resEl } from '../utils/utils.js';
 
 const CAREER_KEY = 'career';
@@ -52,14 +53,14 @@ export default class Career {
 
   load() {
     try {
-      const data = JSON.parse(localStorage.getItem(CAREER_KEY));
+      const data = JSON.parse(store.get(CAREER_KEY));
       return data ? { ...DEFAULT_DATA, ...data } : { ...DEFAULT_DATA };
     } catch { return { ...DEFAULT_DATA }; }
   }
 
   save(data) {
     try {
-      localStorage.setItem(CAREER_KEY, JSON.stringify(data));
+      store.set(CAREER_KEY, JSON.stringify(data));
     } catch { }
     return data;
   }

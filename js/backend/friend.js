@@ -1,4 +1,5 @@
-import { FRIEND_TX } from '../data/FRIEND.js'
+import { store } from '../../main.js';
+import { FRIEND_TX } from '../data/FRIEND.js';
 
 const FRIEND_KEY = 'nha_friend_v1';
 
@@ -15,9 +16,15 @@ export default class Friend {
   static PROTECT_SUSPICION = 70;
   static PROTECT_WARN_SECONDS = 90;
 
-  constructor() {
+  constructor(o) {
     this.run = Friend.freshRun();
     this.isCandidateForMemory = this.isCandidateForMemory.bind(this);
+
+    Object.assign(this, {
+      MANUAL: null,
+      npcs: null,
+      CITY: null,
+    }, o);
   }
 
   static freshRun() {
@@ -77,7 +84,7 @@ export default class Friend {
   }
 
   place(npc, target) {
-    const spot = CITY.nearest(target);
+    const spot = this.CITY.nearest(target);
     npc.x = spot.x;
     npc.z = spot.z;
     npc.gy = spot.y || 0;
@@ -94,10 +101,10 @@ export default class Friend {
   }
 
   remember() {
-    if (MANUAL || this.run.saved) return;
+    if (this.MANUAL || this.run.saved) return;
     this.run.saved = true;
 
-    const best = npcs.filter(this.isCandidateForMemory).sort((a, b) => (b.trust || 0) - (a.trust || 0))[0];
+    const best = this.npcs.filter(this.isCandidateForMemory).sort((a, b) => (b.trust || 0) - (a.trust || 0))[0];
     if (!best) return;
 
     const why = story.giver === best && questsThisRun > 0 ? 'quest' : 'trust';
@@ -113,9 +120,9 @@ export default class Friend {
   }
 
   findSpawnCandidate(entry) {
-    const nameTakenElsewhere = npc => npcs.some(other => other !== npc && other.name === entry.name && !other.gone);
+    const nameTakenElsewhere = npc => this.npcs.some(other => other !== npc && other.name === entry.name && !other.gone);
 
-    return npcs.filter(npc =>
+    return this.npcs.filter(npc =>
       !npc.human &&
       npc !== (G && G.d) &&
       !npc.rogue &&
@@ -149,7 +156,7 @@ export default class Friend {
     npc.moving = 0;
     faceTo(npc, me.x, me.z, 1);
 
-    this.run.idx = npcs.indexOf(npc);
+    this.run.idx = this.npcs.indexOf(npc);
     this.run.greetT = G ? Friend.GREET_DELAY_WITH_GUI : Friend.GREET_DELAY;
   }
 
@@ -187,7 +194,7 @@ export default class Friend {
     const run = this.run;
     if (run.idx < 0 || run.greeted || phase !== 'play') return;
 
-    const npc = npcs[run.idx];
+    const npc = this.npcs[run.idx];
     if (!npc || npc.gone) {
       run.greeted = true;
       return;
@@ -220,7 +227,7 @@ export default class Friend {
   protect() {
     if (phase !== 'play' || this.run.protected) return false;
 
-    const npc = npcs[this.run.idx];
+    const npc = this.npcs[this.run.idx];
     if (!npc || npc.gone) return false;
 
     this.run.protected = true;

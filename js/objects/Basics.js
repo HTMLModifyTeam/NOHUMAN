@@ -1,7 +1,10 @@
+import * as THREE from 'three';
+import { sceneSpr } from '../../main.js';
+import { ob } from '../city/objects.js';
+import { gateSignTexture } from '../textures/GateSign.js';
+import { noHumanTexture } from '../textures/NoHumanTexture.js';
 import { box, cyl, mat, sceneGeo } from '../utils/GeoUtils.js';
 import { R } from '../utils/Random.js';
-import { ob } from '../city/objects.js';
-import * as THREE from 'three';
 
 // ================= 柵と門 =================
 
@@ -81,75 +84,6 @@ export function buildFence(position = [0, 0], o = {}) {
   instance(new THREE.BoxGeometry(0.22, 0.06, 0.22),           postColor, posts,   postHeight + 0.03);
 }
 
-// ブランコ
-export const swingSeats = [];
-export function buildSwingSet(position = [0, 0], o = {}) {
-  const [cx, cz] = Array.isArray(position) ? [position[0] ?? 0, position[1] ?? 0] : [position.x ?? 0, position.z ?? 0];
-
-  const {
-    frameColor = 0xA9B2B8,
-    chainColor = 0x6B7178,
-    seatColor  = 0x7FCFDB,
-    beamY = 2.7,
-    beamLength = 4.8,
-    legTilt = 0.39,
-    legThickness = 0.11,
-    chainLength = 1.9,
-    chainHalfSpan = 0.26,
-    seatOffsets = [-1.1, 1.1],
-  } = o;
-
-  const legX = beamLength / 2 - 0.1;
-  const legLength = beamY / Math.cos(legTilt);
-  const legSpread = (Math.sin(legTilt) * legLength) / 2;
-  const footZ = legSpread * 2;
-
-  box(beamLength, 0.12, 0.12, frameColor, cx, beamY, cz);
-
-  for (const sx of [-legX, legX]) {
-    for (const side of [1, -1]) {
-      box(legThickness, legLength, legThickness, frameColor, cx + sx, beamY / 2, cz + side * legSpread, [-side * legTilt, 0, 0]);
-      box(0.26, 0.05, 0.26, frameColor, cx + sx, 0.025, cz + side * footZ);
-    }
-    box(0.2, 0.2, 0.2, frameColor, cx + sx, beamY - 0.02, cz);
-  }
-
-  const chainGeo = new THREE.BoxGeometry(0.035, chainLength, 0.035);
-  const seatGeo  = new THREE.BoxGeometry(0.64, 0.07, 0.28);
-  const hangerGeo = new THREE.BoxGeometry(0.08, 0.08, 0.08);
-  const chainMat = mat(chainColor);
-  const seatMat = mat(seatColor);
-
-  const pivots = [];
-  seatOffsets.forEach((sx, i) => {
-    const pivot = new THREE.Group();
-    pivot.position.set(cx + sx, beamY, cz);
-
-    for (const dx of [-chainHalfSpan, chainHalfSpan]) {
-      const hanger = new THREE.Mesh(hangerGeo, chainMat);
-      hanger.position.set(dx, -0.02, 0);
-      pivot.add(hanger);
-
-      const chain = new THREE.Mesh(chainGeo, chainMat);
-      chain.position.set(dx, -chainLength / 2, 0);
-      pivot.add(chain);
-    }
-
-    const seat = new THREE.Mesh(seatGeo, seatMat);
-    seat.position.y = -chainLength - 0.02;
-    pivot.add(seat);
-
-    pivot.userData.phase = i * Math.PI * 0.6;
-    sceneGeo.add(pivot);
-    swingSeats.push(pivot);
-    pivots.push(pivot);
-    ob(cx + sx, cz, 0.55);
-  });
-
-  ob(cx - legX, cz, 0.75);
-  ob(cx + legX, cz, 0.75);
-}
-
 const SEC_CAM_SHARED = {
   body: new THREE.BoxGeometry(0.3, 0.26, 0.6),
   hood: new THREE.BoxGeometry(0.36, 0.05, 0.7),
@@ -221,5 +155,89 @@ export function secCam(position = [0, 0], o = {}) {
   } else secCams.push({ g, led, ph: R(0, 1) });
 
   ob(x, z, 0.25);
+  return g;
+}
+
+export function buildGate(x, z) {
+  const STEEL = 0xC5CCD1, DARK = 0x5D6A73, RED = 0xE0392B, YELLOW = 0xF2B705, BLACK = 0x1B1B1B;
+  const g = {};
+
+  // ---- Ground: hazard strip on both approaches (stacked at different heights to avoid z-fighting)
+  for (const dz of [-0.9, 2.1]) {
+    box(6.4, 0.02, 0.5, BLACK, x, 0.01, z + dz);
+    box(6.2, 0.03, 0.3, YELLOW, x, 0.015, z + dz);
+  }
+
+  // ---- Pillars: base plate, shaft, hazard band, cap
+  for (const sx of [-2.6, 2.6]) {
+    box(0.7, 0.12, 0.7, DARK, x + sx, 0.06, z);
+    box(0.36, 4.2, 0.36, STEEL, x + sx, 2.1, z);
+    box(0.4, 0.45, 0.4, YELLOW, x + sx, 0.45, z);
+    box(0.41, 0.08, 0.41, BLACK, x + sx, 0.24, z);
+    box(0.41, 0.08, 0.41, BLACK, x + sx, 0.66, z);
+    box(0.5, 0.1, 0.5, DARK, x + sx, 4.25, z);
+  }
+
+  // ---- Header: sign board, trim, top beam
+  box(6.2, 1.25, 0.3, 0xFFFFFF, x, 3.55, z);
+  box(6.5, 0.16, 0.5, DARK, x, 4.25, z);
+  box(5.2, 0.08, 0.34, RED, x, 2.86, z);
+  box(6.2, 0.06, 0.34, DARK, x, 2.93, z);        // under-trim
+  box(6.2, 0.06, 0.34, DARK, x, 4.17, z);               // top trim
+
+  // Rooftop camera + warning lamps
+  box(0.34, 0.22, 0.46, BLACK, x, 4.45, z);
+  box(0.12, 0.12, 0.1, 0x66CCFF, x, 4.45, z + 0.27);   // lens
+  for (const sx of [-2.6, 2.6]) {
+    cyl(0.12, 0.12, 0.2, RED, x + sx, 4.4, z);
+  }
+
+  // Signboard faces (front/back)
+  for (const s of [1, -1]) {
+    const p = new THREE.Mesh(
+      new THREE.PlaneGeometry(5.9, 1.2),
+      new THREE.MeshBasicMaterial({ map: gateSignTexture() })
+    );
+    p.position.set(x, 3.55, z + s * 0.16);
+    if (s < 0) p.rotation.y = Math.PI;
+    sceneSpr.add(p);
+  }
+
+  // ---- Reader posts (collision stays the same as before)
+  for (const sx of [-1.5, 1.5]) {
+    box(0.5, 0.08, 1.5, DARK, x + sx, 0.04, z + 0.9);          // base
+    box(0.34, 1.05, 1.3, 0xE4E8EB, x + sx, 0.6, z + 0.9);      // body
+    box(0.36, 0.06, 0.46, RED, x + sx, 1.13, z + 1.3);          // red cap
+    box(0.3, 0.04, 1.34, STEEL, x + sx, 1.14, z + 0.9);         // top plate
+    box(0.2, 0.2, 0.32, BLACK, x + sx, 1.0, z + 1.3);           // display
+    box(0.06, 0.06, 0.06, 0xFF3B30, x + sx, 1.0, z + 1.47);     // status LED
+    box(0.2, 0.03, 0.14, BLACK, x + sx, 0.85, z + 1.3);         // card slot
+    for (const dz of [0.35, 0.7, 1.1, 1.45]) ob(x + sx, z + dz, 0.19);
+  }
+  for (const sx of [-2.6, 2.6]) ob(x + sx, z, 0.26);
+
+  // ---- Laser barrier between the readers (kept in return value so it can pulse)
+  const laser = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.14), new THREE.MeshBasicMaterial({
+    color: 0xFF3B30,
+    transparent: true,
+    opacity: 0.45,
+    side: THREE.DoubleSide,
+    depthWrite: false
+  }));
+  laser.position.set(x, 0.95, z + 1.0);
+  sceneSpr.add(laser);
+  g.laser = laser;
+
+  // ---- Prohibition sign on a pole (with base and cap)
+  cyl(0.18, 0.18, 0.08, DARK, x - 4.2, 0, z + 0.3);
+  cyl(0.06, 0.06, 2.2, 0x8E9399, x - 4.2, 0, z + 0.3);
+  cyl(0.09, 0.09, 0.06, DARK, x - 4.2, 2.2, z + 0.3);
+  const d = new THREE.Mesh(
+    new THREE.CircleGeometry(0.62, 40),
+    new THREE.MeshBasicMaterial({ map: noHumanTexture(), side: THREE.DoubleSide })
+  );
+  d.position.set(x - 4.2, 2.4, z + 0.38);
+  sceneSpr.add(d);
+
   return g;
 }
