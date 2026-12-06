@@ -118,7 +118,7 @@ export function buildSwingSet(position = [0, 0], o = {}) {
   const seatGeo  = new THREE.BoxGeometry(0.64, 0.07, 0.28);
   const hangerGeo = new THREE.BoxGeometry(0.08, 0.08, 0.08);
   const chainMat = mat(chainColor);
-  const seatMat  = mat(seatColor);
+  const seatMat = mat(seatColor);
 
   const pivots = [];
   seatOffsets.forEach((sx, i) => {

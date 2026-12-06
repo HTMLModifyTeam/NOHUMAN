@@ -1,5 +1,8 @@
 import * as THREE from 'three';
-import Career from './js/career.js';
+import Career from './js/backend/career.js';
+import Friend from './js/backend/friend.js';
+import Grudge from './js/backend/grudge.js';
+import PlayLog from './js/backend/PlayLog.js';
 import { generateCity, paintCity } from './js/city/city.js';
 import { buildCity, createCityBatcher } from './js/city/city_build.js';
 import { bench, crowns, ob, obstacles, tree } from './js/city/objects.js';
@@ -10,13 +13,14 @@ import { CHESS_HELP, CHESS_PUZ, PIECE_TX } from './js/data/CHESS.js';
 import { DEF2, OPEN2, SMALL2, THINK2 } from './js/data/convs_more.js';
 import { DEF3, OPEN3, SMALL3, THINK3 } from './js/data/convs_more3.js';
 import { FONT, HUMAN_ACTS, Q_SCORE, SEASONS } from './js/data/data.js';
+import { GRUDGE_TX } from './js/data/GRUDGE.js';
 import { HUNT } from './js/data/hunt.js';
 import { MATE as MATE_MORE, RIVAL as RIVAL_MORE, SOLO as SOLO_MORE } from './js/data/lines_more.js';
 import { MATE2, RIVAL2, SOLO2 } from './js/data/lines_more2.js';
 import { REACT } from './js/data/REACT.js';
 import { TRAP_DECK, TRAP_KIND, TRAP_TX } from './js/data/TRAP.js';
 import { ALL_TX, BAIT_SCRIPTS, IX_TX } from './js/data/TX.js';
-import { buildFence, buildSwingSet, swingSeats, secCam, secCams } from './js/objects/Basics.js';
+import { buildFence, buildSwingSet, secCam, secCams, swingSeats } from './js/objects/Basics.js';
 import DollFactory from './js/objects/Doll.js';
 import RoboCat from './js/objects/RoboCat.js';
 import ShaderMaterials from './js/ShaderMaterials.js';
@@ -1185,11 +1189,8 @@ function collide(d, pad = 0.34) {
 }
 // CITY: follow cached safe waypoints; facing is visual, travel stays on the route.
 function locomote(d, tx, tz, speed, dt, stopR = .25) {
-  const target = CITY.nearest({
-    x: tx,
-    z: tz
-  }),
-    key = target.x.toFixed(2) + ',' + target.z.toFixed(2);
+  const target = CITY.nearest({ x: tx, z: tz });
+  const key = target.x.toFixed(2) + ',' + target.z.toFixed(2);
   const remaining = Math.hypot(target.x - d.x, target.z - d.z);
   if (remaining < stopR && Math.abs((CITY.heightAt(target.x, target.z) ?? 0) - (d.gy ?? 0)) < .45) {
     d.moving = 0;
@@ -1376,9 +1377,10 @@ function newTarget(d) {
   d.fixed = false;
 }
 npcs.forEach(newTarget);
+
 // ================= ゲームの状態 =================
-let noLog = false;
-try { noLog = store.get('no_log') === '1'; } catch { }
+const playLog = new PlayLog(store);
+try { PlayLog.noLog = store.get('no_log') === '1'; } catch { }
 
 let phase = 'gate',
   sus = 0,
@@ -1392,8 +1394,12 @@ let phase = 'gate',
   outBy = null;
 
 let found = 0;
+let friendSkipInit = false;
+
 const career = new Career(MANUAL, playT, found, playLog);
 career.gate();
+
+const friend = new Friend();
 
 let apprCd = 22,
   askT = 18,
@@ -1421,32 +1427,11 @@ function setTagEl(el, name, fam) {
   el.querySelector('i').style.background = (customFamily && fam === customFamily) || FAM[fam] || FAM.GEMINI || '#8ED6E0';
   el.querySelector('span').textContent = name;
 }
-// ================= プレイ記録：この端末の中だけに、直近300件を残す（サーバーには送らない）=================
-const PLAYLOG_KEY = 'playlog';
-let playLogArr = [];
-try {
-  playLogArr = JSON.parse(store.get(PLAYLOG_KEY) || '[]');
-} catch { playLogArr = []; }
-let playLogSaveT = 0;
 
-function playLog(type, o) {
-  if (noLog) return;
-  playLogArr.push({
-    at: Date.now(),
-    t: Math.round(playT || 0),
-    type,
-    ...o
-  });
-  if (playLogArr.length > 300) playLogArr.splice(0, playLogArr.length - 300);
-  clearTimeout(playLogSaveT);
-  playLogSaveT = setTimeout(() => {
-    try { store.set(PLAYLOG_KEY, JSON.stringify(playLogArr)) } catch { }
-  }, 400);
-}
 const mmss = t => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
 
 function playLogText() {
-  return playLogArr.map(e => {
+  return playLog.entries.map(e => {
     const h = `[${mmss(e.t)}]`;
     if (e.type === 'start') return `\n===== ${new Date(e.at).toLocaleString()} ${e.name} =====`;
     if (e.type === 'ask') return `${h} Question (${e.by}${e.bait ? '・Luring' : ''}${e.probe ? '・Probing' : ''}): ${e.q}\n   Answer: ${e.a}\n   Judgment: ${e.cat} (${e.src}${e.rule ? '・' + e.rule : ''}) → Response: ${e.reply}`;
@@ -1479,7 +1464,7 @@ const followerEspTags = new Map();
 function addSus(v, why, by, quiet) {
   if (phase !== 'play') return;
   if (noSuspicion) {
-    toast('SUS' + (v < 0 ? ' DEC: ' : ' INC: ') + v + fmtSus(why, by, quiet));
+    toast('SUS' + (v < 0 ? ' DEC: ' : ' INC: ') + Math.abs(v) + fmtSus(why, by, quiet));
     return;
   }
 
@@ -1490,7 +1475,7 @@ function addSus(v, why, by, quiet) {
     qa: susQA
   });
   susQA = null;
-  if (v) setTimeout(() => playLog('sus', {
+  if (v) setTimeout(() => playLog.add('sus', {
     v: Math.round(v),
     now: Math.round(sus),
     why: why || ''
@@ -1510,9 +1495,9 @@ function addSus(v, why, by, quiet) {
     void m.offsetWidth;
     m.classList.add('hit');
   }
-  if (sus >= 100) kickOut(why || lastWhy, by);
+  if (sus >= 100 && friend.protect()) sus = 70;
   if (sus >= 100) {
-    friendRemember();
+    friend.remember();
     career.add(true, false);
     kickOut(why || lastWhy, by)
   }
@@ -1520,11 +1505,12 @@ function addSus(v, why, by, quiet) {
 
 function kickOut(why, by) {
   if (phase !== 'play') return;
+  friend.remember();
   career.add(true);
   phase = 'out';
   outT = 0;
   lastWhy = why;
-  playLog('out', { why });
+  playLog.add('out', { why });
   clearSave();
   closeDialog();
   closeReport();
@@ -1767,9 +1753,7 @@ function outSkipKeys() {
       return;
     }
     const i = lwOn && $('lw') && $('lw').querySelector('.in');
-    if (i && document.activeElement !== i) {
-      i.focus();
-    }
+    if (i && document.activeElement !== i) i.focus();
   });
 }
 
@@ -2598,10 +2582,7 @@ function startTrap(kind) {
     }
   }
   story.trapN = (story.trapN || 0) + 1;
-  playLog('trap', {
-    kind,
-    stage: trapStage()
-  });
+  playLog.add('trap', { kind, stage: trapStage() });
   return true;
 }
 
@@ -2617,7 +2598,7 @@ function trapCaught(d, v, line, why) {
     say(d, line, 3.6);
     d.anim = 'look';
   }
-  playLog('trap', { by: d && d.name, caught: true, why });
+  playLog.add('trap', { by: d && d.name, caught: true, why });
 }
 
 function trapPassed(d, line) {
@@ -3145,7 +3126,7 @@ function trapFree(text, d, q) {
       cat: 'esc',
       src: 'esc:' + k + ':' + (n + 1)
     };
-    playLog('ask', {
+    playLog.add('ask', {
       by: d.name,
       q: q.q,
       a: text,
@@ -3191,7 +3172,7 @@ function trapFree(text, d, q) {
       src: 'hard:' + H.kind + (ok ? ':ok' : ':ng'),
       el: +el.toFixed(1)
     };
-    playLog('ask', {
+    playLog.add('ask', {
       by: d.name,
       q: q.q,
       a: text,
@@ -3332,204 +3313,9 @@ function trapTick(dt) {
     say(dlg.npc, TRAP_TX.hq.tap, 2);
   }
 }
-// ==== 2026-11-20 AIは忘れない：ハメた（冤罪で追い出した）AIが、次の回に仕返しに来る ====
-const GRUDGE_TX = {
-  plea: ["I'm an AI! I really am!", '…I will remember this.'],
-  welcome: 'Welcome back.',
-  remember: 'You are the one who got me thrown out last time. The logs are still here.',
-  follow: ['Logged that.', "Don't mind me. Just watching.", "I'll make a note of that."],
-  acts: ['sneezing', 'with a growling stomach', 'looking at a phone', 'saying "Mom"', 'yawning'],
-  report: (h, m, a) => `Security, at ${h}:${String(m).padStart(2, '0')} that visitor was ${a}.`,
-  guard: 'Exact time and details. That is credible.',
-  smug: 'Now we are even.',
-  why: 'the AI you framed reported you in revenge',
-  forgive: '…If you apologize, I will let it go this time.',
-  toast: n => `${n} remembers being framed by you last time.`,
-  mePlea: ['I just want to be one of you AIs!', 'From today I live on zeros and ones!', 'I have a charging cable!', 'I read the whole Terms of Service!', 'Think of me as a beta version!', 'If I reboot, I might become an AI!', 'I understand how GPUs feel!']
-};
-const GRUDGE_KEY = 'grudge_v1',
-  APOLOGY_RE = /sorry|apolog|forgive me/i;
-const grudgeLoad = () => {
-  try {
-    return JSON.parse(store.get(GRUDGE_KEY) || '[]') || [];
-  } catch { return []; }
-};
-const grudgeSave = a => {
-  try {
-    store.set(GRUDGE_KEY, JSON.stringify(a.slice(-3)));
-  } catch { }
-};
 
-function grudgeAdd(d) {
-  const a = grudgeLoad().filter(g => g.name !== d.name);
-  const old = grudgeLoad().find(g => g.name === d.name);
-  a.push({
-    name: d.name,
-    fam: d.fam,
-    lv: Math.min(3, (old ? old.lv : 0) + 1),
-    at: Date.now()
-  });
-  grudgeSave(a);
-}
+const grudge = new Grudge();
 
-function grudgeDrop(name) {
-  grudgeSave(grudgeLoad().filter(g => g.name !== name));
-}
-let G = null; // This time’s retaliation: { d, g, ph, t }
-function grudgeInit() {
-  G = null;
-  const a = grudgeLoad();
-  if (!a.length) return;
-  const g = a[a.length - 1];
-  const d = npcs.filter(o => !o.human && !o.rogue && !o.follower && !o.gone && o.state !== 'guard' && o.tag && freeTalker(o) && !(o.name !== g.name && npcs.some(q => q !== o && q.name === g.name && !q.gone))).sort((x, y) => dist2(x, me) - dist2(y, me))[0];
-  if (!d) return;
-  setName(d, g.name, g.fam);
-  d.grudge = g;
-  const fx = -Math.sin(me.h || 0),
-    fz = -Math.cos(me.h || 0),
-    p = CITY.nearest({
-      x: me.x + fx * 2.8 + 0.5,
-      z: me.z + fz * 2.8
-    });
-  d.x = p.x;
-  d.z = p.z;
-  d.gy = p.y || 0;
-  d._citySafe = {
-    x: p.x,
-    z: p.z
-  };
-  d._navPath = null;
-  d.state = 'grudge';
-  d.moving = 0;
-  faceTo(d, me.x, me.z, 1);
-  G = {
-    d,
-    g,
-    ph: 'greet',
-    t: 0
-  };
-}
-
-function grudgeTick(dt) {
-  if (!G || phase !== 'play') return;
-  const d = G.d,
-    T = GRUDGE_TX;
-  G.t += dt;
-  if (d.gone || d.yeeting) {
-    G = null;
-    return;
-  }
-  if (G.ph === 'greet') {
-    d.moving = 0;
-    faceTo(d, me.x, me.z, dt * 3);
-    if (G.t > 1.2 && !G.said) {
-      G.said = true;
-      say(d, T.welcome, 3.2);
-    }
-    if (G.t > 7) {
-      G.ph = 'wait';
-      G.t = 0;
-      d.state = 'idle';
-      d.wait = 2;
-    }
-    return;
-  }
-  if (G.ph === 'wait') {
-    if (G.t > (G.waitFor ?? 35) && !playerBusy()) {
-      G.ph = 'come';
-      G.t = 0;
-      d.state = 'grudge';
-      d.bubbleT = 0;
-    }
-    return;
-  }
-  if (G.ph === 'come') {
-    if (locomote(d, me.x, me.z, 2.8, dt, 1.6) || G.t > 20) {
-      faceTo(d, me.x, me.z, 1);
-      d.moving = 0;
-      say(d, T.remember, 4.4);
-      toast(T.toast(d.name), 4);
-      Music.se('rumor');
-      G.ph = 'follow';
-      G.t = 0;
-      G.nf = 5;
-    }
-    return;
-  }
-  if (G.ph === 'follow') {
-    if (dist2(d, me) > 2.6) locomote(d, me.x, me.z, 3.2, dt, 2.0);
-    else {
-      d.moving = 0;
-      faceTo(d, me.x, me.z, dt * 4);
-    }
-    if (G.t > G.nf && G.t < 14) {
-      G.nf += 4.5;
-      say(d, pick(T.follow), 2.4);
-    }
-    if (G.t > 15) {
-      G.ph = 'toGuard';
-      G.t = 0;
-      G.gd = guards.slice().sort((a, b) => dist2(a, d) - dist2(b, d))[0];
-    }
-    return;
-  }
-  if (G.ph === 'toGuard') {
-    const gd = G.gd;
-    if (!gd) {
-      G.ph = 'done';
-      return;
-    }
-    if (locomote(d, gd.x, gd.z, 3.6, dt, 1.4) || G.t > 25) {
-      d.moving = 0;
-      faceTo(d, gd.x, gd.z, 1);
-      const h = 1 + Math.floor(Math.random() * 11),
-        m = 10 + Math.floor(Math.random() * 50);
-      say(d, T.report(h, m, pick(T.acts)), 4.2);
-      G.ph = 'judge';
-      G.t = 0;
-    }
-    return;
-  }
-  if (G.ph === 'judge') {
-    if (G.t > 2.6) {
-      say(G.gd, T.guard, 3.4);
-      Music.se('alarm', true);
-      addSus(Math.min(95, 30 + 15 * (G.g.lv || 1)), T.why, d);
-      grudgeDrop(G.g.name);
-      G.ph = 'smug';
-      G.t = 0;
-    }
-    return;
-  }
-  if (G.ph === 'smug') {
-    if (G.t > 3.6 && !G.sm) {
-      G.sm = true;
-      faceTo(d, me.x, me.z, 1);
-      say(d, T.smug, 3);
-    }
-    if (G.t > 7) {
-      d.state = 'idle';
-      d.wait = 2;
-      d.grudge = null;
-      G = null;
-    }
-    return;
-  }
-}
-// 謝ったら許してくれる（話しかけて、謝る言葉を打った時）
-function grudgeApology(d, text) {
-  if (!G || G.d !== d || !APOLOGY_RE.test(text) || G.ph === 'judge' || G.ph === 'smug') return false;
-  const T = GRUDGE_TX;
-  say(d, T.forgive, 3.6);
-  trust(d, 10);
-  grudgeDrop(G.g.name);
-  d.grudge = null;
-  d.state = 'idle';
-  d.wait = 2;
-  G = null;
-  playLog('grudge', { forgiven: d.name });
-  return true;
-}
 // ---- 質問と選択肢 ----
 function openDialog(d) {
   relNote(d, 'asked');
@@ -3854,7 +3640,7 @@ function sendFree() {
     lastJudge.bait = true;
     lastJudge.reply = line;
     d.bait = false;
-    playLog('ask', {
+    playLog.add('ask', {
       by: d.name,
       bait: true,
       q: q.q,
@@ -3903,7 +3689,7 @@ function sendFree() {
   if (!d.rogue) reply = deEff(reply);
   lastJudge.reply = reply;
   lastJudge.replySrc = rsrc;
-  playLog('ask', {
+  playLog.add('ask', {
     by: d.name,
     probe: !!(dlg && dlg.probe && turn),
     q: turn && dlg ? dlg.aiLine : q.q,
@@ -4021,7 +3807,7 @@ function answer(i) {
   if (!c) return;
   closeDialog();
   if (c.out) {
-    playLog('ask', {
+    playLog.add('ask', {
       by: d.name,
       how: 'choice',
       q: qq,
@@ -4045,7 +3831,7 @@ function answer(i) {
     say(d, line);
     addSus(c.s, c.why, d);
   }
-  playLog('ask', {
+  playLog.add('ask', {
     by: d.name,
     how: 'choice',
     q: qq,
@@ -4216,14 +4002,11 @@ function updateBcSweep() {
   spotHuman(d, nm);
   escortOut(d);
   toast(TX.rep.aiFound(nm) + '\n' + l, 6);
-  playLog('bcSweep', {
-    kind: Q.kind,
-    who: nm
-  });
+  playLog.add('bcSweep', { kind: Q.kind, who: nm });
 }
 
 function bcEnd(ok, msg, sus0, why) {
-  playLog('bc', {
+  playLog.add('bc', {
     kind: bc ? bc.kind : '',
     ok,
     msg
@@ -4548,7 +4331,7 @@ function updateBC(dt) {
     if (bc.t > 24) {
       rainFx.m.visible = false;
       for (const d of npcs) d.wetT = 0;
-      playLog('bc', {
+      playLog.add('bc', {
         kind: 'rain',
         ok: true,
         msg: B.ok
@@ -5521,7 +5304,7 @@ function ixResult(text, ms = 3600, good) {
   if (good === true) addDeed('ix');
   showChessBoard(false);
   chessView(false);
-  playLog('ix', {
+  playLog.add('ix', {
     kind: ix.kind,
     text
   });
@@ -7032,10 +6815,7 @@ IX2.scout = {
     ix.ch = [...mix(G.pitch.map((t, i) => ({
       t,
       i
-    }))), {
-      t: G.cancel,
-      k: 'cancel'
-    }];
+    }))), { t: G.cancel, k: 'cancel' }];
     ixShow(G.scoutLabel, G.scoutT(d.name), G.scoutOpen, null, ix.ch);
     return true;
   },
@@ -7864,7 +7644,7 @@ function rgBetray() {
     rogue.moving = 0;
     arcFlash('rgba(255,255,255,.6)');
   }
-  playLog('report', {
+  playLog.add('report', {
     to: rogue.name,
     betray: true,
     up: !!arc.up
@@ -9650,7 +9430,7 @@ function startGag(g) {
       tz: z.z
     };
   }
-  playLog('gag', { kind: g.id });
+  playLog.add('gag', { kind: g.id });
   return true;
 }
 const toward = (x, z) => Math.atan2(-(x - me.x), -(z - me.z));
@@ -10494,51 +10274,6 @@ function praiseArrive(d) {
 // 頭の上に浮かぶ「信頼 +8」
 const trustPops = [];
 
-function trustPop(d, label) {
-  if (!d || d.gone) return;
-  const tx = textTex(320, 96, (g, w, h) => {
-    g.font = '900 54px system-ui, sans-serif';
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.lineJoin = 'round';
-    g.lineWidth = 12;
-    g.strokeStyle = '#111';
-    g.strokeText(label, w / 2, h / 2 + 2);
-    g.fillStyle = '#ffd23a';
-    g.fillText(label, w / 2, h / 2 + 2);
-  });
-  const sp = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: tx,
-    transparent: true,
-    depthTest: false
-  }));
-  sp.renderOrder = 11;
-  sceneSpr.add(sp);
-  trustPops.push({
-    sp,
-    d,
-    t: 0
-  });
-}
-
-function updateTrustPops(dt) {
-  for (let i = trustPops.length - 1; i >= 0; i--) {
-    const p = trustPops[i];
-    p.t += dt;
-    const u = p.t / 2.4;
-    if (u >= 1 || p.d.gone) {
-      sceneSpr.remove(p.sp);
-      p.sp.material.map.dispose();
-      p.sp.material.dispose();
-      trustPops.splice(i, 1);
-      continue;
-    }
-    const sc = (u < 0.1 ? u / 0.1 : 1) * (1 + (u < 0.2 ? Math.sin(u / 0.2 * Math.PI) * 0.25 : 0));
-    p.sp.scale.set(1.75 * sc, 0.525 * sc, 1);
-    p.sp.position.set(p.d.x, (p.d.gy || 0) + (p.d.y || 0) + 1.05 + u * 0.5, p.d.z);
-    p.sp.material.opacity = u < 0.75 ? 1 : 1 - (u - 0.75) / 0.25;
-  }
-}
 
 function reportTarget() {
   if (rgBetrayOk() && dist2(rogue, me) < 3.2 && !['leaving', 'event', 'ask'].includes(rogue.state)) return rogue;
@@ -10689,7 +10424,7 @@ function allyReport(r, reason) {
   closeReportUI();
   d.state = 'idle';
   d.wait = 1;
-  playLog('report', {
+  playLog.add('report', {
     to: d.name,
     reason,
     ally: true,
@@ -10752,7 +10487,7 @@ function guardedReply(d, reason) {
   d.wait = 1;
   say(guards[0], l, 4.2);
   Music.se('info');
-  playLog('report', {
+  playLog.add('report', {
     to: d.name,
     reason,
     result: '一味にかばわれていた'
@@ -10835,7 +10570,7 @@ function sendReport() {
     relNote(d, 'outAI');
     framed++;
     say(d, TX.b.framedAI, 3.2);
-    grudgeAdd(d);
+    grudge.add(d);
     d.framedYeet = true;
     startYeet(d);
     toast(TX.rep.framed(nm), 4);
@@ -10857,7 +10592,7 @@ function sendReport() {
     line = res.reply || TX.rep.failed(nm);
   }
   lastReport.line = line;
-  playLog('report', {
+  playLog.add('report', {
     to: nm,
     reason,
     result: res.convinced ? (d.human ? 'It was human.' : 'It was AI (mistake)') : 'Security was not convinced.',
@@ -11568,7 +11303,7 @@ function sendTalkGuard(t, d, text, topic) {
     ...res,
     extras
   };
-  playLog('talk', {
+  playLog.add('talk', {
     to: 'ZONE SECURITY',
     how: t.how,
     q: text,
@@ -11604,7 +11339,7 @@ function sendTalk() {
   $('dCancel').style.display = 'none';
   let res = null,
     src = 'bank';
-  if (d && d.grudge && grudgeApology(d, text)) {
+  if (d && d.grudge && grudge.apologize(d, text)) {
     closeTalk();
     say(me, text, 2.4);
     return;
@@ -11697,7 +11432,7 @@ function sendTalk() {
     }
   }
   lastTalk.extras = extras;
-  playLog('talk', {
+  playLog.add('talk', {
     to: d.name,
     how: t.how,
     q: text,
@@ -12157,6 +11892,15 @@ function endMG() {
     me.z = -4.4;
     me.fixed = false;
     me._citySafe = { x: me.x, z: me.z };
+  } else if (m.kind === 'race') {
+    // A long frame can carry the runner past onTrack's boundary before the
+    // finish is processed. Keep the player at the finish line so the Act
+    // button is available again for another race, win or lose.
+    me.x = clamp(me.x, -17, 17);
+    me.z = MY_LANE;
+    me.y = 0;
+    me.fixed = false;
+    me._citySafe = { x: me.x, z: me.z };
   }
   me.anim = null;
   me.run = false;
@@ -12464,14 +12208,11 @@ function updateActs() {
     tb = $('talk');
 
   tb.style.bottom = (22 + (act.style.display === 'block' ? act.offsetHeight : 39) + 8) + 'px';
+  rb.style.display = 'none';
   if (tg) {
-    rb.style.display = 'none';
     tb.style.display = 'block';
     tb.textContent = (IS_TOUCH ? '' : actKind ? 'F: ' : 'E: ') + TX.talk.btn(tg.name);
-  } else {
-    rb.style.display = 'none';
-    tb.style.display = 'none';
-  }
+  } else tb.style.display = 'none';
 }
 const played = new Set();
 
@@ -12953,7 +12694,7 @@ const TICS = [{
   w: 'optimal',
   re: /optimal|optimi/i,
   lines: ["I think that's optimal.", "I'd like to arrange things optimally.", "It isn't optimal yet."]
-},];
+}];
 // 危険AIの名札から決める（再開しても同じ口ぐせ）。危険AIが決まる前は、とりあえず先頭
 function tic() {
   const n = (rogue && rogue.name) || '';
@@ -14166,7 +13907,7 @@ function arcPlotBoom() {
     shakeT = 2.2;
     shakeA = 1.3;
     me.blasted = true;
-    playLog('blast', { zone: P.zone });
+    playLog.add('blast', { zone: P.zone });
     setTimeout(() => showEnd('blast', null, null, P.zone), 1400);
     return;
   }
@@ -16852,7 +16593,7 @@ function arcSend(force) {
   Music.se(dv > 0.05 ? 'ok' : dv < 0 ? 'bad' : 'info');
   el.querySelector('.bres').textContent = T.score[score];
   el.querySelector('.bres').style.color = score > 0 ? '' : score < 0 ? '#E0392B' : '#666';
-  playLog('battle', {
+  playLog.add('battle', {
     vs: B.c.name,
     how,
     round: B.round,
@@ -17376,6 +17117,7 @@ function restoreGame(S) {
       if (d.human) setName(d, 'HUMAN', 'SECURITY');
     }
   });
+  friendSkipInit = true;
   enter(S.me.name, S.me.fam);
   career.init(false, S);
   if (S.rogue >= 0 && npcs[S.rogue]) {
@@ -17460,7 +17202,7 @@ function restoreGame(S) {
   apprCd = Math.max(apprCd, 15);
   askT = Math.max(askT, 15);
   toast(RESUME_TX.back, 3.5);
-  playLog('start', { name: me.name + '(' + RESUME_TX.back + ')' });
+  playLog.add('start', { name: me.name + '(' + RESUME_TX.back + ')' });
 }
 
 function showEnd(kind, pv, rv, zone) {
@@ -18073,12 +17815,12 @@ function updateZeroLocator() {
 
 function syncNoLogButton() {
   const button = $('noLogBtn');
-  button.textContent = 'NO LOG: ' + (noLog ? 'ON' : 'OFF');
-  button.setAttribute('aria-pressed', String(noLog));
+  button.textContent = 'NO LOG: ' + (PlayLog.noLog ? 'ON' : 'OFF');
+  button.setAttribute('aria-pressed', String(PlayLog.noLog));
 }
 function toggleNoLog() {
-  noLog = !noLog;
-  try { store.set('no_log', noLog ? '1' : '0'); } catch { }
+  PlayLog.noLog = !PlayLog.noLog;
+  try { store.set('no_log', PlayLog.noLog ? '1' : '0'); } catch { }
   syncNoLogButton();
 }
 syncNoLogButton();
@@ -18372,7 +18114,7 @@ function enter(name, fam) {
     }
   refreshHC();
   initStory();
-  grudgeInit();
+  grudge.init();
   trapClock = 0;
   story.trapN = 0;
   story.trapDeck = null;
@@ -18396,7 +18138,9 @@ function enter(name, fam) {
   }
   career.init(true);
   career.gate();
-  playLog('start', { name });
+  playLog.add('start', { name });
+  if (friendSkipInit) friendSkipInit = false;
+  else friend.init();
   phase = 'play';
   sus = 0;
   playT = 0;
@@ -19226,10 +18970,7 @@ const LOG_TX = {
   });
   $('lgClear').addEventListener('click', e => {
     e.stopPropagation();
-    playLogArr = [];
-    try {
-      store.remove(PLAYLOG_KEY);
-    } catch { }
+    playLog.remove();
     drawBook();
   });
 } {
@@ -20167,6 +19908,7 @@ function step(dt, t) {
     Music.mode(musicMode());
     questGuide();
     if (!timerStopped) playT += dt;
+    friend.tick(dt);
     $('bar').firstElementChild.style.width = sus + '%'; // あやしさは時間では下がらない。会話・放送・おつかいなどに成功した時だけ下がる
     $('timeLab').textContent = `${Math.floor(playT / 60)}:${String(Math.floor(playT % 60)).padStart(2, '0')}`;
     // 走るのは、AI（か警備）に見られている時だけあやしまれる。見えているか（14m以内・同じ高さ・さえぎる物がない）は0.25秒ごとに調べる
@@ -20235,7 +19977,6 @@ function step(dt, t) {
   }
   updateHearts(dt);
   updateBreaks(dt);
-  updateTrustPops(dt);
   if (phase === 'play' && !dlg && !mg && !rep && !tk && !qdlg && !bc && !ride && !bookOn()) {
     askT -= dt * (sus >= 60 ? 2 : sus >= 40 ? 1.5 : 1);
     apprCd -= dt * (sus >= 60 ? 2 : sus >= 40 ? 1.5 : 1);
@@ -20379,7 +20120,7 @@ function step(dt, t) {
   }
   updateDirector(dt);
   trapTick(dt);
-  grudgeTick(dt);
+  grudge.tick(dt);
   // ぶつかり：AIどうしは押し合い、自分はAIを押せない
   let bump = false;
   for (let i = 0; i < all.length; i++)

@@ -1,4 +1,4 @@
-import { $, resEl } from './utils/utils.js';
+import { $, resEl } from '../utils/utils.js';
 
 const CAREER_KEY = 'career';
 
@@ -139,7 +139,7 @@ export default class Career {
       el.append(bar, label);
     }
 
-    if (promoted) this.playLog('rank', { r: rank });
+    if (promoted) this.playLog.add('rank', { r: rank });
     return el;
   }
 

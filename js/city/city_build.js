@@ -38,8 +38,6 @@ const cellCenter = i => [i % GRID * TILE - HALF_SPAN + 1, Math.floor(i / GRID) *
 
 export function buildCity(city, H) {
   const originalChildren = new Set(sceneGeo.children);
-  const C = COLORS;
-  const B = box;
   const jets = [];
   const flickers = [];
   const lod = [];
@@ -113,7 +111,7 @@ export function buildCity(city, H) {
 
     placed.push({ x, y, z, hw, hh, key });
 
-    const frame = B(w + SIGN_FRAME, w * SIGN_ASPECT + SIGN_FRAME, SIGN_THICKNESS, warning ? C.red : C.dark, x, y, z, [0, ry, 0]);
+    const frame = box(w + SIGN_FRAME, w * SIGN_ASPECT + SIGN_FRAME, SIGN_THICKNESS, warning ? COLORS.red : COLORS.dark, x, y, z, [0, ry, 0]);
     frame.userData.cityLive = true;
 
     const boards = [1, -1].map(side => H.board(boardTexture(lines), x + Math.sin(ry) * .07 * side, z + Math.cos(ry) * .07 * side, ry + (side < 0 ? Math.PI : 0), y, w));
@@ -147,11 +145,11 @@ export function buildCity(city, H) {
 
       const x = i % GRID * TILE - HALF_SPAN + w;
       const z = Math.floor(i / GRID) * TILE - HALF_SPAN + d;
-      B(w * TILE, t.h, d * TILE, C.floor, x, t.h / 2, z);
+      box(w * TILE, t.h, d * TILE, COLORS.floor, x, t.h / 2, z);
 
       if (harbor) {
-        for (let y = .4; y < t.h; y += 1.6) B(w * TILE + .03, .08, d * TILE + .03, C.dark, x, y, z);
-        for (let a = -w + .5; a < w; a += 1) B(.08, t.h - .15, .07, C.grey, x + a, t.h / 2, z + d + .02);
+        for (let y = .4; y < t.h; y += 1.6) box(w * TILE + .03, .08, d * TILE + .03, COLORS.dark, x, y, z);
+        for (let a = -w + .5; a < w; a += 1) box(.08, t.h - .15, .07, COLORS.grey, x + a, t.h / 2, z + d + .02);
       }
     }
   };
@@ -180,8 +178,8 @@ export function buildCity(city, H) {
   };
 
   const buildStairs = () => {
-    const stepMaterial = mat(C.white);
-    const wedgeMaterial = new THREE.MeshBasicMaterial({ color: C.white, side: THREE.DoubleSide });
+    const stepMaterial = mat(COLORS.white);
+    const wedgeMaterial = new THREE.MeshBasicMaterial({ color: COLORS.white, side: THREE.DoubleSide });
     for (const run of city.stairs) {
       const near = new THREE.Group();
       const far = new THREE.Group();
@@ -237,9 +235,9 @@ export function buildCity(city, H) {
         const slope = Math.atan2(b - a, TILE);
 
         for (const r of [.5, 1.05])
-          B(dx ? .055 : length, .065, dx ? length : .055, C.dark, ex, mid + r, ez, dx ? [-slope, 0, 0] : [0, 0, slope]);
+          box(dx ? .055 : length, .065, dx ? length : .055, COLORS.dark, ex, mid + r, ez, dx ? [-slope, 0, 0] : [0, 0, slope]);
         for (const [px, pz, py] of [[ax, az, a], [bx, bz, b]])
-          B(.07, 1.1, .07, C.dark, px, py + .55, pz);
+          box(.07, 1.1, .07, COLORS.dark, px, py + .55, pz);
       }
     }
   };
@@ -254,7 +252,7 @@ export function buildCity(city, H) {
       for (const [dx, dz] of NEIGHBORS) {
         const n = tileAtCell(col + dx, row + dz);
         if (!n || n.type !== 'blocked' || n.zone !== 'street' || n.prop) continue;
-        B(dx ? .18 : TILE, .35, dx ? TILE : .18, C.grey, x + dx, .175, z + dz);
+        box(dx ? .18 : TILE, .35, dx ? TILE : .18, COLORS.grey, x + dx, .175, z + dz);
       }
     }
   };
@@ -263,11 +261,11 @@ export function buildCity(city, H) {
     for (let a = -EDGE; a <= EDGE; a += 8) {
       const height = 12 + ((Math.abs(a) + (city.seed ?? 0)) % 5) * 3;
       for (const [x, z, w, d] of [[a, -RING, 7, 8], [a, RING, 7, 8], [-RING, a, 8, 7], [RING, a, 8, 7]]) {
-        B(w, height, d, C.white, x, height / 2, z);
-        B(w + .04, .8, d + .04, C.dark, x, height * .68, z);
-        B(w + .04, .5, d + .04, C.grey, x, height * .32, z);
-        B(w * .7, .16, d * .7, C.cyan, x, height + .1, z);
-        B(.12, 2, .12, C.grey, x, height + 1, z);
+        box(w, height, d, COLORS.white, x, height / 2, z);
+        box(w + .04, .8, d + .04, COLORS.dark, x, height * .68, z);
+        box(w + .04, .5, d + .04, COLORS.grey, x, height * .32, z);
+        box(w * .7, .16, d * .7, COLORS.cyan, x, height + .1, z);
+        box(.12, 2, .12, COLORS.grey, x, height + 1, z);
       }
     }
   };
@@ -276,12 +274,12 @@ export function buildCity(city, H) {
     const span = EDGE * 2;
     for (const a of [-EDGE, EDGE]) {
       for (const y of [.2, 2, 4]) {
-        B(span, .09, .09, C.grey, 0, y, a);
-        B(.09, .09, span, C.grey, a, y, 0);
+        box(span, .09, .09, COLORS.grey, 0, y, a);
+        box(.09, .09, span, COLORS.grey, a, y, 0);
       }
       for (let b = -EDGE; b <= EDGE; b += 2) {
-        B(.07, 4.2, .07, C.grey, b, 2.1, a);
-        B(.07, 4.2, .07, C.grey, a, 2.1, b);
+        box(.07, 4.2, .07, COLORS.grey, b, 2.1, a);
+        box(.07, 4.2, .07, COLORS.grey, a, 2.1, b);
       }
       const warningLines = [CTX.header, CTX.prohibited, CTX.header];
       for (const b of [-36, 0, 36]) {
@@ -300,7 +298,7 @@ export function buildCity(city, H) {
     const sz = gate.z + (gateSide === 'S' ? 0 : -3);
     const result = sign([...texts, CTX.header], sx, 2.7, sz, ry, 3.8);
     if (!result) return;
-    B(.12, 2.5, .12, C.grey, result.x, 1.25, result.z);
+    box(.12, 2.5, .12, COLORS.grey, result.x, 1.25, result.z);
     ob(result.x, result.z, .15);
   };
 
@@ -319,8 +317,8 @@ export function buildCity(city, H) {
     for (const [start, end] of runs) {
       const length = end - start;
       const center = (start + end) / 2;
-      B(length, 3.2, .3, C.white, center, rearY + 1.6, zone.z0 - .2);
-      B(length + .02, .35, .32, C.dark, center, rearY + 2.4, zone.z0 - .2);
+      box(length, 3.2, .3, COLORS.white, center, rearY + 1.6, zone.z0 - .2);
+      box(length + .02, .35, .32, COLORS.dark, center, rearY + 2.4, zone.z0 - .2);
     }
   };
 
@@ -330,9 +328,9 @@ export function buildCity(city, H) {
     for (let k = 0; k < 3; k++) {
       const x = zone.x0 + .3;
       const z = zone.z1 - 4 - k * 3;
-      B(.08, 3.8, .08, C.grey, x, 1.9, z);
+      box(.08, 3.8, .08, COLORS.grey, x, 1.9, z);
       ob(x, z, .12);
-      flickers.push({ m: B(.65, .08, .3, C.white, x + .3, 3.8, z), phase: k });
+      flickers.push({ m: box(.65, .08, .3, COLORS.white, x + .3, 3.8, z), phase: k });
     }
   };
 
@@ -358,22 +356,22 @@ export function buildCity(city, H) {
 
   const propBuilders = new Map([
     ['water', ({ x, z, w, d }) => {
-      B(w, .04, d, C.water, x, .015, z);
-      for (let k = 0; k < 7; k++) B(w * (k % 2 ? .4 : .65), .01, .035, C.cyan, x + (k % 2 ? .45 : -.3), .045, z - d / 2 + .3 + k * .52);
+      box(w, .04, d, COLORS.water, x, .015, z);
+      for (let k = 0; k < 7; k++) box(w * (k % 2 ? .4 : .65), .01, .035, COLORS.cyan, x + (k % 2 ? .45 : -.3), .045, z - d / 2 + .3 + k * .52);
     }],
     ['fountain', p => {
       const { x, z } = p;
-      cyl(1.9, 1.95, .4, C.white, x, 0, z, 32);
-      cyl(1.72, 1.72, .05, C.water, x, .4, z, 32);
-      cyl(.35, .45, 1.4, C.white, x, 0, z, 16);
-      cyl(1, .7, .22, C.white, x, 1.3, z, 24);
-      cyl(.9, .9, .04, C.water, x, 1.52, z, 24);
-      cyl(.14, .2, .65, C.white, x, 1.5, z, 12);
-      cyl(.5, .35, .14, C.white, x, 2.1, z, 16);
-      addJet(cyl(.06, .1, 1, C.water, x, 2.2, z, 10));
+      cyl(1.9, 1.95, .4, COLORS.white, x, 0, z, 32);
+      cyl(1.72, 1.72, .05, COLORS.water, x, .4, z, 32);
+      cyl(.35, .45, 1.4, COLORS.white, x, 0, z, 16);
+      cyl(1, .7, .22, COLORS.white, x, 1.3, z, 24);
+      cyl(.9, .9, .04, COLORS.water, x, 1.52, z, 24);
+      cyl(.14, .2, .65, COLORS.white, x, 1.5, z, 12);
+      cyl(.5, .35, .14, COLORS.white, x, 2.1, z, 16);
+      addJet(cyl(.06, .1, 1, COLORS.water, x, 2.2, z, 10));
       for (let k = 0; k < 6; k++) {
         const angle = k * Math.PI / 3;
-        addJet(cyl(.025, .045, .6, C.water, x + Math.cos(angle) * 1.45, .5, z + Math.sin(angle) * 1.45, 6));
+        addJet(cyl(.025, .045, .6, COLORS.water, x + Math.cos(angle) * 1.45, .5, z + Math.sin(angle) * 1.45, 6));
       }
       sign([...TXA.fountain, CTX.header], x, 1.3, z + 3.2, 0, 2.7);
 
@@ -381,27 +379,27 @@ export function buildCity(city, H) {
       if (zone) {
         const towerZ = zone.z1 - 2.2;
         ob(x, towerZ, .45);
-        B(.6, 4.3, .6, C.white, x, 2.15, towerZ);
-        B(2, .9, 1.1, C.white, x, 4.4, towerZ);
+        box(.6, 4.3, .6, COLORS.white, x, 2.15, towerZ);
+        box(2, .9, 1.1, COLORS.white, x, 4.4, towerZ);
         sign([...CTX.uptime, CTX.header], x, 4.5, towerZ + .6, 0, 1.8);
       }
 
       for (const seat of city.seats.filter(s => s.zone === p.zone && !s.chair)) bench(seat.x, seat.z, seat.h);
     }],
     ['crane', ({ x, z }) => {
-      B(.5, 7, .5, C.grey, x, 3.5, z);
-      B(7, .35, .5, C.white, x + 2, 6.8, z);
-      B(.04, 4, .04, C.dark, x + 5, 4.7, z);
-      B(.4, .3, .3, C.cyan, x + 5, 2.7, z);
-      B(2, .4, 2, C.dark, x, .2, z);
+      box(.5, 7, .5, COLORS.grey, x, 3.5, z);
+      box(7, .35, .5, COLORS.white, x + 2, 6.8, z);
+      box(.04, 4, .04, COLORS.dark, x + 5, 4.7, z);
+      box(.4, .3, .3, COLORS.cyan, x + 5, 2.7, z);
+      box(2, .4, 2, COLORS.dark, x, .2, z);
     }],
     ['table', ({ x, z }) => {
-      cyl(.05, .05, 1.05, C.grey, x, 0, z, 8);
-      cyl(.6, .6, .06, C.white, x, 1.05, z, 20);
+      cyl(.05, .05, 1.05, COLORS.grey, x, 0, z, 8);
+      cyl(.6, .6, .06, COLORS.white, x, 1.05, z, 20);
     }],
     ['lowtable', ({ x, z }) => {
-      cyl(.05, .05, .72, C.grey, x, 0, z, 8);
-      cyl(.5, .5, .06, C.white, x, .72, z, 20);
+      cyl(.05, .05, .72, COLORS.grey, x, 0, z, 8);
+      cyl(.5, .5, .06, COLORS.white, x, .72, z, 20);
     }],
     ['bar', () => {}]
   ]);
@@ -410,33 +408,33 @@ export function buildCity(city, H) {
     ['alleyFacade', ({ x, z, w, d, zone: zoneId }) => {
       const zone = zoneOf(zoneId);
       const side = zone && x >= zone.x ? -1 : 1;
-      B(w + .035, .65, d + .035, C.dark, x, 3.3, z);
-      B(.4, .65, 1, C.grey, x + side * .72, 2.6, z);
-      B(.045, .45, .8, C.dark, x + side * .94, 2.6, z);
-      B(.12, 4, .12, C.grey, x + side * .85, 2, z - .7);
-      B(.6, .8, .7, C.grey, x + side * .6, .4, z + .45);
-      B(.65, .08, .75, C.dark, x + side * .6, .85, z + .45);
+      box(w + .035, .65, d + .035, COLORS.dark, x, 3.3, z);
+      box(.4, .65, 1, COLORS.grey, x + side * .72, 2.6, z);
+      box(.045, .45, .8, COLORS.dark, x + side * .94, 2.6, z);
+      box(.12, 4, .12, COLORS.grey, x + side * .85, 2, z - .7);
+      box(.6, .8, .7, COLORS.grey, x + side * .6, .4, z + .45);
+      box(.65, .08, .75, COLORS.dark, x + side * .6, .85, z + .45);
     }],
     ['servers', ({ x, z, w, d }) => {
       for (let a = 0; a < d; a += .5) {
-        B(w + .02, .14, .22, C.dark, x, 1.2, z - d / 2 + a + .2);
-        B(.12, .12, .08, C.cyan, x + .6, 1.6, z - d / 2 + a + .2);
+        box(w + .02, .14, .22, COLORS.dark, x, 1.2, z - d / 2 + a + .2);
+        box(.12, .12, .08, COLORS.cyan, x + .6, 1.6, z - d / 2 + a + .2);
       }
-      for (const dx of [-.7, .7]) B(.25, .15, d - .2, C.grey, x + dx, 2.48, z);
+      for (const dx of [-.7, .7]) box(.25, .15, d - .2, COLORS.grey, x + dx, 2.48, z);
     }],
     ['vending', ({ x, z, w, d }) => {
-      B(w * .8, 1, d + .02, C.cyan, x, 1.3, z);
-      B(.7, .15, d + .04, C.dark, x, .4, z);
+      box(w * .8, 1, d + .02, COLORS.cyan, x, 1.3, z);
+      box(.7, .15, d + .04, COLORS.dark, x, .4, z);
     }],
     ['cafe', ({ x, z, w, d, h }) => {
-      B(w + .2, .15, d + .2, C.dark, x, h, z);
-      B(w * .85, .12, d + .02, C.cyan, x, h - .5, z);
+      box(w + .2, .15, d + .2, COLORS.dark, x, h, z);
+      box(w * .85, .12, d + .02, COLORS.cyan, x, h - .5, z);
       sign([TXA.sign.cafe[0], TXA.sign.cafe[1], CTX.header], x, 3.7, z + d / 2 + .12, 0, 4);
     }],
     ['building', ({ x, z, w, d, h }) => {
-      for (let y = 1.6; y < h; y += 2.4) B(w + .04, .38, d + .04, C.dark, x, y, z);
-      B(w * .7, .18, d * .7, C.cyan, x, h + .1, z);
-      for (const dx of [-1.6, 1.6]) B(.25, h * .8, .05, C.grey, x + dx, h * .45, z + d / 2 + .03);
+      for (let y = 1.6; y < h; y += 2.4) box(w + .04, .38, d + .04, COLORS.dark, x, y, z);
+      box(w * .7, .18, d * .7, COLORS.cyan, x, h + .1, z);
+      for (const dx of [-1.6, 1.6]) box(.25, h * .8, .05, COLORS.grey, x + dx, h * .45, z + d / 2 + .03);
     }]
   ]);
 
@@ -448,7 +446,7 @@ export function buildCity(city, H) {
         custom(p);
         continue;
       }
-      B(p.w, p.h, p.d, p.kind === 'alleywall' ? C.dark : C.white, p.x, p.h / 2, p.z);
+      box(p.w, p.h, p.d, p.kind === 'alleywall' ? COLORS.dark : COLORS.white, p.x, p.h / 2, p.z);
       propExtras.get(p.kind)?.(p);
     }
   };
@@ -464,7 +462,7 @@ export function buildCity(city, H) {
 
   for (const seat of city.seats.filter(s => s.chair && !s.stool)) chair(seat.x, seat.z, seat.h);
   sign([...CTX.rooftop, CTX.header], (city.skyway.x0 + city.skyway.x1) / 2, 7, -44, 0, 4);
-  dressCity(city, { B, sign, C });
+  dressCity(city, sign);
 
   const animated = new Set([...jets, ...flickers].map(j => j.m));
   for (const r of lod) {
