@@ -83,14 +83,18 @@
       <button class="btn" id="extraBtn" aria-expanded="false" aria-controls="extraMenu">EXTRA MENU</button>
       <div id="extraMenu" aria-label="Extra menu">
         <div class="extraTabs" role="tablist" aria-label="Extra menu categories">
-          <button class="extraTab active" type="button" role="tab" aria-selected="true" data-extra-tab="player">Player</button>
+          <button class="extraTab" type="button" role="tab" aria-selected="true" data-extra-tab="player">Player</button>
+          <button class="extraTab active" type="button" role="tab" aria-selected="false" data-extra-tab="esp">ESP</button>
           <button class="extraTab" type="button" role="tab" aria-selected="false" data-extra-tab="fun">Fun</button>
           <button class="extraTab" type="button" role="tab" aria-selected="false" data-extra-tab="solvers">Solvers</button>
         </div>
-        <section class="extraPanel active" role="tabpanel" data-extra-panel="player">
-          <button class="btn no-suspicion" id="noSuspicionBtn" aria-pressed="false">NO SUSPICION: OFF</button>
+        <section class="extraPanel" role="tabpanel" data-extra-panel="player">
+        </section>
+        <section class="extraPanel active" role="tabpanel" data-extra-panel="esp">
+          <button class="btn" id="noSuspicionBtn" aria-pressed="false">NO SUSPICION: OFF</button>
           <button class="btn" id="humanEspBtn" aria-pressed="false">HUMAN ESP: OFF</button>
           <button class="btn" id="followerEspBtn" aria-pressed="false">AI FOLLOWER ESP: OFF</button>
+          <button class="btn" id="findZeroBtn" aria-pressed="false">FIND ZERO: OFF</button>
         </section>
         <section class="extraPanel" role="tabpanel" data-extra-panel="fun" hidden>
           <button class="btn arrest-all" id="arrestOthers">ARREST OTHERS</button>
@@ -98,7 +102,6 @@
           <button class="btn" id="fightBtn">FIGHT</button>
         </section>
         <section class="extraPanel" role="tabpanel" data-extra-panel="solvers" hidden>
-          <button class="btn find-zero" id="findZeroBtn" aria-pressed="false">FIND ZERO: OFF</button>
           <button class="btn" id="cheatAnsBtn" aria-pressed="false">RIGHT ANSWER: OFF</button>
           <button class="btn" id="autoSolveBtn">AUTO SOLVE</button>
         </section>
@@ -140,7 +143,7 @@
     <div id="scope"></div>
     <div id="humanEsp" aria-hidden="true">
       <div id="zeroFinder">
-        <i>➤</i><b>ZERO</b>
+        <b>ZERO</b>
       </div>
     </div>
     <div id="tap3d"></div>
@@ -167,12 +170,14 @@
         <div id="dHint"></div>
         <div id="dBar"><i></i></div>
         <div id="dChoices"></div>
+        <button class="btn dSkipCorrect" id="dSkipCorrect" type="button">SKIP CORRECT</button>
         <div id="dSug"></div>
-        <div id="dFree"><textarea id="dIn" rows="2" maxlength="80" autocomplete="off" autocapitalize="off"
-            spellcheck="false"></textarea>
+        <div id="dFree">
+          <textarea id="dIn" rows="2" maxlength="80" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
           <div class="dBtns">
-            <div id="dActs"></div><button class="btn" id="dCancel" style="display:none"></button><button class="go"
-              id="dSend"></button>
+            <div id="dActs"></div>
+            <button class="btn" id="dCancel" style="display:none"></button>
+            <button class="go" id="dSend"></button>
           </div>
         </div>
       </div>

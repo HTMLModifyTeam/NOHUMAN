@@ -45,6 +45,7 @@ const zeroFindBtn = $('findZeroBtn');
 const ixEl = $('ix');
 const lwInput = $('lw');
 const meter = $('meter');
+const ta = $('dIn');
 const hEsplayer = $('humanEsp');
 
 const stick = $('stick');
@@ -2953,7 +2954,6 @@ function dlgTrapReply(d, line, keep, hint) {
     $('dialog').classList.add('reply');
     $('dBar').style.visibility = '';
     $('dActs').textContent = '';
-    const ta = $('dIn');
     ta.value = '';
     ta.disabled = false;
     ta.placeholder = TX.free.ph2;
@@ -3231,6 +3231,9 @@ function openDialog(d) {
   };
   asked++;
   let pre = '';
+  const skipCorrect = $('dSkipCorrect');
+  skipCorrect.style.display = q.hard ? 'block' : 'none';
+  skipCorrect.onclick = skipTrapCorrect;
   if (q.hard) {
     dlg.hardQ = q.hard;
     q.hard.t0 = performance.now();
@@ -3253,7 +3256,6 @@ function openDialog(d) {
     box.style.display = 'none';
     $('dFree').style.display = 'flex';
     $('dActs').textContent = '';
-    const ta = $('dIn');
     ta.value = '';
     ta.disabled = false;
     ta.placeholder = TX.free.ph;
@@ -3287,6 +3289,7 @@ function openDialog(d) {
 
 function closeDialog() {
   if (!dlg) return;
+  $('dSkipCorrect').style.display = 'none';
   trapDlgClose();
   $('dialog').style.display = 'none';
   $('dialog').classList.remove('reply');
@@ -3643,7 +3646,6 @@ function sendFree() {
     $('dialog').classList.add('reply');
     $('dBar').style.visibility = '';
     $('dActs').textContent = '';
-    const ta = $('dIn');
     ta.value = '';
     ta.disabled = false;
     ta.placeholder = TX.free.ph2;
@@ -3707,6 +3709,18 @@ function answer(i) {
     src: 'choice',
     reply: line
   });
+}
+
+function skipTrapCorrect() {
+  if (!dlg || !dlg.hardQ || dlg.judging) return;
+  if (dlg.free) {
+    dlg.hardQ.t0 = performance.now();
+    $('dIn').value = String(dlg.hardQ.ans[0]);
+    sendFree();
+    return;
+  }
+  const correct = dlg.ch && dlg.ch.findIndex(c => c.ai);
+  if (correct != null && correct >= 0) answer(correct);
 }
 
 const playerBusy = () => !!(dlg || qdlg || tk || rep || mg || ix || ride || bc || arc.battle || scamOn || (typeof bookOn === 'function' && bookOn()));
@@ -5066,7 +5080,7 @@ function ixHost() {
 }
 
 function updateIXAssistButton() {
-  const labels = { match: 'AUTO SOLVE', antenna: 'AUTO SOLVE', memory: 'AUTO SOLVE', draw: 'SKIP CORRECT', cool: 'SKIP CORRECT', crane: 'SKIP CORRECT', chess: 'SKIP CORRECT' };
+  const labels = { fight: 'SKIP CORRECT', logic: 'SKIP CORRECT', match: 'AUTO SOLVE', antenna: 'AUTO SOLVE', memory: 'AUTO SOLVE', draw: 'SKIP CORRECT', cool: 'SKIP CORRECT', crane: 'SKIP CORRECT', chess: 'SKIP CORRECT' };
   let btn = ixEl.querySelector('.ixAssist');
   const label = ix && !ix.done ? labels[ix.kind] : null;
   if (!label) {
@@ -5775,6 +5789,22 @@ function ix2End(ok, text, why) {
 function runIXAssist() {
   if (!ix || ix.done) return;
   const kind = ix.kind;
+  if (kind === 'fight') {
+    while (ix && !ix.done && ix.kind === 'fight') {
+      const answer = ix.ch && ix.ch.findIndex(o => o.ok);
+      if (answer == null || answer < 0) break;
+      ixPick(answer);
+    }
+    return;
+  }
+  if (kind === 'logic') {
+    while (ix && !ix.done && ix.kind === 'logic') {
+      const answer = ix.ch && ix.ch.findIndex(o => o.ok);
+      if (answer == null || answer < 0) break;
+      ixPick(answer);
+    }
+    return;
+  }
   if (kind === 'chess') {
     const answer = ix.ch && ix.ch.findIndex(o => o.ok);
     if (answer >= 0) ixPick(answer, true);
@@ -10096,7 +10126,6 @@ function openReport(d0, mode) {
   $('dCancel').style.display = '';
   $('dCancel').textContent = TX.rep.cancel;
   $('dActs').textContent = '';
-  const ta = $('dIn');
   ta.value = '';
   ta.disabled = false;
   ta.placeholder = rep.mode === 'ally' ? ALLY_REP.ph : TX.rep.ph;
@@ -10861,7 +10890,6 @@ function talkContinue(t, acts) {
   }
   $('dFree').style.display = 'flex';
   $('dActs').textContent = '';
-  const ta = $('dIn');
   ta.value = '';
   ta.disabled = false;
   ta.placeholder = TALK_MORE.ph;
@@ -10897,7 +10925,6 @@ function showSuggestions(on, follow) {
     b.textContent = q;
     b.addEventListener('click', e => {
       e.stopPropagation();
-      const ta = $('dIn');
       ta.value = q;
       try { ta.focus({ preventScroll: true }); } catch { }
     });
@@ -10936,7 +10963,6 @@ function openTalk(d0) {
   $('dCancel').style.display = '';
   $('dCancel').textContent = TX.talk.leave;
   $('dActs').textContent = '';
-  const ta = $('dIn');
   ta.value = '';
   ta.disabled = false;
   ta.placeholder = TX.talk.ph;
@@ -16070,13 +16096,7 @@ function arcOptions() {
     k: 'deed' + d.k,
     t: A.optDeed(ARC_TX.deedMe[d.k])
   }));
-  mid.push({
-    k: 'noproof',
-    t: A.optNoProof(c.name)
-  }, {
-    k: 'logic',
-    t: A.optLogic(c.name)
-  });
+  mid.push({ k: 'noproof', t: A.optNoProof(c.name) }, { k: 'logic', t: A.optLogic(c.name) });
   const s = strong.filter(o => !B.used.has(o.k)),
     m = mix(mid.filter(o => !B.used.has(o.k)));
   const out = [];
@@ -17378,7 +17398,7 @@ function updateHumanEsp() {
 function findZero() {
   if (zeroFinderEnabled) {
     zeroFinderEnabled = false;
-    zeroFindBtn.textContent = 'ZERO FINDER: OFF';
+    zeroFindBtn.textContent = 'FIND ZERO: OFF';
     zeroFindBtn.setAttribute('aria-pressed', 'false');
     $('zeroFinder').style.display = 'none';
     if (!humanEspEnabled && !followerEspEnabled) $('humanEsp').classList.remove('on');
@@ -17394,7 +17414,7 @@ function findZero() {
     return;
   }
   zeroFinderEnabled = true;
-  zeroFindBtn.textContent = 'ZERO FINDER: ON';
+  zeroFindBtn.textContent = 'FIND ZERO: ON';
   zeroFindBtn.setAttribute('aria-pressed', 'true');
   $('humanEsp').classList.add('on');
   toast('ZERO finder enabled.', 2.5);
@@ -17414,12 +17434,10 @@ function updateZeroLocator() {
   const px = (x * 0.5 + 0.5) * width, py = (y * 0.5 + 0.5) * height;
   const cx = width / 2, cy = height / 2;
   const dx = px - cx, dy = py - cy;
-  const angle = Math.atan2(dy, dx) * 180 / Math.PI;
   const inset = Math.min(54, width * 0.35, height * 0.35);
   const scale = Math.min((width / 2 - inset) / Math.max(1, Math.abs(dx)), (height / 2 - inset) / Math.max(1, Math.abs(dy)), 1);
   el.style.left = `${cx + dx * scale}px`;
   el.style.top = `${cy + dy * scale}px`;
-  el.style.setProperty('--direction', `${angle}deg`);
   el.style.display = 'flex';
 }
 

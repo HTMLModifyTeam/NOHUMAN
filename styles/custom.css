@@ -60,13 +60,11 @@
   grid-template-columns: 1fr;
   gap: 7px;
   box-sizing: border-box;
-  width: min(190px, calc(100vw - 24px));
+  width: min(250px, calc(100vw - 24px));
   max-height: min(calc(100dvh - 82px), 260px);
   padding: 6px;
   background: #fff;
   border: 4px solid var(--x-ink);
-  border-radius: 10px;
-  box-shadow: 0 6px 0 rgba(17, 17, 17, .22);
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
@@ -95,11 +93,10 @@
 /* Tabs */
 .extraTabs {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 4px;
   padding: 3px;
   margin-bottom: 2px;
-  border-radius: 10px;
   background: #e8edef;
 }
 
@@ -107,7 +104,6 @@
   min-height: 34px;
   padding: 5px 4px;
   border: 0;
-  border-radius: 8px;
   background: transparent;
   color: #465258;
   font: 800 12px/1 sans-serif;
@@ -122,7 +118,6 @@
 #extraMenu .extraTab.active {
   background: var(--x-ink);
   color: #fff;
-  box-shadow: 0 2px 5px rgba(0, 0, 0, .13);
 }
 
 #extraMenu .extraPanel {
@@ -171,18 +166,12 @@
   color: var(--x-ink);
 }
 
-#extraMenu .find-zero {
-  background: var(--x-ink);
-  color: #fff;
-  border-color: var(--x-red);
-}
-
 /* Toggle buttons: "on" state */
 #extraMenu #humanEspBtn[aria-pressed="true"],
 #extraMenu #followerEspBtn[aria-pressed="true"],
 #extraMenu #cheatAnsBtn[aria-pressed="true"],
-#extraMenu .find-zero[aria-pressed="true"],
-#extraMenu .no-suspicion[aria-pressed="true"] {
+#extraMenu #findZeroBtn[aria-pressed="true"],
+#extraMenu #noSuspicionBtn[aria-pressed="true"] {
   background: var(--x-green);
   border-color: var(--x-ink);
   color: #fff;

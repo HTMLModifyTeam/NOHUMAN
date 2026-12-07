@@ -2130,6 +2130,14 @@ body.chessMode #bc {
   gap: 6px;
 }
 
+.dSkipCorrect {
+  display: none;
+  width: 100%;
+  margin-top: 8px;
+  border-color: var(--green);
+  color: #126b46;
+}
+
 .ch.rp {
   margin-top: 14px;
 }
