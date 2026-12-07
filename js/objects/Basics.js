@@ -31,9 +31,9 @@ export function buildFence(position = [0, 0], o = {}) {
   // Fence runs: [x0, x1, z0, z1] in local space (gate gaps are omitted)
   const runs = [
     [-hx, -gate, -hz, -hz], [gate, hx, -hz, -hz],   // north
-    [-hx, -gate,  hz,  hz], [gate, hx,  hz,  hz],   // south
+    [-hx, -gate, hz, hz], [gate, hx, hz, hz],   // south
     [-hx, -hx, -hz, -gate], [-hx, -hx, gate, hz],   // west
-    [ hx,  hx, -hz, -gate], [ hx,  hx, gate, hz],   // east
+    [hx, hx, -hz, -gate], [hx, hx, gate, hz],   // east
   ];
 
   const pickets = [], posts = [], seen = new Set();
@@ -78,10 +78,10 @@ export function buildFence(position = [0, 0], o = {}) {
   };
 
   // Pickets with pointed tips, plus capped structural posts
-  instance(new THREE.CylinderGeometry(0.03, 0.03, height, 6), color,     pickets, height / 2);
-  instance(new THREE.ConeGeometry(0.045, 0.12, 6),            color,     pickets, height + 0.06);
-  instance(new THREE.BoxGeometry(0.14, postHeight, 0.14),     postColor, posts,   postHeight / 2);
-  instance(new THREE.BoxGeometry(0.22, 0.06, 0.22),           postColor, posts,   postHeight + 0.03);
+  instance(new THREE.CylinderGeometry(0.03, 0.03, height, 6), color, pickets, height / 2);
+  instance(new THREE.ConeGeometry(0.045, 0.12, 6), color, pickets, height + 0.06);
+  instance(new THREE.BoxGeometry(0.14, postHeight, 0.14), postColor, posts, postHeight / 2);
+  instance(new THREE.BoxGeometry(0.22, 0.06, 0.22), postColor, posts, postHeight + 0.03);
 }
 
 const SEC_CAM_SHARED = {
@@ -160,7 +160,6 @@ export function secCam(position = [0, 0], o = {}) {
 
 export function buildGate(x, z) {
   const STEEL = 0xC5CCD1, DARK = 0x5D6A73, RED = 0xE0392B, YELLOW = 0xF2B705, BLACK = 0x1B1B1B;
-  const g = {};
 
   // ---- Ground: hazard strip on both approaches (stacked at different heights to avoid z-fighting)
   for (const dz of [-0.9, 2.1]) {
@@ -182,15 +181,13 @@ export function buildGate(x, z) {
   box(6.2, 1.25, 0.3, 0xFFFFFF, x, 3.55, z);
   box(6.5, 0.16, 0.5, DARK, x, 4.25, z);
   box(5.2, 0.08, 0.34, RED, x, 2.86, z);
-  box(6.2, 0.06, 0.34, DARK, x, 2.93, z);        // under-trim
-  box(6.2, 0.06, 0.34, DARK, x, 4.17, z);               // top trim
+  box(6.2, 0.06, 0.34, DARK, x, 2.93, z);
+  box(6.2, 0.06, 0.34, DARK, x, 4.17, z);
 
   // Rooftop camera + warning lamps
   box(0.34, 0.22, 0.46, BLACK, x, 4.45, z);
-  box(0.12, 0.12, 0.1, 0x66CCFF, x, 4.45, z + 0.27);   // lens
-  for (const sx of [-2.6, 2.6]) {
-    cyl(0.12, 0.12, 0.2, RED, x + sx, 4.4, z);
-  }
+  box(0.12, 0.12, 0.1, 0x66CCFF, x, 4.45, z + 0.27);
+  for (const sx of [-2.6, 2.6]) cyl(0.12, 0.12, 0.2, RED, x + sx, 4.4, z);
 
   // Signboard faces (front/back)
   for (const s of [1, -1]) {
@@ -216,28 +213,11 @@ export function buildGate(x, z) {
   }
   for (const sx of [-2.6, 2.6]) ob(x + sx, z, 0.26);
 
-  // ---- Laser barrier between the readers (kept in return value so it can pulse)
-  const laser = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.14), new THREE.MeshBasicMaterial({
-    color: 0xFF3B30,
-    transparent: true,
-    opacity: 0.45,
-    side: THREE.DoubleSide,
-    depthWrite: false
-  }));
-  laser.position.set(x, 0.95, z + 1.0);
-  sceneSpr.add(laser);
-  g.laser = laser;
-
   // ---- Prohibition sign on a pole (with base and cap)
   cyl(0.18, 0.18, 0.08, DARK, x - 4.2, 0, z + 0.3);
   cyl(0.06, 0.06, 2.2, 0x8E9399, x - 4.2, 0, z + 0.3);
   cyl(0.09, 0.09, 0.06, DARK, x - 4.2, 2.2, z + 0.3);
-  const d = new THREE.Mesh(
-    new THREE.CircleGeometry(0.62, 40),
-    new THREE.MeshBasicMaterial({ map: noHumanTexture(), side: THREE.DoubleSide })
-  );
+  const d = new THREE.Mesh(new THREE.CircleGeometry(0.62, 40), new THREE.MeshBasicMaterial({ map: noHumanTexture(), side: THREE.DoubleSide }));
   d.position.set(x - 4.2, 2.4, z + 0.38);
   sceneSpr.add(d);
-
-  return g;
 }

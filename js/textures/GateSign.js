@@ -1,12 +1,12 @@
+import { FONT } from '../data/data.js';
 import { ALL_TX as TX } from '../data/TX.js';
-import { makeCanvas, canvasTex } from '../utils/CanvasUtils.js';
+import { canvasTex, makeCanvas } from '../utils/CanvasUtils.js';
 
 // FONT was referenced but never defined in the original; define it here.
-const FONT = '"Segoe UI","Helvetica Neue",Arial,sans-serif';
 const TITLE_FONT = '"Arial Black","Segoe UI",sans-serif';
 
 const W = 1024, H = 208;
-const SAFE_W = 740;   // 両側の柱に隠れない幅 (area not covered by the side pillars)
+const SAFE_W = 740;
 const CX = W / 2;
 
 // Deterministic PRNG so the grime looks identical on every load.
@@ -43,7 +43,7 @@ function hazardBand(g, y, h) {
     g.closePath();
     g.fill();
   }
-  // soft shading so the band doesn't look flat
+
   const sh = g.createLinearGradient(0, y, 0, y + h);
   sh.addColorStop(0, 'rgba(255,255,255,0.18)');
   sh.addColorStop(1, 'rgba(0,0,0,0.18)');
@@ -69,20 +69,18 @@ export function gateSignTexture() {
   const c = makeCanvas(W, H), g = c.getContext('2d');
   const rand = rng(1337);
 
-  // --- Panel background: warm off-white metal with a subtle vertical gradient
   const bg = g.createLinearGradient(0, 0, 0, H);
   bg.addColorStop(0, '#fdfbf4');
   bg.addColorStop(1, '#e6e1d3');
   g.fillStyle = bg;
   g.fillRect(0, 0, W, H);
 
-  // --- Grime / speckle
   for (let i = 0; i < 700; i++) {
     const a = rand() * 0.07;
     g.fillStyle = rand() > 0.5 ? `rgba(60,50,30,${a})` : `rgba(255,255,255,${a * 1.5})`;
     g.fillRect(rand() * W, rand() * H, 1 + rand() * 2.5, 1 + rand() * 2.5);
   }
-  // faint vertical streaks (rain runs)
+
   for (let i = 0; i < 18; i++) {
     const x = rand() * W, len = 30 + rand() * 80, y0 = 20 + rand() * 60;
     const sg = g.createLinearGradient(0, y0, 0, y0 + len);
@@ -92,22 +90,18 @@ export function gateSignTexture() {
     g.fillRect(x, y0, 2, len);
   }
 
-  // --- Hazard bands top & bottom
   hazardBand(g, 0, 18);
   hazardBand(g, H - 18, 18);
 
-  // --- Inner red frame
   g.strokeStyle = '#E0392B';
   g.lineWidth = 4;
   g.strokeRect(10, 28, W - 20, H - 56);
 
-  // --- Rivets in the corners of the frame
   [[30, 46], [W - 30, 46], [30, H - 46], [W - 30, H - 46]].forEach(([x, y]) => rivet(g, x, y));
 
   g.textAlign = 'center';
   g.textBaseline = 'middle';
 
-  // --- Title (auto-fit, with dark offset shadow + light outline for punch)
   const title = 'NO HUMANS ALLOWED';
   const ts = fitFont(g, title, '900', TITLE_FONT, 84, SAFE_W);
   const ty = 82;
@@ -123,7 +117,6 @@ export function gateSignTexture() {
   g.fillStyle = tg;
   g.fillText(title, CX, ty);
 
-  // --- Divider with centered diamond
   const dy = 124;
   g.strokeStyle = '#111';
   g.lineWidth = 2;
@@ -142,13 +135,11 @@ export function gateSignTexture() {
   g.closePath();
   g.fill();
 
-  // --- Subtitle (auto-fit)
   const sub = TX.gateSub;
   fitFont(g, sub, 'bold', FONT, 40, SAFE_W);
   g.fillStyle = '#161616';
   g.fillText(sub, CX, 156);
 
-  // --- Edge vignette to seat the sign in the scene
   const vg = g.createRadialGradient(CX, H / 2, H * 0.6, CX, H / 2, W * 0.62);
   vg.addColorStop(0, 'rgba(0,0,0,0)');
   vg.addColorStop(1, 'rgba(0,0,0,0.18)');

@@ -2,6 +2,8 @@ export const Q_SCORE = [[-6, 30, 20], [-6, 30, 16], [-6, 30, 20], [-6, 30, 14], 
 export const HUMAN_ACTS = ['phone', 'stretch', 'yawn', 'scratch', 'bench', 'jump', 'run', 'talk'];
 export const FONT = '"Segoe UI","Helvetica Neue",Arial,sans-serif';
 
+export const ARROWSET = ['↑', '↖', '←', '↙', '↓', '↘', '→', '↗'];
+
 export const SEASONS = [
   {
     sky: 0xDCE6EC,

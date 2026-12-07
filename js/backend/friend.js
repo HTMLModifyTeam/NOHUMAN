@@ -1,5 +1,6 @@
 import { store } from '../../main.js';
 import { FRIEND_TX } from '../data/FRIEND.js';
+import { $, dist2, faceTo } from '../../js/utils/utils.js';
 
 const FRIEND_KEY = 'nha_friend_v1';
 
@@ -24,6 +25,8 @@ export default class Friend {
       MANUAL: null,
       npcs: null,
       CITY: null,
+      phase: '',
+      sus: 0
     }, o);
   }
 
@@ -192,7 +195,7 @@ export default class Friend {
 
   tick(dt) {
     const run = this.run;
-    if (run.idx < 0 || run.greeted || phase !== 'play') return;
+    if (run.idx < 0 || run.greeted || this.phase !== 'play') return;
 
     const npc = this.npcs[run.idx];
     if (!npc || npc.gone) {
@@ -225,13 +228,13 @@ export default class Friend {
   }
 
   protect() {
-    if (phase !== 'play' || this.run.protected) return false;
+    if (this.phase !== 'play' || this.run.protected) return false;
 
     const npc = this.npcs[this.run.idx];
     if (!npc || npc.gone) return false;
 
     this.run.protected = true;
-    sus = Friend.PROTECT_SUSPICION;
+    this.sus = Friend.PROTECT_SUSPICION;
     if (typeof arc !== 'undefined') arc.warn70 = true;
     npc.warnT = playT + Friend.PROTECT_WARN_SECONDS;
     $('bar').firstElementChild.style.width = `${Friend.PROTECT_SUSPICION}%`;

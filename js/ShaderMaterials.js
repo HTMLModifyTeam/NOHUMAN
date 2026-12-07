@@ -23,7 +23,7 @@ export default class ShaderMaterials {
     for (const [id, path] of Object.entries(SHADER_PATHS)) this.#loader.add(id, path);
   }
 
-  init() {
+  async init() {
     this.#initPromise ??= this.#loader
       .load()
       .then(() => {

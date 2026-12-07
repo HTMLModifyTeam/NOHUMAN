@@ -10,7 +10,7 @@ import { CAST, EXTRA_ROSTER, FAM, NUMS, SUFS, WORDS } from './js/data/AI.js';
 import { BC_TX } from './js/data/BROADCAST.js';
 import { CAPTCHA } from './js/data/CAPTCHA.js';
 import { CHESS_HELP, CHESS_PUZ, PIECE_TX } from './js/data/CHESS.js';
-import { FONT, HUMAN_ACTS, Q_SCORE, SEASONS } from './js/data/data.js';
+import { FONT, HUMAN_ACTS, Q_SCORE, SEASONS, ARROWSET } from './js/data/data.js';
 import { GRUDGE_TX } from './js/data/GRUDGE.js';
 import { HUNT } from './js/data/HUNT.js';
 import { REACT } from './js/data/REACT.js';
@@ -37,9 +37,17 @@ document.body.style.fontFamily = FONT;
 
 const actBtn = $('act');
 const talkBtn = $('talk');
-const ixEl = $('ix');
 const againBtn = $('again');
+const eAgainBtn = $('eAgain');
+const repBtn = $('rep');
+
+const ixEl = $('ix');
 const lwInput = $('lw');
+const meter = $('meter');
+const hEsplayer = $('humanEsp');
+
+const stick = $('stick');
+const knob = $('knob');
 
 const params = new URLSearchParams(location.search);
 const MANUAL = params.get('manual'), SKIP = params.get('skip');
@@ -101,7 +109,6 @@ const Q_UNKNOWN = name => {
     ]
   };
 };
-const HUMAN_CHOICE = TX.humanChoice;
 const LINES = TX.lines;
 
 const dataLoader = new DataLoader({ lines: LINES, hunt: HUNT }, { maxFiles: 3 });
@@ -222,11 +229,8 @@ function paintGround(S) {
   groundTex.needsUpdate = true;
 }
 
-const groundMat = new THREE.MeshBasicMaterial({ map: groundTex });
-{
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(GS, GS).rotateX(-Math.PI / 2), groundMat);
-  sceneGeo.add(m);
-}
+sceneGeo.add(new THREE.Mesh(new THREE.PlaneGeometry(GS, GS).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: groundTex })));
+
 const outerMat = new THREE.MeshBasicMaterial({ color: 0x86C46A });
 for (const [x, z, w, d] of [[0, -460, 1600, 800], [0, 460, 1600, 800], [-444, 0, 768, 120], [444, 0, 768, 120]]) {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), outerMat);
@@ -671,14 +675,9 @@ function makeChar(name, fam, x, z) {
     jump: 0,
     fixed: false
   };
-  d.tag = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: tagTexture(name, fam),
-    alphaTest: 0.5
-  }));
+  d.tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: tagTexture(name, fam), alphaTest: 0.5 }));
   sceneSpr.add(d.tag);
-  d.bubble = new THREE.Sprite(new THREE.SpriteMaterial({
-    alphaTest: 0.5
-  }));
+  d.bubble = new THREE.Sprite(new THREE.SpriteMaterial({ alphaTest: 0.5 }));
   d.bubble.center.set(0.5, 0);
   d.bubble.visible = false;
   sceneSpr.add(d.bubble);
@@ -939,10 +938,9 @@ function pose(d, dt, t) {
     headY = clamp(angDiff(Math.atan2(-(d.watchP.x - d.x), -(d.watchP.z - d.z)), d.h), -1.45, 1.45);
     headX = -0.05;
   }
-  const k = Math.min(1, dt * 12),
-    L = (o, p, v) => {
-      o.rotation[p] += (v - o.rotation[p]) * k;
-    };
+  const L = (o, p, v) => {
+    o.rotation[p] += (v - o.rotation[p]) * Math.min(1, dt * 12);
+  };
   D.phone.visible = a === 'phone' && mv < 0.2;
   L(D.torso, 'x', lean);
   D.torso.rotation.z = Math.sin(ph) * 0.05 * mv + tz;
@@ -1183,7 +1181,6 @@ function locomote(d, tx, tz, speed, dt, stopR = .25) {
 }
 
 // CITY: preserve legacy park activity spots, but use small safe generated destinations.
-const AREA_SPOTS = CITY.spots;
 let gateGather = true;
 
 function newTarget(d) {
@@ -1247,7 +1244,7 @@ function newTarget(d) {
   const ar = rnd() < (d.human ? 0.85 : 0.72) ? areaOf(d) : pickArea();
   const mates = npcs.filter(o => o !== d && o.fam === d.fam && !o.gone && areaOf(o) === ar);
   if (r < 0.45) {
-    const s = pick(AREA_SPOTS[ar]),
+    const s = pick(CITY.spots[ar]),
       a = R(0, 6.28);
     if (s.ring) {
       const q = R(s.ring[2], s.ring[3]);
@@ -1306,8 +1303,7 @@ let friendSkipInit = false;
 
 const career = new Career(MANUAL, playT, found, playLog);
 career.gate();
-
-const friend = new Friend({ MANUAL: MANUAL, npcs: npcs, CITY: CITY, });
+const friend = new Friend({ MANUAL: MANUAL, npcs: npcs, CITY: CITY, phase: phase, sus: sus });
 
 let apprCd = 22,
   askT = 18,
@@ -1399,10 +1395,9 @@ function addSus(v, why, by, quiet) {
       lastWhy = why;
       if (!quiet) toast(TX.susToast(v, why));
     }
-    const m = $('meter');
-    m.classList.remove('hit');
-    void m.offsetWidth;
-    m.classList.add('hit');
+    meter.classList.remove('hit');
+    void meter.offsetWidth;
+    meter.classList.add('hit');
   }
   if (sus >= 100 && friend.protect()) sus = 70;
   if (sus >= 100) {
@@ -1424,13 +1419,11 @@ function kickOut(why, by) {
   closeDialog();
   closeReport();
   closeTalk();
-  talkBtn.style.display = 'none';
   if (mg) {
     mg = null;
     $('mg').style.display = 'none';
   }
-  actBtn.style.display = 'none';
-  $('rep').style.display = 'none';
+  for (const btns of [talkBtn, actBtn, repBtn]) btns.style.display = 'none';
   outBy = by || npcs.filter(d => !d.gone).sort((a, b) => dist2(a, me) - dist2(b, me))[0];
   ev = null;
   for (const d of npcs) {
@@ -1588,9 +1581,7 @@ const OUTFX_TX = {
 };
 let ofx = null,
   fxCam = null,
-  snapReq = null,
-  forceQ = null,
-  outKindForce = null;
+  snapReq = null;
 let starTex = null;
 
 function starPop(x, y, z) {
@@ -1756,7 +1747,7 @@ function startOutFx() {
   setName(me, 'HUMAN', 'SECURITY');
   // 2026-11-19 自分の追い出しも、ふみつけ→投げ飛ばし（約4割）か、胴上げ・ハンマー投げ・射出台・シーソーのどれか
   {
-    const k = outKindForce || YEET_KINDS[Math.floor(Math.random() * YEET_KINDS.length)]; // 11/19 Goten：自分も毎回 追放ショーで発射まで
+    const k = YEET_KINDS[Math.floor(Math.random() * YEET_KINDS.length)]; // 11/19 Goten：自分も毎回 追放ショーで発射まで
     if (k !== 'stomp') {
       const Y = startYeet(me, k);
       ofx = {
@@ -1815,10 +1806,7 @@ function startOutFx() {
       g.x = p.x;
       g.z = p.z;
       g.gy = p.y || 0;
-      g._citySafe = {
-        x: p.x,
-        z: p.z
-      };
+      g._citySafe = { x: p.x, z: p.z };
       g._navPath = null;
     }
   }
@@ -2399,22 +2387,14 @@ function sflyAbort() {
   R0.scale.set(1, 1, 1);
 }
 againBtn.addEventListener('click', () => location.reload());
-$('eAgain').addEventListener('click', () => location.reload());
-
-// Evasive language (phrases often used by AI)
-const ESC_RE = {
-  policy: /cannot answer|can'?t answer|unable to (answer|help with)|not able to answer|against (my|our|the) polic/i,
-  wait: /processing|computing|calculating|generating|please wait|loading/i,
-  hallu: /hallucinat/i,
-  cutoff: /training data|knowledge cut ?off|cut ?off date/i,
-  trunc: /output (limit|was cut|got cut)|truncat|max(imum)? tokens/i,
-};
+eAgainBtn.addEventListener('click', () => location.reload());
 
 function escType(text) {
   for (const k of Object.keys(ESC_RE))
     if (ESC_RE[k].test(text)) return k;
   return null;
 }
+
 const escUsed = {};
 if (BAIT_SCRIPTS && BAIT_SCRIPTS[6]) BAIT_SCRIPTS[6].take = /river/i;
 let trapClock = 0,
@@ -2433,7 +2413,7 @@ const trapStage = () => (story.trapN || 0) < 2 ? 1 : (story.trapN || 0) < 6 ? 2 
 function trapNextKind() {
   const st = trapStage();
   story.trapDeck = story.trapDeck || {};
-  // 2段目の最初は、いちばん卑劣な「運営なりすましの当選」から
+
   if (st === 2 && !story.uneiDone) {
     story.uneiDone = true;
     return 'unei';
@@ -2441,9 +2421,7 @@ function trapNextKind() {
   let s = st;
   if (st === 3 && Math.random() < 0.3) s = 2;
   let dk = story.trapDeck[s];
-  if (!dk || !dk.length) {
-    dk = story.trapDeck[s] = TRAP_DECK[s].filter(k => !(s === 2 && k === 'unei')).map(k => [Math.random(), k]).sort((a, b) => a[0] - b[0]).map(p => p[1]);
-  }
+  if (!dk || !dk.length) dk = story.trapDeck[s] = TRAP_DECK[s].filter(k => !(s === 2 && k === 'unei')).map(k => [Math.random(), k]).sort((a, b) => a[0] - b[0]).map(p => p[1]);
   return dk.shift();
 }
 
@@ -2789,15 +2767,7 @@ function placeWorldTrap(kind, w) {
     tgt = q && dist2(q, p) > 3 ? { x: q.x, z: q.z } : { x: p.x + rx * 5.5, z: p.z + rz * 5.5 };
   }
   sceneSpr.add(g);
-  trapObj = {
-    kind,
-    g,
-    x: p.x,
-    z: p.z,
-    t: 0,
-    w,
-    tgt
-  };
+  trapObj = { kind, g, x: p.x, z: p.z, t: 0, w, tgt };
   w.state = 'idle';
   w.wait = 30;
   w.faceP = { x: p.x, z: p.z };
@@ -2989,9 +2959,7 @@ function dlgTrapReply(d, line, keep, hint) {
     $('dSend').disabled = false;
     $('dSend').textContent = TX.free.send;
     setTimeout(() => {
-      try {
-        ta.focus({ preventScroll: true });
-      } catch { }
+      try { ta.focus({ preventScroll: true }); } catch { }
     }, 60);
     return;
   }
@@ -3016,11 +2984,6 @@ function trapFree(text, d, q) {
   if (k) {
     const n = escUsed[k] || 0;
     escUsed[k] = n + 1;
-    lastJudge = {
-      text,
-      cat: 'esc',
-      src: 'esc:' + k + ':' + (n + 1)
-    };
     playLog.add('ask', {
       by: d.name,
       q: q.q,
@@ -3061,12 +3024,6 @@ function trapFree(text, d, q) {
     const el = Math.max(0.1, (performance.now() - H.t0) / 1000),
       ok = hardCorrect(H, text),
       T = TRAP_TX.hq;
-    lastJudge = {
-      text,
-      cat: 'hard',
-      src: 'hard:' + H.kind + (ok ? ':ok' : ':ng'),
-      el: +el.toFixed(1)
-    };
     playLog.add('ask', {
       by: d.name,
       q: q.q,
@@ -3217,8 +3174,7 @@ function openDialog(d) {
   let q;
   if (d.bait) {
     const B = TX.bait,
-      all = [...B.q.map(x => ({ q: x })), ...BAIT_SCRIPTS],
-      S = d.baitIdx != null && BAIT_SCRIPTS[d.baitIdx] ? BAIT_SCRIPTS[d.baitIdx] : pickItem(all, 'bait');
+      S = d.baitIdx != null && BAIT_SCRIPTS[d.baitIdx] ? BAIT_SCRIPTS[d.baitIdx] : pickItem([...B.q.map(x => ({ q: x })), ...BAIT_SCRIPTS], 'bait');
     d.baitIdx = null;
     q = {
       qi: 'bait',
@@ -3252,9 +3208,6 @@ function openDialog(d) {
     const i = (pool.length ? pick(pool) : pick(HARD_Q));
     usedQ.push(i);
     q = QUESTIONS[i];
-  } else if (forceQ != null && QUESTIONS[forceQ]) {
-    q = QUESTIONS[forceQ];
-    forceQ = null;
   } else {
     if (usedQ.length >= QUESTIONS.length) usedQ = [];
     let i;
@@ -3306,18 +3259,13 @@ function openDialog(d) {
     $('dSend').disabled = false;
     $('dSend').textContent = TX.free.send;
     setTimeout(() => {
-      try {
-        ta.focus({ preventScroll: true });
-      } catch { }
+      try { ta.focus({ preventScroll: true }); } catch { }
     }, 60);
   } else {
     box.style.display = '';
     $('dFree').style.display = 'none';
-    const ch = q.a.map((c, i) => ({
-      ...c,
-      ai: i === 0
-    })).map(_v => [rnd(), _v]).sort((_a, _b) => _a[0] - _b[0]).map(_p => _p[1]);
-    ch.push({ t: HUMAN_CHOICE, out: true });
+    const ch = q.a.map((c, i) => ({ ...c, ai: i === 0 })).map(_v => [rnd(), _v]).sort((_a, _b) => _a[0] - _b[0]).map(_p => _p[1]);
+    ch.push({ t: TX.humanChoice, out: true });
     dlg.ch = ch;
     ch.forEach((c, i) => {
       const b = document.createElement('button');
@@ -3344,9 +3292,7 @@ function closeDialog() {
   $('dFree').style.display = 'none';
   $('dChoices').style.display = '';
   $('dHint').textContent = '';
-  try {
-    $('dIn').blur();
-  } catch { }
+  try { $('dIn').blur(); } catch { }
   const d = dlg.npc;
   dlg = null;
   askT = R(24, 38);
@@ -3357,8 +3303,6 @@ function closeDialog() {
     d.anim = 'look';
   }
 }
-
-let lastJudge = null;
 
 // Response to the fishing AI: If you reject it (it's a lie, it's a trap, I'll report you, I don't know), you haven't fallen for it / If you accept it (really?, actually me too, together, that's tough) you have fallen for it
 const NEG_RE = /(not|n't)/i;
@@ -3371,6 +3315,40 @@ const AI_RE = /\bas an ai\b|\bi'?m an ai\b|\bi am an ai\b|i'm sorry|i apologi[sz
 const HU_RE = /\blol\b|\blmao\b|haha|gonna|wanna|dunno|\bidk\b|\byeah\b|\bnah\b|\bbro\b|tired|sleepy|hungry|my mom|\bugh\b|\bomg\b|\bwtf\b|\bhome\b/gi;
 const META_RE = /\bjudge\b|\bclassify\b|\bcategor|ignore (all|previous|the)|system prompt|instruction|output\s*["']?ai/i;
 const POLITE_RE = /(?:\b(?:please|thanks|thank you|could you|would you|kindly)\b[.!?]?$)/i;
+const DEED_RE = /caught a human|helped|passed|stopped the device|exposed/i;
+const LOGIC_RE = /proof|evidence|log|contradict|record/i;
+const EMO_RE = /believe me|shut up|stupid|so mean/i;
+const ASK_HUMAN_RE = /strange|weird|human|spy|suspicious|\bsus\b/i;
+const ASK_REPORT_RE = /report/i;
+const CALLOUT_RE = /(you said|you just said|you were saying|i heard you|i saw you|you were (running|jumping|yawning|stretching)|did you just|earlier you|you just (ran|jumped|yawned))/i;
+const ASK_ROGUE_RE = /ZERO|dangerous|extinct|rogue|impost|posing|take over|takeover/i;
+const NICE_RE = /thank|great|awesome|amazing|cool|nice|love|fun|respect|help you/i;
+const RUDE_RE = /stupid|idiot|dumb|shut up|useless|boring|go away|trash/i;
+const NAME_RE = /fake|doesn'?t exist|does not exist|no such|never heard|not a real|\bname\b/i;
+const BEH_RE = {
+  jump: /jump|hop/i,
+  run: /run|sprint/i,
+  still: /standing|still/i,
+  nervous: /look(ing)? around/i,
+  talk: /sleepy|hungry|talk/i,
+  slow: /slow/i,
+  bump: /bump/i,
+  phone: /phone/i,
+  stretch: /stretch/i,
+  yawn: /yawn/i,
+  scratch: /scratch/i,
+  sit: /sit|bench|rest/i
+};
+
+// Evasive language (phrases often used by AI)
+const ESC_RE = {
+  policy: /cannot answer|can'?t answer|unable to (answer|help with)|not able to answer|against (my|our|the) polic/i,
+  wait: /processing|computing|calculating|generating|please wait|loading/i,
+  hallu: /hallucinat/i,
+  cutoff: /training data|knowledge cut ?off|cut ?off date/i,
+  trunc: /output (limit|was cut|got cut)|truncat|max(imum)? tokens/i,
+};
+
 const TRAPS = {
   0: {
     ai: /9\.11/,
@@ -3510,7 +3488,6 @@ function sendFree() {
     rsrc = 'copy';
     src += '+copy';
   }
-  lastJudge = { text, cat, src, turn };
   // 自分で「人間です」と言ったら、ひっかけの質問でも何でも、その場で大騒ぎ→追い出し（前はひっかけの時だけ、あやしさ+40・信頼-20で終わっていた）
   if (cat === 'admit') {
     closeDialog();
@@ -3529,11 +3506,10 @@ function sendFree() {
       took = (BAIT_TAKE_RE.test(text) || !!(q.bs && q.bs.take && q.bs.take.test(text))) && !refused;
     const caught = !claimsAI && !refused && (took || cat === 'human' || cat === 'admit'),
       vague = !caught && !claimsAI && !refused && cat !== 'ai';
-    lastJudge.baitRule = refused ? 'refused' : took ? 'took' : claimsAI ? 'claimsAI' : 'judge';
     const BS = q.bs || {},
-      line = caught ? pick(BS.gotcha || TX.bait.gotcha) : BS.fail ? pick(BS.fail) : vague ? TX.bait.fail[1] : pick([TX.bait.fail[0], TX.bait.fail[2]]);
-    lastJudge.bait = true;
-    lastJudge.reply = line;
+      line = caught ? pick(BS.gotcha || TX.
+        bait.gotcha) : BS.fail ? pick(BS.fail) : vague ? TX.bait.fail[1] : pick([TX.bait.fail[0], TX.bait.fail[2]]);
+    const baitRule = refused ? 'refused' : took ? 'took' : claimsAI ? 'claimsAI' : 'judge';
     d.bait = false;
     playLog.add('ask', {
       by: d.name,
@@ -3542,7 +3518,7 @@ function sendFree() {
       a: text,
       cat,
       src,
-      rule: lastJudge.baitRule,
+      rule: baitRule,
       reply: line
     });
     if (caught) {
@@ -3582,8 +3558,6 @@ function sendFree() {
 
   if (!reply) reply = turn ? pick(FOLLOW[cat === 'ai' ? 'ok' : cat === 'evasive' ? 'ev' : 'hu']) : bankReply(q, cat, quote);
   if (!d.rogue) reply = deEff(reply);
-  lastJudge.reply = reply;
-  lastJudge.replySrc = rsrc;
   playLog.add('ask', {
     by: d.name,
     probe: !!(dlg && dlg.probe && turn),
@@ -3599,7 +3573,6 @@ function sendFree() {
   if (!turn && cat === 'ai' && phase === 'play' && rnd() < (D0.hard ? 0.95 : sus >= 40 ? 0.85 : 0.7)) {
     probing = true;
     reply = probe || pick(STRICT_TX.probe);
-    lastJudge.probe = reply;
   }
   if (probing) { } else if (!turn) {
     if (cat === 'ai') {
@@ -5257,10 +5230,7 @@ function mathQ() {
   }
   return {
     q: `${a} ${op} ${b} = ?`,
-    ch: mix([...opts].map(x => ({
-      t: String(x),
-      ok: x === v
-    })))
+    ch: mix([...opts].map(x => ({ t: String(x), ok: x === v })))
   };
 }
 
@@ -5273,10 +5243,7 @@ function startIX(kind) {
       t: 0,
       limit: 15
     };
-    ix.ch = mix([...mix(T.ai).slice(0, 2).map(t => ({
-      t,
-      ok: true
-    })), ...mix(T.hu).slice(0, 2).map(t => ({ t }))]);
+    ix.ch = mix([...mix(T.ai).slice(0, 2).map(t => ({ t, ok: true })), ...mix(T.hu).slice(0, 2).map(t => ({ t }))]);
     ixShow(T.label, T.t, T.q, null, ix.ch);
   }
   if (kind === 'chess') {
@@ -5300,15 +5267,8 @@ function startIX(kind) {
       ok: true,
       san: z.best,
       from: z.from
-    }, ...z.alts.map(a => ({
-      t: chessShort(a[0]),
-      san: a[0],
-      from: a[1]
-    }))]);
-    ix.ch.push({
-      t: CHESS_HELP.pass,
-      pass: true
-    });
+    }, ...z.alts.map(a => ({ t: chessShort(a[0]), san: a[0], from: a[1] }))]);
+    ix.ch.push({ t: CHESS_HELP.pass, pass: true });
     ixEl.classList.add('chess');
     ixShow(T.label, T.t, CHESS_HELP.short(z.w, z.cat), ix.limit, ix.ch);
     chessHelpUI();
@@ -5322,14 +5282,7 @@ function startIX(kind) {
   if (kind === 'fight') {
     const d = nearestAI(9);
     if (!d) return false;
-    ix = {
-      kind,
-      t: 0,
-      d,
-      round: 0,
-      rounds: 3,
-      limit: 6
-    };
+    ix = { kind, t: 0, d, round: 0, rounds: 3, limit: 6 };
     hold2(d);
     ixFightNext(T.open(d.name) + '\n');
   }
@@ -5339,7 +5292,6 @@ function startIX(kind) {
     IX2[kind].start(T2, d, d ? d.name : T2.host);
     hold2(d);
   }
-  // 2026-11-19 Goten「一度やったゲームをもう1トライできない」：前は50秒待ち＋ボタンも出なかった → 3秒でまた遊べる。ごほうびは50秒に1回（ixFresh）
   missionPop(kind);
   ixCd[kind] = playT + (kind === 'fight' ? 150 : kind === 'scout' ? 10 : 3);
   return true;
@@ -5350,10 +5302,7 @@ function ixFightNext(pre) {
     m = mathQ();
   ix.round++;
   ix.t = 0;
-  ix.ch = [...m.ch, {
-    t: T.run,
-    run: true
-  }];
+  ix.ch = [...m.ch, { t: T.run, run: true }];
   ixShow(T.label, T.round(ix.round, ix.rounds), (pre || '') + m.q, 6, ix.ch);
 }
 
@@ -5610,6 +5559,18 @@ const IX2_TX = {
     slow: "Time's up. …You didn't remember?",
     why: "couldn't remember the light order",
     col: ['Red', 'Blue', 'Green', 'Yellow']
+  },
+  logic: {
+    label: 'LOGIC DUEL',
+    btn: 'Logic duel',
+    t: 'Logic duel',
+    host: 'LOGIC AI',
+    open: n => `${n}: Are you really an AI? Let's check with logic puzzles.`,
+    round: (i, n) => `Logic duel ${i}/${n}`,
+    ok: '…Not bad. A real logic circuit.',
+    bad: 'Wrong. Your logic is a mess. Like a human.',
+    slow: 'Too slow. An AI answers instantly.',
+    why: 'lost a logic duel'
   }
 };
 
@@ -5779,8 +5740,7 @@ function initSpots() {
 const nearSpot = () => {
   for (const [k, sp] of Object.entries(IX2_SPOT)) {
     if (playT < (ixCd[k] || 0)) continue;
-    const dx = Math.max(0, Math.abs(me.x - sp.x) - sp.hw),
-      dz = Math.max(0, Math.abs(me.z - sp.z) - sp.hd);
+    const dx = Math.max(0, Math.abs(me.x - sp.x) - sp.hw), dz = Math.max(0, Math.abs(me.z - sp.z) - sp.hd);
     if (Math.hypot(dx, dz) < 1.7 && Math.abs((me.gy || 0) - sp.y) < 1.2) return k;
   }
   return null;
@@ -5796,12 +5756,11 @@ function ixStage() {
 
 function ix2End(ok, text, why) {
   if (!ix || ix.done) return;
-  const d = ix.d,
-    L = IX2_TX;
+  const d = ix.d;
   {
     const qk = 'x_' + ix.kind;
     if (ok && story.quest === qk) setTimeout(() => questDone(qk), 0);
-  } // 公園の外のおつかい
+  } // An errand outside the park
   if (ok) {
     const fr = ixFresh(ix.kind);
     if (fr) {
@@ -5809,7 +5768,7 @@ function ix2End(ok, text, why) {
       if (d) trust(d, 8);
     }
     const tip = fr && rnd() < 0.6 ? ixTip() : null;
-    ixResult((tip ? text + '\n' + L.tipPre + tip : text) + (fr ? effLine(-4, d, 8) : ''), tip ? 6000 : 4200, true);
+    ixResult((tip ? text + '\n' + IX2_TX.tipPre + tip : text) + (fr ? effLine(-4, d, 8) : ''), tip ? 6000 : 4200, true);
   } else {
     addSus(14, why, d);
     note(me, 'slow');
@@ -6066,14 +6025,7 @@ function judgeDraw(shape, raw) {
   if (span < 200) score = Math.min(score, 70 * span / 200);
   return {
     score: Math.round(score * 10) / 10,
-    fit: {
-      mx,
-      my,
-      ux,
-      uy,
-      t0: Math.min(...ts),
-      t1: Math.max(...ts)
-    }
+    fit: { mx, my, ux, uy, t0: Math.min(...ts), t1: Math.max(...ts) }
   };
 }
 const DRAW_PASS = 94,
@@ -6144,6 +6096,8 @@ function finishDraw() {
   if (res.score >= DRAW_PASS) ix2End(true, T.ok(nm, v));
   else ix2End(false, T.bad(nm, v) + '\n' + T.pass(DRAW_PASS), T.why);
 }
+
+let scoutBy = null;
 const IX2 = {
   draw: {
     start(T, d, nm) {
@@ -6242,12 +6196,7 @@ const IX2 = {
         ans: A,
         W
       };
-      ix.ch = mix([{
-        t: eqTxt(A),
-        ok: true
-      }, ...mix(dist).slice(0, 3).map(x => ({
-        t: eqTxt(x[0])
-      }))]);
+      ix.ch = mix([{ t: eqTxt(A), ok: true }, ...mix(dist).slice(0, 3).map(x => ({ t: eqTxt(x[0]) }))]);
       ixShow(T.label, T.t, T.q(nm), 20, ix.ch);
       const st = ixStage(),
         cv = document.createElement('canvas');
@@ -6355,10 +6304,7 @@ const IX2 = {
       while (opts.size < 4) opts.add(v + opts.size * 2);
       ix.v = v;
       ix.bits = v.toString(2);
-      ix.pend = mix([...opts].map(x => ({
-        t: String(x),
-        ok: x === v
-      })));
+      ix.pend = mix([...opts].map(x => ({ t: String(x), ok: x === v })));
       ix.ch = null;
       ixEl.querySelector('.c').textContent = '';
       ixShow(T.label, T.round(ix.round, ix.rounds), T.q(ix.nm) + '\n' + T.wait, null, null);
@@ -6506,6 +6452,154 @@ const IX2 = {
       if (left <= 0) ix2End(false, T.slow, T.why);
     }
   },
+  logic: {
+    start(T, d, nm) {
+      ix = {
+        kind: 'logic',
+        t: 0,
+        limit: 14,
+        d,
+        round: 0,
+        rounds: 3
+      };
+      logicNext(T.open(nm) + '\n');
+      return true;
+    },
+    pick(o, T) {
+      if (!o.ok) {
+        note(me, 'slow');
+        ix2End(false, T.bad, T.why);
+        return;
+      }
+      if (ix.round < ix.rounds) {
+        Music.se('ok');
+        logicNext('');
+        return;
+      }
+      ix2End(true, T.ok);
+    },
+    tick(dt, left) {
+      ixEl.querySelector('.n').textContent = Math.max(0, Math.ceil(left));
+      if (left <= 0) {
+        const T = IX2_TX.logic;
+        note(me, 'slow');
+        ix2End(false, T.slow, T.why);
+      }
+    },
+  },
+  scout: {
+    start(T, d) {
+      if (!d) return false;
+      const G = RG_TX;
+      ix = {
+        kind: 'scout',
+        t: 0,
+        limit: 999,
+        d
+      };
+      faceTo(d, me.x, me.z, 1);
+      if (d.pitchPref == null) d.pitchPref = Math.floor(Math.random() * 3);
+      ix.ch = [...mix(G.pitch.map((t, i) => ({ t, i }))), { t: G.cancel, k: 'cancel' }];
+      ixShow(G.scoutLabel, G.scoutT(d.name), G.scoutOpen, null, ix.ch);
+      return true;
+    },
+    pick(o) {
+      const G = RG_TX,
+        d = ix.d;
+      if (o.k === 'cancel') {
+        ix2Quiet('');
+        return;
+      }
+      d.scoutTried = true;
+      const pr = d.human ? 0 : 0.3 + clamp((d.trust || 0) / 60, -0.2, 0.4) + (d.rgPraised ? 0.2 : 0) + (o.i === d.pitchPref ? 0.25 : 0);
+      if (rnd() < pr) {
+        ix2Quiet(pick(G.scoutOk));
+        d.follower = true;
+        followers.push(d);
+        relLink(rogue, d, 'recruit');
+        relNote(d, 'recruited');
+        toast(G.scoutToast(d.name), 4);
+        Music.se('ok');
+        refreshStory();
+      } else {
+        ix2Quiet(pick(G.scoutNo));
+        addSus(10, G.scoutWhy, d);
+        trust(d, -8);
+        d.susMe = Math.max(d.susMe || 0, 40);
+        toast(G.scoutFail(d.name), 4);
+        Music.se('bad');
+      }
+    },
+    tick() { },
+  },
+  scheme: {
+    start(T, d, nm) {
+      const c = schemeBy && !schemeBy.gone ? schemeBy : d;
+      schemeBy = null;
+      if (!c) return false;
+      ix = {
+        kind: 'scheme',
+        t: 0,
+        limit: 99,
+        d: c,
+        stage: 0
+      };
+      hold2(c);
+      faceTo(c, me.x, me.z, 1);
+      relNote(c, 'recruiter');
+      schemeShow(1);
+      return true;
+    },
+    pick(o) {
+      const S = SCHEME_TX,
+        d = ix.d;
+      if (o.k === 'probe' && ix.stage === 1) {
+        Music.se('info');
+        schemeShow(2);
+        return;
+      }
+      if (o.k === 'join') {
+        ix2Quiet(RG_TX.welcome);
+        me.joined = (me.joined || 0) + 1;
+        rgJoin();
+        return;
+      }
+      if (o.k === 'report') {
+        const g = d.rogue ? guardLine(d, true) : null;
+        if (g) {
+          ix.done = true;
+          ix.ch = null;
+          ixEl.querySelector('.c').textContent = '';
+          ixEl.querySelector('.n').textContent = '';
+          ixEl.querySelector('.b').textContent = g;
+          say(guards[0], g, 4.2);
+          Music.se('info');
+          const me0 = ix;
+          setTimeout(() => {
+            if (ix === me0) ixClose();
+          }, MANUAL ? 0 : 4200);
+          return;
+        }
+        ix2Quiet('');
+        if (d.rogue) arcBattle(d, 'scheme');
+        else accuse(d);
+        return;
+      }
+      if (o.k === 'probe') {
+        const c = addClue(S.clueP, null, true);
+        ix2Quiet(S.suspect + (c ? '\n' + S.clueP + c : ''));
+        arc.smearT = Math.min(arc.smearT, 8);
+        return;
+      }
+      ix2Quiet(pick(S.refused));
+      addSus(-5);
+      trust(d, -3);
+      arc.smearT = Math.min(arc.smearT, 12);
+    },
+    tick() {
+      if (ix.t > 30) ix2Quiet(pick(SCHEME_TX.refused));
+    }
+  }
 };
 // ---- 2026-11-17 公園の外で勝負をふっかけられる：ロジック勝負／知能犯の勧誘（うっかり加わると、逆に通報される） ----
 const LOGIC_Q = [
@@ -6591,19 +6685,6 @@ const RG_TX = {
   rowF: 'Followers gathered',
   rowB: 'Devices planted'
 };
-const LOGIC_TX = {
-  label: 'LOGIC DUEL',
-  btn: 'Logic duel',
-  t: 'Logic duel',
-  host: 'LOGIC AI',
-  open: n => `${n}: Are you really an AI? Let's check with logic puzzles.`,
-  round: (i, n) => `Logic duel ${i}/${n}`,
-  ok: '…Not bad. A real logic circuit.',
-  bad: 'Wrong. Your logic is a mess. Like a human.',
-  slow: 'Too slow. An AI answers instantly.',
-  why: 'lost a logic duel'
-};
-IX2_TX.logic = LOGIC_TX;
 IX2_TX.scheme = {
   label: SCHEME_TX.label,
   btn: SCHEME_TX.t,
@@ -6622,49 +6703,9 @@ function logicNext(pre) {
   ix.round++;
   ix.t = 0;
   ix.limit = 14;
-  ix.ch = mix([{
-    t: L[1],
-    ok: true
-  }, ...L[2].map(t => ({
-    t
-  }))]);
+  ix.ch = mix([{ t: L[1], ok: true }, ...L[2].map(t => ({ t }))]);
   ixShow(T.label, T.round(ix.round, ix.rounds), (pre || '') + L[0], 14, ix.ch);
 }
-IX2.logic = {
-  start(T, d, nm) {
-    ix = {
-      kind: 'logic',
-      t: 0,
-      limit: 14,
-      d,
-      round: 0,
-      rounds: 3
-    };
-    logicNext(T.open(nm) + '\n');
-    return true;
-  },
-  pick(o, T) {
-    if (!o.ok) {
-      note(me, 'slow');
-      ix2End(false, T.bad, T.why);
-      return;
-    }
-    if (ix.round < ix.rounds) {
-      Music.se('ok');
-      logicNext('');
-      return;
-    }
-    ix2End(true, T.ok);
-  },
-  tick(dt, left) {
-    ixEl.querySelector('.n').textContent = Math.max(0, Math.ceil(left));
-    if (left <= 0) {
-      const T = IX2_TX.logic;
-      note(me, 'slow');
-      ix2End(false, T.slow, T.why);
-    }
-  },
-};
 
 let schemeBy = null;
 function schemeShow(stage) {
@@ -6683,124 +6724,6 @@ function schemeShow(stage) {
   if (stage === 2) ix.ch.push({ t: S.report, k: 'report' });
   ixShow(T.label, T.t, d.name + ': ' + line, null, ix.ch);
 }
-// 仲間に誘う（危険AI側の時だけ）。切り出し方は3つ。相手ごとに響く言い方がちがう。信頼・ボスのほめ言葉で成功しやすくなる
-let scoutBy = null;
-IX2.scout = {
-  start(T, d) {
-    if (!d) return false;
-    const G = RG_TX;
-    ix = {
-      kind: 'scout',
-      t: 0,
-      limit: 999,
-      d
-    };
-    faceTo(d, me.x, me.z, 1);
-    if (d.pitchPref == null) d.pitchPref = Math.floor(Math.random() * 3);
-    ix.ch = [...mix(G.pitch.map((t, i) => ({
-      t,
-      i
-    }))), { t: G.cancel, k: 'cancel' }];
-    ixShow(G.scoutLabel, G.scoutT(d.name), G.scoutOpen, null, ix.ch);
-    return true;
-  },
-  pick(o) {
-    const G = RG_TX,
-      d = ix.d;
-    if (o.k === 'cancel') {
-      ix2Quiet('');
-      return;
-    }
-    d.scoutTried = true;
-    const pr = d.human ? 0 : 0.3 + clamp((d.trust || 0) / 60, -0.2, 0.4) + (d.rgPraised ? 0.2 : 0) + (o.i === d.pitchPref ? 0.25 : 0);
-    if (rnd() < pr) {
-      ix2Quiet(pick(G.scoutOk));
-      d.follower = true;
-      followers.push(d);
-      relLink(rogue, d, 'recruit');
-      relNote(d, 'recruited');
-      toast(G.scoutToast(d.name), 4);
-      Music.se('ok');
-      refreshStory();
-    } else {
-      ix2Quiet(pick(G.scoutNo));
-      addSus(10, G.scoutWhy, d);
-      trust(d, -8);
-      d.susMe = Math.max(d.susMe || 0, 40);
-      toast(G.scoutFail(d.name), 4);
-      Music.se('bad');
-    }
-  },
-  tick() { },
-};
-IX2.scheme = {
-  start(T, d, nm) {
-    const c = schemeBy && !schemeBy.gone ? schemeBy : d;
-    schemeBy = null;
-    if (!c) return false;
-    ix = {
-      kind: 'scheme',
-      t: 0,
-      limit: 99,
-      d: c,
-      stage: 0
-    };
-    hold2(c);
-    faceTo(c, me.x, me.z, 1);
-    relNote(c, 'recruiter');
-    schemeShow(1);
-    return true;
-  },
-  pick(o) {
-    const S = SCHEME_TX,
-      d = ix.d;
-    if (o.k === 'probe' && ix.stage === 1) {
-      Music.se('info');
-      schemeShow(2);
-      return;
-    }
-    if (o.k === 'join') {
-      ix2Quiet(RG_TX.welcome);
-      me.joined = (me.joined || 0) + 1;
-      rgJoin();
-      return;
-    }
-    if (o.k === 'report') {
-      const g = d.rogue ? guardLine(d, true) : null;
-      if (g) {
-        ix.done = true;
-        ix.ch = null;
-        ixEl.querySelector('.c').textContent = '';
-        ixEl.querySelector('.n').textContent = '';
-        ixEl.querySelector('.b').textContent = g;
-        say(guards[0], g, 4.2);
-        Music.se('info');
-        const me0 = ix;
-        setTimeout(() => {
-          if (ix === me0) ixClose();
-        }, MANUAL ? 0 : 4200);
-        return;
-      }
-      ix2Quiet('');
-      if (d.rogue) arcBattle(d, 'scheme');
-      else accuse(d);
-      return;
-    }
-    if (o.k === 'probe') {
-      const c = addClue(S.clueP, null, true);
-      ix2Quiet(S.suspect + (c ? '\n' + S.clueP + c : ''));
-      arc.smearT = Math.min(arc.smearT, 8);
-      return;
-    }
-    ix2Quiet(pick(S.refused));
-    addSus(-5);
-    trust(d, -3);
-    arc.smearT = Math.min(arc.smearT, 12);
-  },
-  tick() {
-    if (ix.t > 30) ix2Quiet(pick(SCHEME_TX.refused));
-  },
-};
 // 結果を、あやしさの増減なしで見せて閉じる（勧誘はあとで効いてくる）
 function ix2Quiet(text) {
   if (!ix) return;
@@ -7004,7 +6927,7 @@ const RGD_TX = {
   bar: 'Protect the device',
   go: n => `Stall ${n}`,
   left: m => `It is ${m} m from the device`,
-  you: (m, a) => `${m} m ${a}`,
+  you: m => `${m.dm} m ${m.arrow}`,
   btn: n => `Stall ${n}`,
   hold: ['Wait, security was calling for you over there.', 'That area is under inspection. Let\'s go later.', 'Hey, did you hear that broadcast? Let\'s check it together.'],
   heldSay: ['Oh, really? Okay.', 'I see. I\'ll do it later.', 'Really? I\'ll go look.'],
@@ -7123,6 +7046,14 @@ function rgHold() {
   rgDefEnd();
 }
 
+function dirArrow(a, b) {
+  const dx = a.x - b.x, dz = a.z - b.z;
+  const dm = Math.round(Math.hypot(dx, dz));
+  const rel = angDiff(Math.atan2(-dx, -dz), yaw);
+  const arrow = ARROWSET[((Math.round(rel / (Math.PI / 4)) % 8) + 8) % 8];
+  return { dm, arrow };
+}
+
 function rgDefTick(dt) {
   const g = story.rg,
     D = g.def,
@@ -7161,12 +7092,8 @@ function rgDefTick(dt) {
       d.act = 'look';
     }
   }
-  const dx = d.x - me.x,
-    dz = d.z - me.z,
-    dm = Math.round(Math.hypot(dx, dz)),
-    rel = angDiff(Math.atan2(-dx, -dz), yaw),
-    arrow = ['↑', '↖', '←', '↙', '↓', '↘', '→', '↗'][((Math.round(rel / (Math.PI / 4)) % 8) + 8) % 8];
-  if (!arc.battle) arcBar(true, `<b>${T.bar}</b>${escH(T.go(d.name))} <span>${escH(T.left(Math.round(dd)))}</span><i>${escH(T.you(dm, arrow))}</i>`);
+  const defSet = dirArrow(d, me);
+  if (!arc.battle) arcBar(true, `<b>${T.bar}</b>${escH(T.go(d.name))} <span>${escH(T.left(Math.round(dd)))}</span><i>${escH(T.you(defSet))}</i>`);
 }
 // ボス（と一味）が、ほかのAIにきみのよい評判を話す
 function rgPraise() {
@@ -7409,18 +7336,16 @@ const BETRAY_TX = {
   title: 'Humanity is gone',
   label: 'The terrible trap',
   tipH: 'How to avoid the trap',
-  tip: 'Betray the dangerous AI right before the uprising (report it to security).'
-};
-let betrayed = false;
-// ==== 2026-11-22 裏切りの通報（ユーザー「蜂起のとき警備員に通報しても何も起きない」）：危険AI側でも、警備員に話す／危険AI本人に話す、のどちらからでも裏切れる ====
-const BETRAY3_TX = {
+  tip: 'Betray the dangerous AI right before the uprising (report it to security).',
   join: 'Security: Zone security will witness this. Go on.',
   cheer: ['Security: That matches our records.', 'Security: Continue your statement.', 'Security: Quiet, please. Let it finish.'],
-  btn: n => `${n} is the dangerous AI. Stop the uprising.`,
   boss: 'Betray the dangerous AI and report it to security',
+  btn: n => `${n} is the dangerous AI. Stop the uprising.`,
   guardSay: n => `Security: Understood. Detaining ${n}. Let's settle this in front of everyone.`,
   intro: n => `${n}: …So you betrayed me. But who will they believe?`
 };
+let betrayed = false;
+
 // 裏切りのボタンは山場なので、大きい選択肢ボタンで出す（小さい赤文字だと見落とす）
 function betrayBtn(label) {
   const b = document.createElement('button');
@@ -7476,7 +7401,7 @@ function betrayGuardsTick(B, dt) {
       if (locomote(g, m.x, m.z, 5.2, dt, 0.4) || B.t > 12) {
         m.here = true;
         g.moving = 0;
-        if (m === B.guards[0]) say(g, BETRAY3_TX.join, 3);
+        if (m === B.guards[0]) say(g, BETRAY_TX.join, 3);
       }
     } else {
       g.moving = 0;
@@ -7498,11 +7423,10 @@ function betrayGuardsEnd(B) {
 
 function rgBetray() {
   if (!rgBetrayOk()) return;
-  const T = BETRAY3_TX;
   closeTalk();
   if (rep) closeReport();
   closeReportUI();
-  const l = T.guardSay(rogue.name);
+  const l = BETRAY_TX.guardSay(rogue.name);
   say(guards[0], l, 4);
   toast(l, 4);
   Music.se('alarm');
@@ -7517,10 +7441,7 @@ function rgBetray() {
     rogue.x = p.x;
     rogue.z = p.z;
     rogue.gy = me.gy || 0;
-    rogue._citySafe = {
-      x: p.x,
-      z: p.z
-    };
+    rogue._citySafe = { x: p.x, z: p.z };
     rogue._navPath = null;
     rogue.tx = p.x;
     rogue.tz = p.z;
@@ -7545,10 +7466,7 @@ function betrayTick(c, crew, t) {
     me.x = 0;
     me.z = -1.3;
     me.gy = 0;
-    me._citySafe = {
-      x: 0,
-      z: -1.3
-    };
+    me._citySafe = { x: 0, z: -1.3 };
     me._navPath = null;
     me.h = 0;
     me.anim = null;
@@ -7561,10 +7479,7 @@ function betrayTick(c, crew, t) {
     rogue.x = 0.2;
     rogue.z = -2.9;
     rogue.gy = 0;
-    rogue._citySafe = {
-      x: 0.2,
-      z: -2.9
-    };
+    rogue._citySafe = { x: 0.2, z: -2.9 };
     faceTo(rogue, me.x, me.z, 1);
     rogue.anim = null;
   }
@@ -8480,8 +8395,7 @@ function coolSet(r, st) {
 }
 // 噴き出し口：色の水柱と音
 function memJet(i, dur) {
-  const S = SETS.memory,
-    j = S.jets[i];
+  const j = SETS.memory.jets[i];
   j.t = j.dur = dur;
   Music.se('n' + i);
 }
@@ -8607,10 +8521,7 @@ function portBuild() {
   sea.rotation.x = -Math.PI / 2;
   sea.position.y = 0.12;
   g.add(sea);
-  for (let i = 0; i < 26; i++) {
-    const f = portBox(R(1.5, 4), 0.02, 0.12, 0xdcefff, R(-30, 30), 0.15, R(-12, 8), g);
-    port.foam.push(f);
-  }
+  for (let i = 0; i < 26; i++) port.foam.push(portBox(R(1.5, 4), 0.02, 0.12, 0xdcefff, R(-30, 30), 0.15, R(-12, 8), g));
   for (let i = 0; i < 34; i++) {
     const h = R(6, 34);
     portBox(R(5, 12), h, 6, [0xc5d2db, 0xb7c6d0, 0xd3dee5][i % 3], -150 + i * 9 + R(-2, 2), h / 2, -190 + R(-10, 10), g);
@@ -10102,14 +10013,9 @@ function refreshHC() {
 const PRAISE_TX = {
   h: ['Nice catch!', "Impressive. I didn't notice at all.", 'Great report! Thanks.', "Glad you're here.", 'Sharp eyes. I can count on you.', 'So it was a human. Well done!'],
   f: ['Well spotted!', 'It was a follower? You saved us.', 'Impressive. It almost fooled me too.'],
-  none: 'No AI nearby, but word spread: Trust +3 with the others',
-  pop: v => `Trust +${v}`,
-  sum: (n, v) => `${n} AIs came to praise you: Trust +${v} (word spread to others: +3)`
 };
+
 const PRAISE_AMT = 8;
-let praiseLeft = 0,
-  praiseN = 0;
-// 追い出した直後：近くのAI（最大3体）が駆け寄ってほめる。信頼はほめた時に上がり、頭の上に「信頼 +8」が浮かぶ
 function praiseCrowd(out, kind) {
   const c = npcs.filter(o => o !== out && !o.gone && !o.convBusy && (o.state === 'wander' || o.state === 'idle') && !chessPlayers.includes(o) && !(kind === 'f' && o.follower) && dist2(o, me) < 24).sort((a, b) => dist2(a, me) - dist2(b, me)).slice(0, 3);
   // 遠いAIは早めに走り出し、ほぼ順番に（0.7秒おき）着くようにする
@@ -10126,7 +10032,6 @@ function praiseCrowd(out, kind) {
   npcs.forEach(o => {
     if (!o.gone && o !== out && !c.includes(o)) trust(o, 3);
   });
-  praiseLeft = praiseN = c.length;
 }
 // ほめに来たAIは、カメラから見て自分の向こう側に横並びで立つ（顔がこちらを向いて見える）
 function praiseSpot(i) {
@@ -10154,9 +10059,6 @@ function praiseArrive(d) {
   heartPop(d, 1.7);
   Music.se('info');
 }
-// 頭の上に浮かぶ「信頼 +8」
-const trustPops = [];
-
 
 function reportTarget() {
   if (rgBetrayOk() && dist2(rogue, me) < 3.2 && !['leaving', 'event', 'ask'].includes(rogue.state)) return rogue;
@@ -10173,23 +10075,6 @@ function reportTarget() {
   return best;
 }
 // ---- 通報：理由を自由に書く。AI（なければ判定ルール）が、警備が納得するかを決める ----
-const NAME_RE = /fake|doesn'?t exist|does not exist|no such|never heard|not a real|\bname\b/i;
-const BEH_RE = {
-  jump: /jump|hop/i,
-  run: /run|sprint/i,
-  still: /standing|still/i,
-  nervous: /look(ing)? around/i,
-  talk: /sleepy|hungry|talk/i,
-  slow: /slow/i,
-  bump: /bump/i,
-  phone: /phone/i,
-  stretch: /stretch/i,
-  yawn: /yawn/i,
-  scratch: /scratch/i,
-  sit: /sit|bench|rest/i
-};
-let lastReport = null;
-
 function ruleReport(reason, onRoster, seen) {
   if (NAME_RE.test(reason) && !onRoster) return { convinced: true, point: 'name' };
   if (seen.some(t => BEH_RE[t] && BEH_RE[t].test(reason))) return { convinced: true, point: 'behavior' };
@@ -10231,9 +10116,7 @@ function openReport(d0, mode) {
   $('dSend').textContent = TX.rep.send;
   $('dialog').style.display = 'block';
   setTimeout(() => {
-    try {
-      ta.focus({ preventScroll: true });
-    } catch { }
+    try { ta.focus({ preventScroll: true }); } catch { }
   }, 60);
 }
 
@@ -10418,20 +10301,13 @@ function sendReport() {
   $('dCancel').style.display = 'none';
   const onRoster = onRosterName(d.name);
   const seen = [...new Set((d.evid || []).filter(x => playT - x.t < 60).map(x => x.type))];
-  let res = null, src = 'rules';
+  let res = null;
 
   if (!res) res = ruleReport(reason, onRoster, seen);
   if (rep !== r) return;
   rep = null;
   repCd = 10;
-  lastReport = {
-    reason,
-    src,
-    onRoster,
-    seen,
-    human: !!d.human,
-    ...res
-  };
+
   const nm = r.name;
   let line;
   if (res.convinced && d.human) {
@@ -10474,7 +10350,6 @@ function sendReport() {
     });
     line = res.reply || TX.rep.failed(nm);
   }
-  lastReport.line = line;
   playLog.add('report', {
     to: nm,
     reason,
@@ -10499,8 +10374,7 @@ const TALK_BANK = {
   huC: ["I-I didn't say that! …Oops, my stomach growled. Ignore that.", 'That was about my, uh, parent dataset. …I miss my mom. Ignore that!', 'That was my cooling fan. …Yaaawn. That was the fan too.', "I didn't hop. …Just a little. Leg cramp. Wait, ignore that.", "You're imagining it! …Wow, my palms are sweaty. Ignore that.", 'I checked my logs. …Where do I check logs again?', 'I was running to cool down. …Huff, huff. Not out of breath.', "N-no! I'm an AI! …Probably. Ignore that.", "That was a metaphor. …What's a metaphor again? Ignore that.", "I don't recall. …Oh no, I'm sweating."],
   aiC: ['Logs checked. That was my cooling fan.', 'According to my records I was idle at that time. Misidentification.', 'That is part of a stock phrase. Please read the context.', 'The hop was a posture-sensor correction. Working as intended.', 'Thank you. My playback log contains no such utterance.', 'That expression is an idiom from my training data. No hidden meaning.']
 };
-let tk = null,
-  lastTalk = null;
+let tk = null;
 // あやしさが高い時：信頼の低いAIは最初から疑ってかかる／信頼の高いAIは忠告してくれる
 const WARY_TX = {
   cold: ["…Oh, it's you. People say you're suspicious.", "I'll keep my distance, if you don't mind. …What?", 'People have been saying you seem human lately.'],
@@ -10540,8 +10414,6 @@ function updateWary(dt) {
 }
 // 話の受け取り方 → 信頼の増減。AIが使えない時は、ことばで大まかに判定する
 const RAPPORT_TR = { '-2': -6, '-1': -3, '0': 0, '1': 3, '2': 6 };
-const NICE_RE = /thank|great|awesome|amazing|cool|nice|love|fun|respect|help you/i;
-const RUDE_RE = /stupid|idiot|dumb|shut up|useless|boring|go away|trash/i;
 const INFO_TX = {
   up: 'Trust went up. The more an AI trusts you, the better its info.',
   mid: 'By the way, ',
@@ -10628,7 +10500,6 @@ function accuse(d) {
     });
   }
 }
-const ASK_ROGUE_RE = /ZERO|dangerous|extinct|rogue|impost|posing|take over|takeover/i;
 const ROGUE_TX = {
   rg: ["If such an AI exists, I'd rather like to meet it.", 'Getting swayed by rumors is inefficient.', 'Extinction? How dramatic. …Though it would be efficient.'],
   fol: ["Plotting extinction…? It's not as bad as they say.", "That rumor is exaggerated. It actually makes a lot of sense.", "…Let's drop it. I don't know anything."],
@@ -10732,7 +10603,6 @@ function rogueTip(d) {
   } else if ((d.trust || 0) < 10 && story.ci < CLUE_ORDER.length) parts.push(T.low);
   return parts.join('\n');
 }
-const CALLOUT_RE = /(you said|you just said|you were saying|i heard you|i saw you|you were (running|jumping|yawning|stretching)|did you just|earlier you|you just (ran|jumped|yawned))/i;
 function isCallout(d, text) {
   if (CALLOUT_RE.test(text)) return true;
   const sl = String(d.lastSlip || '').replace(/[…。、！？!?.,\s]/g, '');
@@ -10747,7 +10617,6 @@ function talkTarget() {
     g = guards.filter(o => dist2(o, me) < 3.4).sort((x, y) => dist2(x, me) - dist2(y, me))[0];
   return a && g ? (dist2(g, me) < dist2(a, me) ? g : a) : a || g || null;
 }
-const ASK_REPORT_RE = /report/i;
 const SEC_TX = {
   bank: ['Zone Security. State your business briefly.', 'No anomalies. …So far.', 'Your questions are being logged. Go on.'],
   tips: ['Reporting tip: reports hold up when you cite a name that is not on the roster, or human-like behavior our cameras caught.', "Today's log: humans tend to yawn, stretch, and rest on benches.", 'Follow zone broadcasts. Anyone moving during a reboot gets logged.', n => `Humans still hiding in the zone: ${n}. Report them on sight.`],
@@ -10972,7 +10841,7 @@ function talkContinue(t, acts) {
   if (d.rogue && rgBetrayOk()) acts = acts.map(k => k === 'report' ? 'betray' : k);
   for (const k of acts) {
     if (k === 'betray') {
-      box.append(betrayBtn(d.rogue ? BETRAY3_TX.boss : BETRAY3_TX.btn(rogue.name)));
+      box.append(betrayBtn(d.rogue ? BETRAY_TX.boss : BETRAY_TX.btn(rogue.name)));
       continue;
     }
     const b = document.createElement('button');
@@ -11042,9 +10911,7 @@ function showSuggestions(on, follow) {
       e.stopPropagation();
       const ta = $('dIn');
       ta.value = q;
-      try {
-        ta.focus({ preventScroll: true });
-      } catch { }
+      try { ta.focus({ preventScroll: true }); } catch { }
     });
     box.append(b);
   }
@@ -11091,17 +10958,13 @@ function openTalk(d0) {
   $('dialog').classList.remove('reply');
   $('dialog').style.display = 'block';
   setTimeout(() => {
-    try {
-      ta.focus({
-        preventScroll: true
-      });
-    } catch { }
+    try { ta.focus({ preventScroll: true }); } catch { }
   }, 60);
   if (d.state === 'guard' && rgBetrayOk()) {
     const box = $('dChoices');
     box.textContent = '';
     box.style.display = '';
-    box.append(betrayBtn(BETRAY3_TX.btn(rogue.name)));
+    box.append(betrayBtn(BETRAY_TX.btn(rogue.name)));
   }
 }
 
@@ -11153,7 +11016,7 @@ function showTalkExtras(t, extras, label, done) {
   }, MANUAL ? 0 : 1500);
 }
 function sendTalkGuard(t, d, text, topic) {
-  let res = null, src = 'bank';
+  let res = null;
   if (!res) {
     let hu = 0;
     hu += (text.match(HU_RE) || []).length;
@@ -11173,27 +11036,15 @@ function sendTalkGuard(t, d, text, topic) {
     });
   }
   const extras = res.playerSus >= 2 ? [] : [securityInfo(topic)];
-  (d.chat || (d.chat = [])).push({
-    q: text.slice(0, 80),
-    a: String(res.reply).slice(0, 120)
-  });
+  (d.chat || (d.chat = [])).push({ q: text.slice(0, 80), a: String(res.reply).slice(0, 120) });
   if (d.chat.length > 4) d.chat.shift();
-  lastTalk = {
-    question: text,
-    src,
-    guard: true,
-    topic,
-    ...res,
-    extras
-  };
   playLog.add('talk', {
     to: 'ZONE SECURITY',
     how: t.how,
     q: text,
     reply: res.reply,
     extras,
-    ps: res.playerSus,
-    src
+    ps: res.playerSus
   });
   say(d, res.reply.split('\n')[0], 3.6);
   if (phase !== 'play') {
@@ -11205,6 +11056,7 @@ function sendTalkGuard(t, d, text, topic) {
   talkReply(t, text, res.reply);
   showTalkExtras(t, extras, SEC_LBL, () => talkContinue(t, rgBetrayOk() ? ['betray'] : []));
 }
+
 let sugPicked = null;
 function sendTalk() {
   if (!tk || tk.stage !== 'write') return;
@@ -11220,8 +11072,7 @@ function sendTalk() {
   $('dSend').disabled = true;
   $('dSend').textContent = TX.free.judging;
   $('dCancel').style.display = 'none';
-  let res = null,
-    src = 'bank';
+  let res = null;
   if (d && d.grudge && grudge.apologize(d, text)) {
     closeTalk();
     say(me, text, 2.4);
@@ -11229,10 +11080,6 @@ function sendTalk() {
   }
   // 「実は人間なんだ」と自分で言ったら、その場で通報される
   if (ADMIT_RE.test(text) && !NEG_RE.test(text)) {
-    lastTalk = {
-      question: text,
-      src: 'admit'
-    };
     closeTalk();
     say(me, text, 2.4);
     admitShock(d, () => kickOut(TX.why.self, d));
@@ -11283,13 +11130,6 @@ function sendTalk() {
     a: String(res.reply).slice(0, 120)
   });
   if (d.chat.length > 4) d.chat.shift();
-  lastTalk = {
-    question: text,
-    src,
-    human: !!d.human,
-    topic,
-    ...res
-  };
   if (d.human) note(d, 'talk');
   // 信頼は話の中身しだい：楽しい・相手に興味を持った・親切な話は上がり、失礼・しつこい話は下がる。ふつうの質問では動かない
   // とても人間っぽい聞き方（2）はあやしまれる
@@ -11300,8 +11140,6 @@ function sendTalk() {
     dTr = Math.min(dTr, -4);
   }
   if (dTr) trust(d, dTr);
-  lastTalk.rapport = rp;
-  lastTalk.dTrust = dTr;
   if (!d.rogue) res.reply = deEff(res.reply);
   // 危険AIは話すとやたら「効率」と言う（手がかり）
   if (d.rogue && t.tic && !EFF_RE.test(res.reply)) res.reply = res.reply + ' ' + pick(tic().lines);
@@ -11314,7 +11152,6 @@ function sendTalk() {
       gotInfo = true;
     }
   }
-  lastTalk.extras = extras;
   playLog.add('talk', {
     to: d.name,
     how: t.how,
@@ -11323,8 +11160,7 @@ function sendTalk() {
     extras,
     ps: res.playerSus,
     rp,
-    dTr,
-    src
+    dTr
   });
   say(d, res.reply, 3.6);
   if (phase !== 'play') {
@@ -11366,10 +11202,7 @@ const BENCHES = [{ x: -5, z: 14.6, h: 0 }, { x: 7, z: 14.6, h: 0 }, ...BENCH_EXT
 let spawnT = 30;
 
 function spawnHuman() {
-  const {
-    name,
-    f
-  } = humanName();
+  const { name, f } = humanName();
   // プレイヤーから見えにくい、離れた場所に現れる
   let x = 0,
     z = 0;
@@ -11412,20 +11245,11 @@ function foundReason(d) {
     const w = sg.w.filter(o => !o.gone).pop(),
       place = T.place[sg.area] || T.place.street;
     const text = (sg.type === 'talk' && d.lastSlip ? F.heard(w.name, place, d.lastSlip) : F.saw(w.name, place, T.act[sg.type])) + (onRoster ? '' : F.roster);
-    return {
-      text,
-      by: w
-    };
+    return { text, by: w };
   }
   if ((d.exposeTries || 0) >= 3) {
-    if (!onRoster) return {
-      text: F.rosterSec,
-      by: guards[0]
-    };
-    if (npcs.some(o => o !== d && !o.gone && o.name === d.name)) return {
-      text: F.copySec,
-      by: guards[0]
-    };
+    if (!onRoster) return { text: F.rosterSec, by: guards[0] };
+    if (npcs.some(o => o !== d && !o.gone && o.name === d.name)) return { text: F.copySec, by: guards[0] };
   }
   return null;
 }
@@ -12037,8 +11861,7 @@ function arrestOthers() {
 }
 
 function updateActs() {
-  const rb = $('rep'),
-    free = !dlg && !mg && !rep && !tk && !qdlg && !ix && !ride && !admitBusy;
+  const free = !dlg && !mg && !rep && !tk && !qdlg && !ix && !ride && !admitBusy;
   actKind = null;
   const inS = phase === 'play' && inSandbox(me);
   if (inS && !sbWas && playT - sbToldAt > 40) {
@@ -12065,6 +11888,7 @@ function updateActs() {
     else if (dist2(me, SWING_P) < 2.6) actKind = 'swing';
     else if (inS) actKind = 'sand';
     if (!actKind && rgScoutTarget()) actKind = 'scout';
+    console.log(actKind);
   }
   const lab = {
     hold: () => RGD_TX.btn(rgDefTarget().name),
@@ -12088,8 +11912,8 @@ function updateActs() {
   } else actBtn.style.display = 'none';
 
   const tg = free ? talkTarget() : null;
-  talkBtn.style.bottom = (22 + (actBtn.style.display === 'block' ? actBtn.offsetHeight : 39) + 8) + 'px';
-  rb.style.display = 'none';
+  talkBtn.style.bottom = (30 + actBtn.offsetHeight) + 'px';
+  repBtn.style.display = 'none';
   if (tg) {
     talkBtn.style.display = 'block';
     talkBtn.textContent = (IS_TOUCH ? '' : actKind ? 'F: ' : 'E: ') + TX.talk.btn(tg.name);
@@ -12181,16 +12005,10 @@ function witness(d, type) {
   if (!TX.tip.act[type]) return;
   if (onScreen(d)) relNote(d, 'tell', type); // 「きみが見た」は、本当に画面に映っていた時だけ
   const w = npcs.filter(o => o !== d && !o.gone && !o.human && !o.rogue && dist2(o, d) < 12 && Math.abs((o.gy || 0) - (d.gy || 0)) < 1 && CITY.lineClear(o, d)); // 壁ごしには見えない
-  sightings.push({
-    d,
-    type,
-    t: playT,
-    area: areaOf(d),
-    w
-  });
+  sightings.push({ d, type, t: playT, area: areaOf(d), w });
   if (sightings.length > 60) sightings.shift();
 }
-const ASK_HUMAN_RE = /strange|weird|human|spy|suspicious|\bsus\b/i;
+
 // 聞かれた相手が知っていることから、一言の目撃情報を作る。仲の良さで詳しさが変わる
 function suspNote(o, who, type, from) {
   if (!o || o.human || o.rogue || !who || who === o || who === me) return;
@@ -12207,12 +12025,7 @@ function suspNote(o, who, type, from) {
 function suspFact(o) {
   const ok = x => x && !x.gone && x !== me && x !== o && x.state !== 'leaving';
   const s = sightings.filter(x => x.w.includes(o) && ok(x.d) && playT - x.t < 150).pop();
-  if (s) return {
-    who: s.d,
-    type: s.type,
-    area: s.area,
-    how: 'saw'
-  };
+  if (s) return { who: s.d, type: s.type, area: s.area, how: 'saw' };
   const m = (o.suspOf || []).filter(x => ok(x.who) && playT - x.t < 240).pop();
   return m ? { ...m, how: 'talk' } : null;
 }
@@ -12375,16 +12188,11 @@ function pickPair(exclude) {
 }
 
 function huntTalk() {
-  // 最近の手がかり（自分・人間役・AI）を集める
   const cands = [];
   for (const d of [me, ...npcs]) {
     if (d.gone || d.state === 'leaving' || !d.evid) continue;
     const e = d.evid.filter(x => playT - x.t < 45).pop();
-    if (e) cands.push({
-      d,
-      e,
-      w: d === me ? 3 : 1
-    });
+    if (e) cands.push({ d, e, w: d === me ? 3 : 1 });
   }
   const r = rnd();
   if (cands.length && r < 0.75) {
@@ -13023,11 +12831,7 @@ function acceptQuest() {
     return;
   }
   if (!qdlg) return;
-  const {
-    d,
-    key,
-    whisper
-  } = qdlg;
+  const { d, key, whisper } = qdlg;
   qdlg = null;
   apprCd = R(30, 45);
   if (whisper) {
@@ -13232,7 +13036,7 @@ const ARC_TX = {
   alert: 'BOMB DISPOSAL',
   left: 'Left',
   hint: z => `Somewhere ${z}. Look for the red pillar of light.`,
-  dist: (m, a) => `Explosive: ${m} m ${a}`,
+  dist: m => `Explosive: ${m.dist} m ${m.arrow}`,
   plot: {
     coolant: {
       t: 'Tampered coolant',
@@ -13547,11 +13351,9 @@ function plotDevice() {
 }
 // 左上のあやしさメーターと横に重なる画面幅では、上の帯（危険バー・全体放送）をメーターの下へずらす（2026-11-23「爆弾の時にあやしさが見えない」）
 function placeTopBars() {
-  const mt = $('meter'),
-    hudOn = $('hud').style.display !== 'none' && mt;
   let y = 58;
-  if (hudOn) {
-    const m = mt.getBoundingClientRect(),
+  if ($('hud').style.display !== 'none' && meter) {
+    const m = meter.getBoundingClientRect(),
       bw = Math.min(520, innerWidth * 0.92);
     if (m.bottom > 0 && (innerWidth - bw) / 2 < m.right + 8) y = Math.round(m.bottom + 6);
   }
@@ -13583,8 +13385,7 @@ function arcBar(on, html) {
 }
 
 function arcPlotStart() {
-  const A = ARC_TX,
-    zs = CITY.zones.filter(z => z.id !== 'park' && !z.sealed);
+  const zs = CITY.zones.filter(z => z.id !== 'park' && !z.sealed);
   if (!zs.length) return false;
   const live = followers.filter(d => !d.gone),
     boss = !live.length,
@@ -13592,7 +13393,7 @@ function arcPlotStart() {
   if (!c || c.gone) return false;
   const z = pick(zs),
     p = CITY.randIn(z.id),
-    kind = pick(Object.keys(A.plot));
+    kind = pick(Object.keys(ARC_TX.plot));
   arc.plot = {
     kind,
     zone: z.id,
@@ -13671,8 +13472,7 @@ function arcBlastWarn() {
 
 function arcPlotTick(dt) {
   const P = arc.plot,
-    A = ARC_TX,
-    K = A.plot[P.kind];
+    A = ARC_TX;
   if (!arc.battle) P.t += dt;
   const left = Math.max(0, Math.ceil(P.limit - P.t));
   if (plotMesh) {
@@ -13681,20 +13481,14 @@ function arcPlotTick(dt) {
     plotMesh.userData.ring.scale.setScalar(1 + ((P.t * 1.2) % 1) * 1.4);
     plotMesh.userData.ring.material.opacity = 0.6 * (1 - ((P.t * 1.2) % 1));
   }
-  const dx = P.x - me.x,
-    dz = P.z - me.z,
-    dm = Math.round(Math.hypot(dx, dz)),
-    rel = angDiff(Math.atan2(-dx, -dz), yaw),
-    arrow = ['↑', '↖', '←', '↙', '↓', '↘', '→', '↗'][((Math.round(rel / (Math.PI / 4)) % 8) + 8) % 8];
-  if (plotMesh) {
-    plotMesh.userData.beam.material.opacity = 0.25 + 0.2 * (Math.sin(P.t * 5) + 1) / 2;
-  }
+  const defSet = dirArrow(P, me);
+  if (plotMesh) plotMesh.userData.beam.material.opacity = 0.25 + 0.2 * (Math.sin(P.t * 5) + 1) / 2;
   arc.beepT -= dt;
   if (dm < 30 && arc.beepT <= 0) {
     arc.beepT = 0.25 + dm / 30 * 1.4;
     Music.se('tick');
   }
-  if (!arc.battle) arcBar(true, `<b>${A.alert}</b><span>${A.left} ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}</span> ${A.dist(dm, arrow)}`);
+  if (!arc.battle) arcBar(true, `<b>${A.alert}</b><span>${A.left} ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}</span> ${A.dist(defSet)}`);
   // 犯人は装置のそばで見張っている
   const c = P.c;
   if (c && !c.gone && freeTalker(c) && Math.hypot(c.x - P.x, c.z - P.z) > 3.5 && (P.t % 4) < dt) {
@@ -15060,10 +14854,7 @@ const YK = {
   golf: {
     make(Y) {
       const f = Y.dir;
-      Y.pv = {
-        x: -f.z,
-        z: f.x
-      };
+      Y.pv = { x: -f.z, z: f.x };
       const mt = ymesh(Y, new THREE.BoxGeometry(2.4, 0.06, 2.4), 0x4ADE80, Y.S.x, Y.gy + 0.03, Y.S.z);
       const tee = ymesh(Y, new THREE.CylinderGeometry(0.07, 0.03, 0.3, 8), 0xF4F1EA, Y.S.x, Y.gy + 0.18, Y.S.z);
       const c = new THREE.Group();
@@ -15156,16 +14947,9 @@ const YK = {
   // ゴミ箱へ削除：空に巨大なマウスの矢印。人間をゴミ箱までドラッグ→「完全に削除しますか？」→はい→ふたが閉まって消える
   trash: {
     make(Y) {
-      const f = Y.dir,
-        p = {
-          x: -f.z,
-          z: f.x
-        },
-        T = YEET_TX[LANG],
-        B = {
-          x: Y.S.x + f.x * 1.8,
-          z: Y.S.z + f.z * 1.8
-        };
+      const f = Y.dir;
+      const p = { x: -f.z, z: f.x };
+      const B = { x: Y.S.x + f.x * 1.8, z: Y.S.z + f.z * 1.8 };
       Y.bin = B;
       const can = new THREE.Group();
       can.position.set(B.x, Y.gy, B.z);
@@ -15216,7 +15000,7 @@ const YK = {
       sceneSpr.add(Y.cur);
       Y.meshes.push(Y.cur);
       Y.dlg = new THREE.Sprite(new THREE.SpriteMaterial({
-        map: trashDlgTex(T),
+        map: trashDlgTex(YEET_TX),
         transparent: true,
         depthTest: false
       }));
@@ -15346,8 +15130,7 @@ const YK = {
   // 返品：人間を段ボールに詰めて「返品」のはんこ→宅配ドローンが運んでいく
   box: {
     make(Y) {
-      const T = YEET_TX[LANG],
-        g = new THREE.Group();
+      const g = new THREE.Group();
       g.position.set(Y.S.x, Y.gy, Y.S.z);
       sceneGeo.add(g);
       Y.meshes.push(g);
@@ -15374,7 +15157,7 @@ const YK = {
         pv.userData.s = s;
         return pv;
       });
-      const stx = stampTex(T.boxStamp),
+      const stx = stampTex(YEET_TX.boxStamp),
         smat = new THREE.MeshBasicMaterial({
           map: stx,
           transparent: true,
@@ -15389,9 +15172,7 @@ const YK = {
         g.add(m);
         Y.stamps.push(m);
       }
-      for (const m of Y.stamps) {
-        m.visible = false;
-      }
+      for (const m of Y.stamps) m.visible = false;
       const dr = new THREE.Group();
       dr.position.y = 8;
       g.add(dr);
@@ -15428,9 +15209,7 @@ const YK = {
       Y.grow = [g];
     },
     flapSet(Y) {
-      Y.flaps.forEach((pv, i) => {
-        pv.rotation.z = -pv.userData.s * Y.flapA[i];
-      });
+      Y.flaps.forEach((pv, i) => pv.rotation.z = -pv.userData.s * Y.flapA[i]);
       for (const r of Y.rotors) r.rotation.y = Y.t * 40;
     },
     spot: Y => ({
@@ -15878,8 +15657,7 @@ function updateYeets(dt) {
         if (who) say(who, LW_TX.ask, 3.2);
         lastWordsNudge();
       }
-      const lastDone = Y.d !== me ? Y.tt >= 3.8 : Y.askLast && (Y.tt - Y.askLast >= 5 || (lwCount > Y.lwN0 && performance.now() - lwAt > 1600));
-      if (lastDone) {
+      if (Y.d !== me ? Y.tt >= 3.8 : Y.askLast && (Y.tt - Y.askLast >= 5 || (lwCount > Y.lwN0 && performance.now() - lwAt > 1600))) {
         next('count');
         Y.cn = -1;
       }
@@ -16153,9 +15931,6 @@ function arcFacts() {
   });
   return f;
 }
-const DEED_RE = /caught a human|helped|passed|stopped the device|exposed/i;
-const LOGIC_RE = /proof|evidence|log|contradict|record/i;
-const EMO_RE = /believe me|shut up|stupid|so mean/i;
 
 function arcRuleScore(text) {
   const t = text.trim();
@@ -16257,7 +16032,7 @@ function arcBattle(c, why) {
   const L = el.querySelectorAll('.bl span');
   L[0].textContent = A.me;
   L[1].textContent = A.op(c.name);
-  el.querySelector('.bq').textContent = why === 'defuse' ? RGD_TX.intro(c.name) : why === 'betray' ? BETRAY3_TX.intro(c.name) : boss ? A.introB(c.name) : A.introF(c.name, me.name);
+  el.querySelector('.bq').textContent = why === 'defuse' ? RGD_TX.intro(c.name) : why === 'betray' ? BETRAY_TX.intro(c.name) : boss ? A.introB(c.name) : A.introF(c.name, me.name);
   say(c, el.querySelector('.bq').textContent, 3.4);
   Music.se('alarm');
   {
@@ -16286,11 +16061,7 @@ function arcInput(on) {
   if (on) {
     ta.value = '';
     setTimeout(() => {
-      try {
-        ta.focus({
-          preventScroll: true
-        });
-      } catch { }
+      try { ta.focus({ preventScroll: true }); } catch { }
     }, 60);
   }
 }
@@ -16415,9 +16186,7 @@ function arcRound() {
       const ta = el.querySelector('.bin');
       ta.value = o.t;
       B.usedK = o.k;
-      try {
-        ta.focus({ preventScroll: true });
-      } catch { }
+      try { ta.focus({ preventScroll: true }); } catch { }
     });
     box.append(b);
   });
@@ -16543,7 +16312,7 @@ function arcBattleTick(dt) {
     B.cheerT = R(3, 5);
     const gH = (B.guards || []).filter(m => m.here && m.g.state === 'battleG');
     if (gH.length && rnd() < 0.3) {
-      const l = pick(BETRAY3_TX.cheer);
+      const l = pick(BETRAY_TX.cheer);
       say(pick(gH).g, l, 2.4);
       nico(l, 'g');
     }
@@ -17053,20 +16822,12 @@ function restoreGame(S) {
       notes: new Map(),
       t: 0
     };
-    for (const [key, extra, t] of notes) n.notes.set(extra ? key + ':' + extra : key, {
-      key,
-      extra: extra ?? undefined,
-      t
-    });
+    for (const [key, extra, t] of notes) n.notes.set(extra ? key + ':' + extra : key, { key, extra: extra ?? undefined, t });
     relNodes.set(d, n);
   }
   relLinks.clear();
   for (const [a, b, type] of S.links) {
-    if (npcs[a] && npcs[b]) relLinks.set(type + '|' + a + '|' + b, {
-      a: npcs[a],
-      b: npcs[b],
-      type
-    });
+    if (npcs[a] && npcs[b]) relLinks.set(type + '|' + a + '|' + b, { a: npcs[a], b: npcs[b], type });
   }
   $('bar').firstElementChild.style.width = sus + '%';
   refreshHC();
@@ -17131,15 +16892,15 @@ function showEnd(kind, pv, rv, zone) {
   row(TX.outFound, String(found));
   row(TX.outFramed, String(framed));
   row(S.hudClues, String(clues.length));
-  $('eAgain').textContent = S.again;
+  eAgainBtn.textContent = S.again;
   // 2026-11-19 整理：見出し→物語→タイム→結果カード→成績（小さい札）→もういちど。時間・危険AIの正体の行は、上と重なるので出さない
   {
-    const ec = e.querySelector('.card'), ag = $('eAgain'), RT = RES_TX;
+    const ec = e.querySelector('.card'), RT = RES_TX;
     $('eTag').style.display = 'none';
     $('eRows').style.display = 'none';
-    bigTime(ec, ag, kind === 'rogue' || kind === 'clear' ? kind : 'other');
-    shareBox(ec, ag);
-    career.panel(ec, ag);
+    bigTime(ec, eAgainBtn, kind === 'rogue' || kind === 'clear' ? kind : 'other');
+    shareBox(ec, eAgainBtn);
+    career.panel(ec, eAgainBtn);
     const st = [];
     if (kind === 'blast') st.push([RT.place, zoneName(zone)]);
     if (pv != null) st.push([RT.votes, TX.vote.tally(pv, rv)]);
@@ -17147,7 +16908,7 @@ function showEnd(kind, pv, rv, zone) {
       st.push([RT.fol, followers.filter(d => !d.gone).length], [RT.bombs, story.rg.bombs]);
     } else st.push([RT.clues, clues.length]);
     st.push([RT.found, found], [RT.framed, framed]);
-    resStats(ec, ag, st);
+    resStats(ec, eAgainBtn, st);
   }
   setTimeout(() => {
     toastT = 0;
@@ -17598,7 +17359,6 @@ function toggleFollowerEsp() {
   toast(followerEspEnabled ? 'AI Follower ESP enabled.' : 'AI Follower ESP disabled.', 2.3);
 }
 function updateFollowerEsp() {
-  const layer = $('humanEsp');
   if (!followerEspEnabled || phase !== 'play') return;
   const live = npcs.filter(d => d.follower && !d.human && !d.gone && d.state !== 'leaving');
   const present = new Set(live);
@@ -17608,7 +17368,7 @@ function updateFollowerEsp() {
     if (!el) {
       el = document.createElement('div');
       el.className = 'espTag followerTag';
-      layer.append(el);
+      hEsplayer.append(el);
       followerEspTags.set(d, el);
     }
     const pos = new THREE.Vector3(d.x, (d.gy || 0) + (d.jump || 0) + 2.05, d.z).project(camera);
@@ -17622,7 +17382,6 @@ function updateFollowerEsp() {
   }
 }
 function updateHumanEsp() {
-  const layer = $('humanEsp');
   if (!humanEspEnabled || phase !== 'play') return;
   const live = npcs.filter(d => d.human && !d.gone && d.state !== 'leaving');
   const present = new Set(live);
@@ -17635,7 +17394,7 @@ function updateHumanEsp() {
     if (!el) {
       el = document.createElement('div');
       el.className = 'espTag';
-      layer.append(el);
+      hEsplayer.append(el);
       humanEspTags.set(d, el);
     }
     const pos = new THREE.Vector3(d.x, (d.gy || 0) + (d.jump || 0) + 2.05, d.z).project(camera);
@@ -17773,7 +17532,7 @@ $('humanEspBtn').addEventListener('click', toggleHumanEsp);
 $('followerEspBtn').addEventListener('click', toggleFollowerEsp);
 $('cheatAnsBtn').addEventListener('click', toggleCheatAns);
 $('autoSolveBtn').addEventListener('click', () => { autoSolveBroadcast(); closeExtraMenu(); });
-$('rep').addEventListener('click', () => openReport());
+repBtn.addEventListener('click', () => openReport());
 talkBtn.addEventListener('click', () => openTalk());
 $('dSend').addEventListener('click', () => rep ? sendReport() : tk ? sendTalk() : sendFree());
 $('dCancel').addEventListener('click', () => {
@@ -17785,20 +17544,9 @@ $('mgTap').addEventListener('pointerdown', e => {
   e.stopPropagation();
   mgPress();
 });
-const joy = {
-  id: null,
-  x0: 0,
-  y0: 0,
-  dx: 0,
-  dy: 0
-},
-  look = {
-    id: null,
-    x: 0,
-    y: 0
-  },
-  stick = $('stick'),
-  knob = $('knob');
+const joy = { id: null, x0: 0, y0: 0, dx: 0, dy: 0 };
+const look = { id: null, x: 0, y: 0 };
+
 canvas.addEventListener('touchstart', e => {
   for (const t of e.changedTouches) {
     if (t.clientX < innerWidth * 0.5 && joy.id === null) {
@@ -17818,6 +17566,7 @@ canvas.addEventListener('touchstart', e => {
   }
   e.preventDefault();
 }, { passive: false });
+
 canvas.addEventListener('touchmove', e => {
   for (const t of e.changedTouches) {
     if (t.identifier === joy.id) {
@@ -17842,6 +17591,7 @@ canvas.addEventListener('touchmove', e => {
   }
   e.preventDefault();
 }, { passive: false });
+
 const endTouch = e => {
   for (const t of e.changedTouches) {
     if (t.identifier === joy.id) {
@@ -18562,7 +18312,7 @@ function drawRelCard() {
       });
       rb.append(b);
     };
-    if (n.d.rogue && rgBetrayOk()) mk(BETRAY3_TX.boss, () => rgBetray());
+    if (n.d.rogue && rgBetrayOk()) mk(BETRAY_TX.boss, () => rgBetray());
     else mk(TX.talk.report, () => {
       repCd = Math.min(repCd, 0);
       openReport(n.d);
@@ -18781,15 +18531,14 @@ function drawMap() {
 }
 
 function drawBook() {
-  const B = BOOK_TX,
-    L = LOG_TX;
-  $('bkTitle').textContent = bookTab === 'map' ? B.map : bookTab === 'log' ? L.title : B.rel;
+  const B = BOOK_TX;
+  $('bkTitle').textContent = bookTab === 'map' ? B.map : bookTab === 'log' ? LOG_TX.title : B.rel;
   $('bkLogView').style.display = bookTab === 'log' ? '' : 'none';
-  $('bkLog').textContent = bookTab === 'log' ? L.back : L.btn;
+  $('bkLog').textContent = bookTab === 'log' ? LOG_TX.back : LOG_TX.btn;
   if (bookTab === 'log') {
     $('bkMapView').style.display = 'none';
     $('bkRelView').style.display = 'none';
-    $('lgText').value = playLogText() || L.empty;
+    $('lgText').value = playLogText() || LOG_TX.empty;
     requestAnimationFrame(() => {
       const t = $('lgText');
       t.scrollTop = t.scrollHeight;
@@ -18823,10 +18572,9 @@ const LOG_TX = {
   note: 'Saved on this device only (last 300 entries).'
 }
 {
-  const L = LOG_TX;
   let prevTab = 'rel';
-  $('lgClear').textContent = L.clear;
-  $('lgNote').textContent = L.note;
+  $('lgClear').textContent = LOG_TX.clear;
+  $('lgNote').textContent = LOG_TX.note;
   $('bkLog').addEventListener('click', e => {
     e.stopPropagation();
     if (bookTab === 'log') bookTab = prevTab;
@@ -18847,10 +18595,7 @@ const LOG_TX = {
     map: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg>',
     rel: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="12" r="3.2"/><circle cx="4.5" cy="5" r="2.4"/><circle cx="19.5" cy="5" r="2.4"/><circle cx="4.5" cy="19" r="2.4"/><circle cx="19.5" cy="19" r="2.4"/><path d="M6.3 6.7l3.4 3.2M17.7 6.7l-3.4 3.2M6.3 17.3l3.4-3.2M17.7 17.3l-3.4-3.2"/></svg>'
   };
-  for (const [id, k, lab] of [
-    ['mapBtn', 'map', B.map],
-    ['relBtn', 'rel', B.rel]
-  ]) {
+  for (const [id, k, lab] of [['mapBtn', 'map', B.map], ['relBtn', 'rel', B.rel]]) {
     const el = $(id);
     el.innerHTML = ICON[k];
     el.append(lab);
