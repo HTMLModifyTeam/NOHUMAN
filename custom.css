@@ -181,6 +181,7 @@
 #extraMenu #humanEspBtn[aria-pressed="true"],
 #extraMenu #followerEspBtn[aria-pressed="true"],
 #extraMenu #cheatAnsBtn[aria-pressed="true"],
+#extraMenu .find-zero[aria-pressed="true"],
 #extraMenu .no-suspicion[aria-pressed="true"] {
   background: var(--x-green);
   border-color: var(--x-ink);

@@ -415,6 +415,26 @@ export const ALL_TX = {
         ["Who knows. Let's talk to people and check, just in case."]
       ]
     ],
+    recruitConv: [
+      [
+        ['The dangerous AI plotting human extinction is gathering followers, apparently.'],
+        ['I heard a few have already been talked into it.']
+      ],
+      [
+        ['Someone has been gathering followers at night.'],
+        ["It's the dangerous AI plotting human extinction. It already has a few."]
+      ]
+    ],
+    takeoverConv: [
+      [
+        ['Heard? The dangerous AI plotting human extinction means to take over this district.'],
+        ['Once it has eight followers, it makes its move…']
+      ],
+      [
+        ['The dangerous AI plotting human extinction got another follower.'],
+        ['It wants this whole district. We have to stop it.']
+      ]
+    ],
     spyAsk: ["They say a human has sneaked in. Just to be safe: ", "There's a rumor about a human spy, so I have to ask. "],
     spyTalk: "By the way, they say a human spy has sneaked in. Be careful.",
     rogueTalk: "…Between us, there's a rumor about a dangerous AI plotting human extinction.",
