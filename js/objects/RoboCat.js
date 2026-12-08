@@ -6,7 +6,7 @@ import { pick, R } from '../utils/Random.js';
 import { faceTo } from '../utils/utils.js';
 import DollFactory from './Doll.js';
 import { textTex } from '../utils/CanvasUtils.js';
-import { sceneSpr } from '../../main.js';
+import { CITY, sceneSpr } from '../../main.js';
 
 const COLORS = Object.freeze({
   fur: 0xF4F1EA,
@@ -175,7 +175,7 @@ export default class RoboCat {
     const { position, rotation } = o.g;
     position.x = o.x;
     position.z = o.z;
-    position.y = this.#dep('CITY').heightAt(o.x, o.z) ?? position.y;
+    position.y = CITY.heightAt(o.x, o.z) ?? position.y;
     rotation.y = Math.atan2(dx, dz) + Math.PI;
 
     r.walk += dt * 11;
@@ -226,7 +226,6 @@ export default class RoboCat {
   }
 
   #finishTransform(o) {
-    const CITY = this.#dep('CITY');
     const me = this.#dep('me');
     const { w } = o;
     const T = TRAP_TX.robocat;

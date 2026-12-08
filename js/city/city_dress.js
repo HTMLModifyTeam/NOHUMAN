@@ -1,11 +1,12 @@
 import * as THREE from 'three';
+import { CITY } from '../../main.js';
 import { CITY_TX as CTX } from '../data/city_tx.js';
 import { AREA_TX as TXA } from '../data/TX.js';
-import { cyl, box, mat, sceneGeo } from '../utils/GeoUtils.js';
-import { textTex } from '../utils/CanvasUtils.js';
-import { hedge, plane, ob } from './objects.js';
-import { COLORS } from './city_build.js';
 import { secCam } from '../objects/Basics.js';
+import { textTex } from '../utils/CanvasUtils.js';
+import { box, cyl, mat, sceneGeo } from '../utils/GeoUtils.js';
+import { COLORS } from './city_build.js';
+import { hedge, ob, plane } from './objects.js';
 
 const GRID = 60;
 const CELL = 2;
@@ -14,7 +15,7 @@ const ACCENT = 0xAE9279;
 const UP = new THREE.Vector3(0, 1, 0);
 const CROSSWALKS = [[0, -25, 0], [0, 25, 0], [-25, 0, Math.PI / 2], [25, 0, Math.PI / 2]];
 
-export function dressCity(city, sign) {
+export function dressCity(sign) {
   const dir = new THREE.Vector3();
 
   const cylinder = (r, h, c, x, y, z) => cyl(r, r, h, c, x, y, z, 12);
@@ -29,7 +30,7 @@ export function dressCity(city, sign) {
   const tileAt = (px, pz) => {
     const col = Math.floor((px + HALF) / CELL);
     const row = Math.floor((pz + HALF) / CELL);
-    return col >= 0 && col < GRID && row >= 0 && row < GRID ? city.tiles[row * GRID + col] : undefined;
+    return col >= 0 && col < GRID && row >= 0 && row < GRID ? CITY.tiles[row * GRID + col] : undefined;
   };
 
   const markLive = childCount => {
@@ -229,7 +230,7 @@ export function dressCity(city, sign) {
     const samples = [];
     for (let px = x - w / 2 + .01; px < x + w / 2; px += .4)
       for (let pz = z - d / 2 + .01; pz < z + d / 2; pz += .4) samples.push([px, pz]);
-    if (samples.some(([px, pz]) => city.heightAt(px, pz) !== null)) return;
+    if (samples.some(([px, pz]) => CITY.heightAt(px, pz) !== null)) return;
     box(w, h, d, color, x, h / 2, z);
     for (const [px, pz] of samples) {
       const tile = tileAt(px, pz);
@@ -237,7 +238,7 @@ export function dressCity(city, sign) {
     }
   };
 
-  const findProp = (kind, zone) => city.props.find(p => p.kind === kind && p.zone === zone.id);
+  const findProp = (kind, zone) => CITY.props.find(p => p.kind === kind && p.zone === zone.id);
 
   const decorateBar = zone => {
     const counter = findProp('bar', zone);
@@ -256,7 +257,7 @@ export function dressCity(city, sign) {
         cylinder(.065, .09, COLORS.white, x - side * .6, y + .34, bz);
       }
     }
-    for (const seat of city.seats.filter(s => s.zone === zone.id && s.stool)) {
+    for (const seat of CITY.seats.filter(s => s.zone === zone.id && s.stool)) {
       cylinder(.07, .48, COLORS.grey, seat.x, 0, seat.z);
       cylinder(.28, .09, COLORS.dark, seat.x, .48, seat.z);
       ob(seat.x, seat.z, .28);
@@ -318,7 +319,7 @@ export function dressCity(city, sign) {
       for (const dx of [-2.5, 2.5]) {
         const px = gate.x + dx;
         const pz = gate.z + 1;
-        if (city.heightAt(px, pz) === null) box(.22, 3.7, .22, COLORS.grey, px, 1.85, pz);
+        if (CITY.heightAt(px, pz) === null) box(.22, 3.7, .22, COLORS.grey, px, 1.85, pz);
       }
       sign(harborSign, gate.x, 3.5, gate.z + 1.2, 0, 3.4);
     } else {
@@ -342,7 +343,7 @@ export function dressCity(city, sign) {
 
   const decorateServerGarden = zone => {
     const { x0, x1, z0, z1 } = zone;
-    for (const p of city.props)
+    for (const p of CITY.props)
       if (p.zone === zone.id && p.kind === 'servers')
         for (let dz = -p.d / 2 + .8; dz < p.d / 2; dz += 1.7) rack(p.x, 0, p.z + dz, 1.6, 1.45);
     for (let z = z1 - 5; z > Math.max(z0 + 8, z1 - 14); z -= 4) {
@@ -366,7 +367,7 @@ export function dressCity(city, sign) {
     }
     for (let x = x0 + .8; x < x1; x += 2) {
       if (Math.hypot(x - zone.gate.x, z1 - zone.gate.z) < 3) continue;
-      if (city.heightAt(x, z1 + .1) === null) {
+      if (CITY.heightAt(x, z1 + .1) === null) {
         box(1.6, .07, .07, COLORS.grey, x, .65, z1 + .08);
         box(.07, .8, .07, COLORS.grey, x, .4, z1 + .08);
       }
@@ -415,19 +416,19 @@ export function dressCity(city, sign) {
     const { x0, x1, z0, z1 } = zone;
     for (let z = z0 + 1; z < z1; z += 2)
       for (let x = x0 + 1; x < x1; x += 2) {
-        const h = city.heightAt(x, z);
+        const h = CITY.heightAt(x, z);
         if (h === null || h < 1 || tileAt(x, z)?.type !== 'floor') continue;
         box(1.9, .012, .025, COLORS.grey, x, h + .012, z - .94);
         box(.025, .012, 1.9, COLORS.grey, x - .94, h + .012, z);
       }
   };
 
-  for (const p of city.props) {
+  for (const p of CITY.props) {
     if (!p.dressing) continue;
     dressers.get(p.kind)?.(p.x, p.y || 0, p.z);
   }
 
-  for (const zone of city.zones.slice(1)) {
+  for (const zone of CITY.zones.slice(1)) {
     decorators.get(zone.kind)?.(zone);
     inlayDeck(zone);
   }
@@ -449,7 +450,7 @@ export function dressCity(city, sign) {
     stencil.rotation.x = -Math.PI / 2;
   }
 
-  for (const p of city.props) {
+  for (const p of CITY.props) {
     if (p.zone !== 'street' || !p.dressing) continue;
     for (const dx of [-.7, .7]) cylinder(.09, .6, COLORS.dark, p.x + dx, 0, p.z + .75);
     if (Math.abs(p.z) % 3 === 1) {

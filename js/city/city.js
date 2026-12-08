@@ -1,3 +1,4 @@
+import { CITY } from '../../main.js';
 import { dist2 as distance } from '../utils/utils.js';
 
 const TILE = 2;
@@ -810,8 +811,8 @@ const ZONE_MARKS = new Map([
   }]
 ]);
 
-export function paintCity(city, g, S, PX, PL) {
-  city.tiles.forEach((t, i) => {
+export function paintCity(g, S, PX, PL) {
+  CITY.tiles.forEach((t, i) => {
     if (t.zone === 'park' || t.type === 'blocked' && !t.prop || t.h > 0) return;
     const p = point(i);
     g.fillStyle = (t.zone !== 'street' && ZONE_COLORS.get(t.zone)) || S.walk;

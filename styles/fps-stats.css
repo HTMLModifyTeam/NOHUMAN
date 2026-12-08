@@ -1,0 +1,24 @@
+#fpsStats {
+  position: fixed;
+  right: max(5px, env(safe-area-inset-right));
+  bottom: max(5px, env(safe-area-inset-bottom));
+  z-index: 2147483647;
+
+  min-width: 7ch;
+  padding: 4px 8px;
+  background: rgba(0, 0, 0, 0.5);
+  color: #fff;
+
+  font: 700 11px/1.25 var(--mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  text-align: right;
+  white-space: pre;
+
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+
+  contain: layout paint style;
+  transform: translateZ(0);
+}

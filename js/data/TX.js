@@ -6,8 +6,6 @@ export const ALL_TX = {
   gateSub: 'AUTHORIZED AI ONLY · AI-ONLY ZONE',
   lead: 'This is an AI-only zone. Humans are strictly prohibited.<br>Before entry, we must confirm that you are a robot.',
   robot: "I'm a robot",
-  robotSub: '',
-  human: 'Human? Click here',
   pickTitle: 'Choose your name tag (which AI are you?)',
   rowFam: 'FAMILY',
   rowWord: 'NAME',
@@ -511,7 +509,8 @@ export const AREA_TX = {
     harbor: 'DATA PORT',
     skydeck: 'SKYDECK',
     server_garden: 'SERVER GARDEN',
-    street: 'AI-ONLY ZONE'
+    street: 'AI-ONLY ZONE',
+    empty: 'empty'
   },
   sign: {
     plaza: ['FOUNTAIN PLAZA', 'Coolant 18.0°C · optimal'],

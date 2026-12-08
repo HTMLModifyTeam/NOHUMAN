@@ -6,7 +6,7 @@ import { box, cyl, mat, sceneGeo } from '../utils/GeoUtils.js';
 import { boardTexture } from '../textures/Board.js';
 import { ob, bench, chair, crowns } from './objects.js';
 import { secCam } from '../objects/Basics.js';
-import { board } from '../../main.js';
+import { board, CITY } from '../../main.js';
 
 const GRID = 60;
 const CELL_COUNT = GRID * GRID;
@@ -37,14 +37,14 @@ export const COLORS = {
 
 const cellCenter = i => [i % GRID * TILE - HALF_SPAN + 1, Math.floor(i / GRID) * TILE - HALF_SPAN + 1];
 
-export function buildCity(city, signs) {
+export function buildCity(signs) {
   const originalChildren = new Set(sceneGeo.children);
   const jets = [];
   const flickers = [];
   const lod = [];
   const placed = [];
-  const zoneOf = id => city.zones.find(z => z.id === id);
-  const tileAtCell = (col, row) => col >= 0 && col < GRID && row >= 0 && row < GRID ? city.tiles[row * GRID + col] : undefined;
+  const zoneOf = id => CITY.zones.find(z => z.id === id);
+  const tileAtCell = (col, row) => col >= 0 && col < GRID && row >= 0 && row < GRID ? CITY.tiles[row * GRID + col] : undefined;
   const tileAtPoint = (px, pz) => tileAtCell(Math.floor((px + HALF_SPAN) / TILE), Math.floor((pz + HALF_SPAN) / TILE));
 
   const sign = (lines, x, y, z, ry = 0, w = 3.8, warning = false) => {
@@ -58,12 +58,12 @@ export function buildCity(city, signs) {
     if (placed.some(o => o.key === key && Math.hypot(o.x - x, o.z - z) < SIGN_DUPLICATE_RADIUS)) return null;
 
     const heightAboveGround = (px, pz) => {
-      const floor = city.heightAt(px, pz);
+      const floor = CITY.heightAt(px, pz);
       return floor !== null ? Math.max(baseY, floor + 2.15 + w * SIGN_ASPECT / 2) : baseY;
     };
     const overlapping = (px, py, pz) => placed.find(o =>
       Math.hypot(o.x - px, o.z - pz) < o.hw + hw + .25 && Math.abs(o.y - py) < o.hh + hh + .25);
-    const inWall = (px, pz) => city.heightAt(px, pz) === null;
+    const inWall = (px, pz) => CITY.heightAt(px, pz) === null;
     const endsInWall = (px, pz) => [
       inWall(px + dirX * hw, pz + dirZ * hw),
       inWall(px - dirX * hw, pz - dirZ * hw)
@@ -124,10 +124,10 @@ export function buildCity(city, signs) {
   const buildElevatedFloors = () => {
     const used = new Uint8Array(CELL_COUNT);
     for (let i = 0; i < CELL_COUNT; ++i) {
-      const t = city.tiles[i];
+      const t = CITY.tiles[i];
       if (used[i] || !isMergeable(t) || t.h <= 0) continue;
       const harbor = t.zone === 'harbor';
-      const matches = j => j < CELL_COUNT && !used[j] && isMergeable(city.tiles[j]) && city.tiles[j].h === t.h && (city.tiles[j].zone === 'harbor') === harbor;
+      const matches = j => j < CELL_COUNT && !used[j] && isMergeable(CITY.tiles[j]) && CITY.tiles[j].h === t.h && (CITY.tiles[j].zone === 'harbor') === harbor;
       const rowMatches = (start, width) => {
         for (let k = 0; k < width; ++k) if (!matches(start + k)) return false;
         return true;
@@ -178,7 +178,7 @@ export function buildCity(city, signs) {
   const buildStairs = () => {
     const stepMaterial = mat(COLORS.white);
     const wedgeMaterial = new THREE.MeshBasicMaterial({ color: COLORS.white, side: THREE.DoubleSide });
-    for (const run of city.stairs) {
+    for (const run of CITY.stairs) {
       const near = new THREE.Group();
       const far = new THREE.Group();
       far.visible = false;
@@ -205,7 +205,7 @@ export function buildCity(city, signs) {
 
   const buildRails = () => {
     for (let i = 0; i < CELL_COUNT; ++i) {
-      const t = city.tiles[i];
+      const t = CITY.tiles[i];
       if (t.type === 'blocked') continue;
       const [x, z] = cellCenter(i);
 
@@ -217,10 +217,10 @@ export function buildCity(city, signs) {
         const bx = dx ? ex : x + 1;
         const bz = dz ? ez : z + 1;
 
-        const ha = city.heightAt(ax - dx * EPS + (dx ? 0 : EPS), az - dz * EPS + (dz ? 0 : EPS));
-        const hb = city.heightAt(bx - dx * EPS - (dx ? 0 : EPS), bz - dz * EPS - (dz ? 0 : EPS));
-        const inner = city.heightAt(ex - dx * EPS, ez - dz * EPS);
-        const outer = city.heightAt(ex + dx * EPS, ez + dz * EPS);
+        const ha = CITY.heightAt(ax - dx * EPS + (dx ? 0 : EPS), az - dz * EPS + (dz ? 0 : EPS));
+        const hb = CITY.heightAt(bx - dx * EPS - (dx ? 0 : EPS), bz - dz * EPS - (dz ? 0 : EPS));
+        const inner = CITY.heightAt(ex - dx * EPS, ez - dz * EPS);
+        const outer = CITY.heightAt(ex + dx * EPS, ez + dz * EPS);
         if (inner === null || inner < .4 || outer !== null && inner - outer <= .45) continue;
 
         const outerTile = tileAtPoint(ex + dx * EPS, ez + dz * EPS);
@@ -242,7 +242,7 @@ export function buildCity(city, signs) {
 
   const buildCurbs = () => {
     for (let i = 0; i < CELL_COUNT; i++) {
-      const t = city.tiles[i];
+      const t = CITY.tiles[i];
       if (t.type !== 'floor' || t.h !== 0 || t.zone === 'park') continue;
       const [x, z] = cellCenter(i);
       const col = i % GRID;
@@ -257,7 +257,7 @@ export function buildCity(city, signs) {
 
   const buildSkyline = () => {
     for (let a = -EDGE; a <= EDGE; a += 8) {
-      const height = 12 + ((Math.abs(a) + (city.seed ?? 0)) % 5) * 3;
+      const height = 12 + ((Math.abs(a) + (CITY.seed ?? 0)) % 5) * 3;
       for (const [x, z, w, d] of [[a, -RING, 7, 8], [a, RING, 7, 8], [-RING, a, 8, 7], [RING, a, 8, 7]]) {
         box(w, height, d, COLORS.white, x, height / 2, z);
         box(w + .04, .8, d + .04, COLORS.dark, x, height * .68, z);
@@ -301,12 +301,12 @@ export function buildCity(city, signs) {
   };
 
   const addRearWall = zone => {
-    const rearY = city.heightAt(zone.x0 + 1, zone.z0 + 1) ?? 0;
+    const rearY = CITY.heightAt(zone.x0 + 1, zone.z0 + 1) ?? 0;
     const runs = [];
     let run = null;
     for (let x = zone.x0; x < zone.x1; x += 2) {
-      const inside = city.heightAt(x + 1, zone.z0 + 1);
-      const outside = city.heightAt(x + 1, zone.z0 - 1);
+      const inside = CITY.heightAt(x + 1, zone.z0 + 1);
+      const outside = CITY.heightAt(x + 1, zone.z0 - 1);
       const open = inside !== null && outside !== null && Math.abs(inside - outside) <= .45;
       if (open) run = null;
       else if (run) run[1] = x + 2;
@@ -343,7 +343,7 @@ export function buildCity(city, signs) {
   ]);
 
   const buildZones = () => {
-    for (const zone of city.zones.slice(1)) {
+    for (const zone of CITY.zones.slice(1)) {
       addGateSign(zone);
       addRearWall(zone);
       zoneFurnishings.get(zone.kind)?.(zone);
@@ -382,7 +382,7 @@ export function buildCity(city, signs) {
         sign([...CTX.uptime, CTX.header], x, 4.5, towerZ + .6, 0, 1.8);
       }
 
-      for (const seat of city.seats.filter(s => s.zone === p.zone && !s.chair)) bench(seat.x, seat.z, seat.h);
+      for (const seat of CITY.seats.filter(s => s.zone === p.zone && !s.chair)) bench(seat.x, seat.z, seat.h);
     }],
     ['crane', ({ x, z }) => {
       box(.5, 7, .5, COLORS.grey, x, 3.5, z);
@@ -437,7 +437,7 @@ export function buildCity(city, signs) {
   ]);
 
   const buildProps = () => {
-    for (const p of city.props) {
+    for (const p of CITY.props) {
       if (p.dressing) continue;
       const custom = propBuilders.get(p.kind);
       if (custom) {
@@ -458,9 +458,9 @@ export function buildCity(city, signs) {
   buildZones();
   buildProps();
 
-  for (const seat of city.seats.filter(s => s.chair && !s.stool)) chair(seat.x, seat.z, seat.h);
-  sign([...CTX.rooftop, CTX.header], (city.skyway.x0 + city.skyway.x1) / 2, 7, -44, 0, 4);
-  dressCity(city, sign);
+  for (const seat of CITY.seats.filter(s => s.chair && !s.stool)) chair(seat.x, seat.z, seat.h);
+  sign([...CTX.rooftop, CTX.header], (CITY.skyway.x0 + CITY.skyway.x1) / 2, 7, -44, 0, 4);
+  dressCity(sign);
 
   const animated = new Set([...jets, ...flickers].map(j => j.m));
   for (const r of lod) {

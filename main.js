@@ -3,21 +3,23 @@ import Career from './js/backend/career.js';
 import Friend from './js/backend/friend.js';
 import Grudge from './js/backend/grudge.js';
 import PlayLog from './js/backend/PlayLog.js';
-import { generateCity, paintCity } from './js/city/city.js';
+import { generateCity } from './js/city/city.js';
 import { buildCity, createCityBatcher } from './js/city/city_build.js';
 import { bench, crowns, ob, obstacles, tree } from './js/city/objects.js';
 import { CAST, EXTRA_ROSTER, FAM, NUMS, SUFS, WORDS } from './js/data/AI.js';
 import { BC_TX } from './js/data/BROADCAST.js';
 import { CAPTCHA } from './js/data/CAPTCHA.js';
 import { CHESS_HELP, CHESS_PUZ, PIECE_TX } from './js/data/CHESS.js';
-import { FONT, HUMAN_ACTS, Q_SCORE, SEASONS, ARROWSET } from './js/data/data.js';
+import { ARROWSET, FONT, HUMAN_ACTS, Q_SCORE, SEASONS } from './js/data/data.js';
 import { GRUDGE_TX } from './js/data/GRUDGE.js';
 import { HUNT } from './js/data/HUNT.js';
 import { REACT } from './js/data/REACT.js';
 import { TRAP_DECK, TRAP_KIND, TRAP_TX } from './js/data/TRAP.js';
 import { ALL_TX, BAIT_SCRIPTS, IX_TX } from './js/data/TX.js';
+import FpsStats from './js/fps-stats.js';
 import DataLoader from './js/loaders/DataLoader.js';
 import { buildFence, buildGate, secCam, secCams } from './js/objects/Basics.js';
+import { Character, Player } from './js/objects/Character.js';
 import DollFactory from './js/objects/Doll.js';
 import { buildSwingSet, swingSeats } from './js/objects/Playground.js';
 import RoboCat from './js/objects/RoboCat.js';
@@ -25,6 +27,8 @@ import ShaderMaterials from './js/ShaderMaterials.js';
 import { reqBGM } from './js/sound/Band.js';
 import MusicPlayer from './js/sound/MusicPlayer.js';
 import { boardTexture } from './js/textures/Board.js';
+import { WORLD_SIZE, groundTex, paintGround } from './js/textures/Ground.js';
+import { tagTexture } from './js/textures/Tag.js';
 import { canvasTex, makeCanvas, textTex } from './js/utils/CanvasUtils.js';
 import { box, cyl, mat, sceneGeo } from './js/utils/GeoUtils.js';
 import { R, pick, rnd, shuffle } from './js/utils/Random.js';
@@ -59,6 +63,16 @@ if (MANUAL || SKIP) document.body.classList.add('qc');
 const onRosterName = n => CAST.some(c => c[0] === n) || EXTRA_ROSTER.some(c => c[0] === n);
 const FREE_MODE = params.get('mode') !== 'choice';
 
+function resetSendInput(ph) {
+  const send = $('dSend');
+  $('dActs').textContent = '';
+  ta.value = '';
+  ta.disabled = false;
+  ta.placeholder = ph;
+  send.disabled = false;
+  send.textContent = TX.free.send;
+}
+
 // Intermediate save: Stored only on this device (not sent to the server). Only sessions from the last 24 hours—and only those currently in progress—will appear under "Resume."
 const SAVE_KEY = 'data';
 const RESUME_KEY = 'resume';
@@ -77,6 +91,7 @@ const RESUME = (() => {
 })();
 
 const CITY = generateCity(RESUME ? RESUME.seed : params.has('city') ? Number(params.get('city')) : crypto.getRandomValues(new Uint32Array(1))[0]);
+export { CITY };
 reqBGM(CITY.seed);
 
 const TX = ALL_TX;
@@ -132,106 +147,7 @@ camera.rotation.order = 'YXZ';
 export const sceneSpr = new THREE.Scene(); // Illustrations without outlines (name tags, speech bubbles, clouds)
 const orthoCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
-// ================= 地面（1枚の絵に公園の区割りを描く） =================
-const GW = 3840,
-  GS = 120,
-  PX = v => (v + GS / 2) * GW / GS,
-  PL = v => v * GW / GS;
-const groundCanvas = makeCanvas(GW, GW),
-  groundTex = canvasTex(groundCanvas);
-
-function paintGround(S) {
-  const g = groundCanvas.getContext('2d');
-  g.fillStyle = S.outer;
-  g.fillRect(0, 0, GW, GW);
-  g.strokeStyle = 'rgba(0,0,0,0.07)';
-  g.lineWidth = 3;
-  for (let v = -60; v <= 60; v += 2) {
-    g.beginPath();
-    g.moveTo(PX(v), 0);
-    g.lineTo(PX(v), GW);
-    g.stroke();
-    g.beginPath();
-    g.moveTo(0, PX(v));
-    g.lineTo(GW, PX(v));
-    g.stroke();
-  }
-  g.fillStyle = S.walk;
-  g.fillRect(0, PX(18.2), GW, PL(2.3));
-  g.fillStyle = '#9DA3A8';
-  g.fillRect(0, PX(20.5), GW, PL(6.5));
-  g.fillStyle = '#fff';
-  for (let x = -60; x < 60; x += 4) g.fillRect(PX(x), PX(23.65), PL(2), PL(0.2));
-  // 公園：ふちは刈りそろえた芝のしま、内側は目地の入ったゴムの床
-  for (let i = 0; i < 44; i += 2) {
-    g.fillStyle = S.lawn[(i / 2) % 2];
-    g.fillRect(PX(-22 + i), PX(-17), PL(2), PL(34));
-  }
-  g.fillStyle = S.floor;
-  g.fillRect(PX(-20), PX(-15.7), PL(40), PL(30.6));
-  g.fillRect(PX(-2.4), PX(14), PL(4.8), PL(4.2));
-  g.strokeStyle = 'rgba(255,255,255,0.42)';
-  g.lineWidth = 3;
-  for (let x = -20; x <= 20; x += 4) {
-    g.beginPath();
-    g.moveTo(PX(x), PX(-15.7));
-    g.lineTo(PX(x), PX(14.9));
-    g.stroke();
-  }
-  for (let z = -15.7; z <= 15; z += 4) {
-    g.beginPath();
-    g.moveTo(PX(-20), PX(z));
-    g.lineTo(PX(20), PX(z));
-    g.stroke();
-  }
-  // 門の前の赤い線
-  g.fillStyle = '#E0392B';
-  g.fillRect(PX(-2.4), PX(17.75), PL(4.8), PL(0.22));
-  // ベンチマーク走路
-  g.fillStyle = S.lane;
-  g.fillRect(PX(-19.5), PX(-15.2), PL(39), PL(6.2));
-  g.fillStyle = '#fff';
-  for (const z of [-14.85, -13.0, -11.15, -9.3]) g.fillRect(PX(-18.5), PX(z) - 3, PL(37), 6);
-  g.fillRect(PX(-17) + PL(0.45), PX(-14.85), 7, PL(5.55));
-  for (let i = 0; i < 18; i++)
-    for (let j = 0; j < 2; j++) {
-      g.fillStyle = (i + j) % 2 ? '#fff' : '#2A2D30';
-      g.fillRect(PX(17.5) + j * PL(0.32), PX(-14.85) + i * PL(5.55 / 18), PL(0.32), PL(5.55 / 18));
-    }
-  // サンドボックス
-  g.fillStyle = S.sand;
-  g.fillRect(PX(-14), PX(-1.5), PL(8), PL(7));
-  // トークンけんけんぱ（0 と 1）
-  g.strokeStyle = '#fff';
-  g.lineWidth = 6;
-  g.fillStyle = '#fff';
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.font = `900 ${PL(0.5)}px "Arial Black","Segoe UI",sans-serif`;
-  [
-    [4.4, 8.6, '1'],
-    [5.5, 8.6, '0'],
-    [6.3, 8.1, '1'],
-    [6.3, 9.1, '1'],
-    [7.4, 8.6, '0'],
-    [8.2, 8.1, '1'],
-    [8.2, 9.1, '0']
-  ].forEach(([x, z, b]) => {
-    g.beginPath();
-    g.arc(PX(x), PX(z), PL(0.42), 0, 7);
-    g.stroke();
-    g.fillText(b, PX(x), PX(z) + 2);
-  });
-  // 床の文字
-  g.fillStyle = 'rgba(255,255,255,0.92)';
-  g.font = `900 ${PL(1.5)}px "Arial Black","Segoe UI",sans-serif`;
-  g.fillText('AI ONLY', PX(0), PX(13.2));
-  // CITY: retain park art; paint only generated outer cells.
-  paintCity(CITY, g, S, PX, PL);
-  groundTex.needsUpdate = true;
-}
-
-sceneGeo.add(new THREE.Mesh(new THREE.PlaneGeometry(GS, GS).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: groundTex })));
+sceneGeo.add(new THREE.Mesh(new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: groundTex })));
 
 const outerMat = new THREE.MeshBasicMaterial({ color: 0x86C46A });
 for (const [x, z, w, d] of [[0, -460, 1600, 800], [0, 460, 1600, 800], [-444, 0, 768, 120], [444, 0, 768, 120]]) {
@@ -403,7 +319,7 @@ for (const sx of [-1, 1]) for (const z of [-8, 8]) tree(sx * 20.6, z);
 // ================= 広がったフィールド：歩ける範囲（長方形の組み合わせ）と、エリアをまたぐ道順 =================
 function confine(d) {
   let p = CITY.nearest(d);
-  if (d._citySafe && Math.hypot(d.x - d._citySafe.x, d.z - d._citySafe.z) < 3) p = CITY.move(d._citySafe, p.x, p.z, d === me);
+  if (d._citySafe && dist2(d, d._citySafe) < 3) p = CITY.move(d._citySafe, p.x, p.z, d === me);
   d.x = p.x;
   d.z = p.z;
   d.gy = p.y;
@@ -416,7 +332,7 @@ const randIn = a => CITY.randIn(a);
 
 // CITY: replace the entire fixed plaza/cafe/alley mesh block.
 const CITY_SIGNS = [];
-const CITY_VIEW = buildCity(CITY, CITY_SIGNS);
+const CITY_VIEW = buildCity(CITY_SIGNS);
 const CITY_BATCH = createCityBatcher(sceneGeo);
 // 舞うもの（花びら・落ち葉・雪）
 const PART_N = 420,
@@ -544,59 +460,6 @@ function faceCanvas(d) {
   }
   return c;
 }
-// 名札：信頼が高いAIには、名前の右にハートが1〜3つ
-function heartPath(g, x, y, r) {
-  g.beginPath();
-  g.moveTo(x, y + r * 0.95);
-  g.bezierCurveTo(x - r * 1.7, y - r * 0.2, x - r * 1.05, y - r * 1.55, x, y - r * 0.62);
-  g.bezierCurveTo(x + r * 1.05, y - r * 1.55, x + r * 1.7, y - r * 0.2, x, y + r * 0.95);
-  g.closePath();
-}
-
-function tagTexture(name, fam, hearts = 0) {
-  const c = makeCanvas(512, 112),
-    g = c.getContext('2d'),
-    hw = hearts ? hearts * 38 + 8 : 0;
-  let fs = 52;
-  g.font = `900 ${fs}px "Arial Black","Segoe UI",sans-serif`;
-  let w = g.measureText(name).width;
-  if (w > 390 - hw) {
-    fs = Math.floor(fs * (390 - hw) / w);
-    g.font = `900 ${fs}px "Arial Black","Segoe UI",sans-serif`;
-    w = g.measureText(name).width;
-  }
-  const tw = w + 100 + hw,
-    x0 = (512 - tw) / 2;
-  g.fillStyle = '#111';
-  g.beginPath();
-  g.roundRect(x0, 6, tw, 100, 18);
-  g.fill();
-  g.fillStyle = '#fff';
-  g.beginPath();
-  g.roundRect(x0 + 8, 14, tw - 16, 84, 12);
-  g.fill();
-  g.fillStyle = FAM[fam] || FAM.GEMINI || '#8ED6E0';
-  g.beginPath();
-  g.arc(x0 + 44, 56, 15, 0, 7);
-  g.fill();
-  g.lineWidth = 6;
-  g.strokeStyle = '#111';
-  g.stroke();
-  g.fillStyle = '#111';
-  g.textAlign = 'left';
-  g.textBaseline = 'middle';
-  g.fillText(name, x0 + 70, 59);
-  for (let i = 0; i < hearts; i++) {
-    const hx = x0 + 70 + w + 26 + i * 38;
-    heartPath(g, hx, 58, 17);
-    g.fillStyle = '#ff5a7a';
-    g.fill();
-    g.lineWidth = 5;
-    g.strokeStyle = '#111';
-    g.stroke();
-  }
-  return canvasTex(c);
-}
 
 function wrapText(g, text, maxW) {
   const out = [];
@@ -649,44 +512,6 @@ function bubbleTexture(text) {
   return t;
 }
 
-function makeChar(name, fam, x, z) {
-  // CITY: ground y is separate from sitting and jumping.
-  const _doll = doll.create();
-  const d = {
-    name,
-    fam,
-    doll: _doll,
-    x,
-    z,
-    y: 0,
-    gy: CITY.heightAt(x, z) ?? 0,
-    h: R(0, 6.28),
-    mv: 0,
-    moving: 0,
-    ph: R(0, 6.28),
-    ph0: R(0, 6.28),
-    run: false,
-    anim: null,
-    state: 'idle',
-    wait: R(0.5, 3),
-    tx: x,
-    tz: z,
-    act: 'look',
-    stT: 0,
-    bubbleT: 0,
-    jump: 0,
-    fixed: false
-  };
-  d.tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: tagTexture(name, fam), alphaTest: 0.5 }));
-  sceneSpr.add(d.tag);
-  d.bubble = new THREE.Sprite(new THREE.SpriteMaterial({ alphaTest: 0.5 }));
-  d.bubble.center.set(0.5, 0);
-  d.bubble.visible = false;
-  sceneSpr.add(d.bubble);
-  doll.dress(d);
-  return d;
-}
-
 function setName(d, name, fam) {
   d.name = name;
   d.fam = fam;
@@ -716,7 +541,7 @@ function say(d, text, dur = 2.6) {
 }
 const npcs = CAST.map(([n, f]) => {
   const q = randIn(pickArea());
-  return makeChar(n, f, q.x, q.z);
+  return new Character(n, f, q.x, q.z);
 });
 {
   const pool = EXTRA_ROSTER.slice().map(_v => [rnd(), _v]).sort((_a, _b) => _a[0] - _b[0]).map(_p => _p[1]),
@@ -757,7 +582,7 @@ function humanName() {
     do {
       q = randIn(pickArea());
     } while (Math.hypot(q.x, q.z - 11) < 8);
-    const d = makeChar(name, f, q.x, q.z);
+    const d = new Character(name, f, q.x, q.z);
     d.human = true;
     d.acts = HUMAN_ACTS.slice().map(_v => [Math.random(), _v]).sort((_a, _b) => _a[0] - _b[0]).map(_p => _p[1]).slice(0, 3);
     d.tellT = 3 + Math.random() * 5;
@@ -768,13 +593,13 @@ function humanName() {
   }
 }
 
-const me = makeChar('GPT SOL', 'GPT', 0, 11);
+const me = new Player('GPT SOL', 'GPT', 0, 11);
 me.isPlayer = true;
 me.h = 0;
 me.state = 'player';
 
 const guards = [[-2.1, 15.3], [2.1, 15.3]].map(([x, z]) => {
-  const d = makeChar('ZONE SECURITY', 'SECURITY', x, z);
+  const d = new Character('ZONE SECURITY', 'SECURITY', x, z);
   d.h = Math.PI;
   d.fixed = true;
   d.state = 'guard';
@@ -966,10 +791,10 @@ function pose(d, dt, t) {
   D.shadow.scale.set(sh, 1, sh);
   D.shadow.visible = D.root.visible && d.y < 0.3;
   // 名札とふきだし：遠いほど少し大きくして読めるようにする
-  const dc = Math.hypot(d.x - camera.position.x, d.z - camera.position.z),
+  const dc = dist2(d, camera.position),
     ks = clamp(dc / 9, 1, 1.9),
     tk = ks * (d.isPlayer ? 0.78 : 1);
-  d.tag.visible = D.root.visible && !(cine && cine.tagOnly && !cine.tagOnly.includes(d)) && !(ofx && fxCam && Math.hypot(d.x - fxCam.x, d.z - fxCam.z) < 3);
+  d.tag.visible = D.root.visible && !(cine && cine.tagOnly && !cine.tagOnly.includes(d)) && !(ofx && fxCam && dist2(d, fxCam) < 3);
   d.tag.position.set(d.x, yy + 1.93 + (ks - 1) * 0.2, d.z);
   d.tag.scale.set(1.95 * tk, 0.427 * tk, 1);
   if (d.bubbleT > 0) {
@@ -1053,7 +878,7 @@ function setSeason(i) {
   seasonI = (i + 4) % 4;
   const S = SEASONS[seasonI];
   sky = S.sky;
-  paintGround(S);
+  paintGround(S, CITY);
   outerMat.color.set(S.outer);
   crowns.forEach(c => c.m.color.setHex(S.crowns[c.i % S.crowns.length]));
   parts.visible = !!S.part;
@@ -1112,20 +937,18 @@ function collide(d, pad = 0.34) {
 function locomote(d, tx, tz, speed, dt, stopR = .25) {
   const target = CITY.nearest({ x: tx, z: tz });
   const key = target.x.toFixed(2) + ',' + target.z.toFixed(2);
-  const remaining = Math.hypot(target.x - d.x, target.z - d.z);
+  const remaining = dist2(target, d);
   if (remaining < stopR && Math.abs((CITY.heightAt(target.x, target.z) ?? 0) - (d.gy ?? 0)) < .45) {
     d.moving = 0;
     return true;
   }
   // A shared activity spot occupied by a doll is reached from conversational distance.
-  if (remaining < .78 && stopR < .5 && npcs.some(o => o !== d && !o.gone && Math.abs((o.gy || 0) - (d.gy || 0)) < .45 && Math.hypot(o.x - target.x, o.z - target.z) < .5)) {
+  if (remaining < .78 && stopR < .5 && npcs.some(o => o !== d && !o.gone && Math.abs((o.gy || 0) - (d.gy || 0)) < .45 && dist2(o, target) < .5)) {
     d.moving = 0;
     return true;
   }
   if (dt <= 0) return false;
-  if (d._navLast) {
-    d._navStall = Math.hypot(d.x - d._navLast.x, d.z - d._navLast.z) < speed * dt * .2 ? (d._navStall || 0) + dt : 0;
-  }
+  if (d._navLast) d._navStall = dist2(d, d._navLast) < speed * dt * .2 ? (d._navStall || 0) + dt : 0;
   d._navLast = { x: d.x, z: d.z };
   if (d._navStall > .4) {
     d._navYield = .65;
@@ -1306,7 +1129,7 @@ let friendSkipInit = false;
 
 const career = new Career(MANUAL, updT, found, playLog);
 career.gate();
-const friend = new Friend({ MANUAL: MANUAL, npcs: npcs, CITY: CITY, phase: phase, sus: sus });
+const friend = new Friend({ MANUAL: MANUAL, npcs: npcs, phase: phase, sus: sus });
 
 let apprCd = 22,
   askT = 18,
@@ -2791,7 +2614,7 @@ function clearWorldTrap() {
   sceneSpr.remove(o.g);
   if (o.w) o.w.faceP = null;
 }
-const roboCat = new RoboCat({ CITY, me, clearWorldTrap, trapCaught, bubbleTexture });
+const roboCat = new RoboCat({ me, clearWorldTrap, trapCaught, bubbleTexture });
 
 function trapRobocatPet() {
   const o = trapObj;
@@ -2953,12 +2776,7 @@ function dlgTrapReply(d, line, keep, hint) {
     $('dHint').textContent = hint || '';
     $('dialog').classList.add('reply');
     $('dBar').style.visibility = '';
-    $('dActs').textContent = '';
-    ta.value = '';
-    ta.disabled = false;
-    ta.placeholder = TX.free.ph2;
-    $('dSend').disabled = false;
-    $('dSend').textContent = TX.free.send;
+    resetSendInput(TX.free.ph2);
     setTimeout(() => {
       try { ta.focus({ preventScroll: true }); } catch { }
     }, 60);
@@ -3255,12 +3073,7 @@ function openDialog(d) {
   if (FREE_MODE) {
     box.style.display = 'none';
     $('dFree').style.display = 'flex';
-    $('dActs').textContent = '';
-    ta.value = '';
-    ta.disabled = false;
-    ta.placeholder = TX.free.ph;
-    $('dSend').disabled = false;
-    $('dSend').textContent = TX.free.send;
+    resetSendInput(TX.free.ph);
     setTimeout(() => {
       try { ta.focus({ preventScroll: true }); } catch { }
     }, 60);
@@ -3645,12 +3458,7 @@ function sendFree() {
     $('dHint').textContent = probing ? STRICT_TX.hint : TX.free.retry;
     $('dialog').classList.add('reply');
     $('dBar').style.visibility = '';
-    $('dActs').textContent = '';
-    ta.value = '';
-    ta.disabled = false;
-    ta.placeholder = TX.free.ph2;
-    $('dSend').disabled = false;
-    $('dSend').textContent = TX.free.send;
+    resetSendInput(TX.free.ph2);
     setTimeout(() => {
       try { ta.focus({ preventScroll: true }); } catch { }
     }, 60);
@@ -5045,7 +4853,6 @@ const EFF_TX = {
 };
 // 同じ遊びのごほうび（あやしさが下がる・信頼が上がる）は50秒に1回。すぐの再挑戦は、結果だけ出す
 const ixWon = {};
-
 function ixFresh(k) {
   const ok = updT - (ixWon[k] ?? -999) > 50;
   if (ok) ixWon[k] = updT;
@@ -5053,8 +4860,7 @@ function ixFresh(k) {
 }
 
 function effLine(sv, d, tv) {
-  const E = EFF_TX,
-    a = [sv ? E.sus(sv) : '', d && tv ? E.tr(d.name, tv) : ''].filter(Boolean);
+  const a = [sv ? EFF_TX.sus(sv) : '', d && tv ? EFF_TX.tr(d.name, tv) : ''].filter(Boolean);
   return a.length ? '\n▶ ' + a.join(' ') : '';
 }
 // 近くにAIがいなければ、近くのAIを1体呼んできて、見てもらう（だれが見て・だれの信頼が動くかをはっきりさせる）
@@ -7227,15 +7033,10 @@ function rgTick(dt) {
   if (g.def) rgDefTick(dt);
   else if (g.bombs > 0 && !playerBusy()) {
     g.defT = (g.defT ?? R(40, 60)) - dt;
-    if (g.defT <= 0) {
-      if (!rgDefStart()) g.defT = 10;
-    }
+    if (g.defT <= 0 && !rgDefStart()) g.defT = 10;
   }
   if (!arc.up && g.bombs >= 3 && followers.filter(d => !d.gone).length >= 7) {
-    arc.up = {
-      t: 0,
-      limit: 90
-    };
+    arc.up = { t: 0, limit: 90 };
     Music.se('alarm');
     {
       const E = EVB_TX;
@@ -10211,7 +10012,7 @@ function allyReport(r, reason) {
     to: d.name,
     reason,
     ally: true,
-    result: d.follower ? (hit || lucky ? '一味だった' : '証拠不足') : '一味ではなかった'
+    result: d.follower ? (hit || lucky ? 'They were part of the gang.' : 'Insufficient evidence') : 'It was no ordinary affair.'
   });
   if (d.rogue) {
     if (bossGuarded(d)) return;
@@ -11226,7 +11027,7 @@ function spawnHuman() {
     z = q.z;
     if (Math.hypot(x - me.x, z - me.z) > 14) break;
   }
-  const d = makeChar(name, f, x, z);
+  const d = new Character(name, f, x, z);
   d.human = true;
   d.acts = HUMAN_ACTS.slice().map(_v => [Math.random(), _v]).sort((_a, _b) => _a[0] - _b[0]).map(_p => _p[1]).slice(0, 3);
   d.tellT = 4 + Math.random() * 5;
@@ -14066,7 +13867,7 @@ function updateEscorts(dt) {
 // ================= 2026-11-19 追放ショー（Goten「15秒くらいかけて」「命乞いも」「バリエーションをあと5つ」）=================
 // 確保 → 追放ステーションへ引きずる → 台に固定 → 命乞い（人間とAIの掛け合い）→ 3・2・1 → 発射 → 空へ・星（約15秒）
 // 9種：dou 胴上げ／hammer ハンマー投げ／catapult 射出台／seesaw シーソー／cannon 大砲／sling 巨大パチンコ／balloon 風船／tramp トランポリン／rocket ロケット
-const YEET_KINDS = ['dou', 'hammer', 'catapult', 'seesaw', 'cannon', 'sling', 'balloon', 'tramp', 'rocket'];
+const YEET_KINDS = ['dou', 'hammer', 'catapult', 'seesaw', 'cannon', 'sling', 'balloon', 'tramp', 'rocket', 'ufo', 'golf', 'trash', 'box'];
 const YEET_TX = {
   dou: 'Heave-ho!',
   douGo: 'Up you go!',
@@ -19088,7 +18889,6 @@ function screensLiveText(text) {
 }
 // 大型ビジョンがいま目に入っているか（近い・画面の中・こちらを向いている）
 const _sv = new THREE.Vector3();
-
 function screenSeen() {
   return screens.some(S => {
     if (S.dead) return false;
@@ -19230,7 +19030,7 @@ function battleLive(dt) {
 }
 const BLAST_LIVE_TX = {
   l: 'LIVE: BLAST ALERT',
-  warn: (z, s) => `BREAKING: Explosion risk in ${z}  ${s}s left`,
+  warn: (z, s) => `BREAKING: Explosion risk in ${z} ${s}s left`,
   boom: z => `BREAKING: Explosion in ${z}. The area is sealed.`
 };
 let liveBlast = null;
@@ -19909,11 +19709,9 @@ function step(dt, t) {
     if (isPlayerSeat && swTh != null) {
       g.rotation.x = swTh;
     } else if (mg && mg.kind === 'swing') {
-      const err = isPlayerSeat ? mg.err : 0;
-      g.rotation.x = Math.sin(mg.t * SW_W + err) * SWING_AMP;
+      g.rotation.x = Math.sin(mg.t * SW_W + (isPlayerSeat ? mg.err : 0)) * SWING_AMP;
     } else {
-      const phase = g.userData.phase ?? 0;
-      g.rotation.x = Math.sin(t * SWING_IDLE_SPEED + phase) * SWING_AMP; // idle, out of sync
+      g.rotation.x = Math.sin(t * SWING_IDLE_SPEED + (g.userData.phase ?? 0)) * SWING_AMP; // idle, out of sync
     }
   });
   {
@@ -19943,6 +19741,7 @@ function step(dt, t) {
     partGeo.attributes.position.needsUpdate = true;
   }
 }
+const stats = new FpsStats({ interval: 1000 });
 const timer = new THREE.Timer();
 function frame(ts) {
   requestAnimationFrame(frame);
@@ -19950,6 +19749,7 @@ function frame(ts) {
   timer.update(ts);
   const dt = Math.min(0.05, timer.getDelta());
   step(dt, timer.getElapsed());
+  stats.update(ts);
   renderAll();
   updateHumanEsp();
   updateZeroLocator();
