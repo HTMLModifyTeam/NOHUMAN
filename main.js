@@ -5390,6 +5390,15 @@ const IX2_TX = {
   }
 };
 
+function findSide(p, level = p.y || 0, { gap = 0.9, tol = 0.3 } = {}) {
+  for (const [sx, sz] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) {
+    const x = p.x + sx * (p.w / 2 + gap);
+    const z = p.z + sz * (p.d / 2 + gap);
+    const h = CITY.heightAt(x, z);
+    if (h !== null && Math.abs(h - level) < tol && CITY.roomy(x, z)) return { x, z, sx, sz };
+  }
+}
+
 const IX2_SPOT = {};
 let ix2Ready = false;
 // 遊びを置く場所：その区画にある物（クレーン・アンテナ・サーバー・噴水・バーのテーブル）のそば。カフェには画架を置く
@@ -5405,20 +5414,9 @@ function initSpots() {
     hd: p.d / 2,
     kind: p.kind
   });
-  const reach = p => [
-    [0, 1],
-    [0, -1],
-    [1, 0],
-    [-1, 0]
-  ].some(([sx, sz]) => {
-    const x = p.x + sx * (p.w / 2 + 0.9),
-      z = p.z + sz * (p.d / 2 + 0.9),
-      h = CITY.heightAt(x, z);
-    return h !== null && Math.abs(h - (p.y || 0)) < 0.3 && CITY.roomy(x, z);
-  });
   const firstOf = (zone, ...kinds) => {
     for (const k of kinds) {
-      const p = P.find(o => o.zone === zone && o.kind === k && reach(o));
+      const p = P.find(o => o.zone === zone && o.kind === k && !!findSide(o));
       if (p) return p;
     }
     return null;
@@ -5427,16 +5425,8 @@ function initSpots() {
     const p = firstOf('harbor', 'crane', 'container');
     if (p) {
       IX2_SPOT.crane = at(p);
-      // クレーンは柱（7m）が札の前に来るので、札は遊ぶ人が立つ側（歩ける側）の上に出す
-      for (const [sx, sz] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
-        const x = p.x + sx * (p.w / 2 + 0.9),
-          z = p.z + sz * (p.d / 2 + 0.9),
-          h = CITY.heightAt(x, z);
-        if (h !== null && Math.abs(h - (p.y || 0)) < 0.3) {
-          IX2_SPOT.crane.lbl = { x, z };
-          break;
-        }
-      }
+      const spot = findSide(p, p.y || 0, { roomy: false });
+      if (spot) IX2_SPOT.crane.lbl = { x: spot.x, z: spot.z };
     }
   }
   if (hasZ('skydeck')) {
@@ -5592,68 +5582,67 @@ function ix2End(ok, text, why) {
     ixResult(text + effLine(14, d, -4), 4600, false);
   }
 }
-function runIXAssist() {
-  if (!ix || ix.done) return;
-  const kind = ix.kind;
-  if (kind === 'fight') {
-    while (ix && !ix.done && ix.kind === 'fight') {
-      const answer = ix.ch && ix.ch.findIndex(o => o.ok);
-      if (answer == null || answer < 0) break;
-      ixPick(answer);
-    }
-    return;
+
+const correctIndex = () => (ix.ch ? ix.ch.findIndex(o => o.ok) : -1);
+const isActive = kind => ix && !ix.done && ix.kind === kind;
+
+const pickWhileActive = kind => {
+  while (isActive(kind)) {
+    const answer = correctIndex();
+    if (answer < 0) break;
+    ixPick(answer);
   }
-  if (kind === 'logic') {
-    while (ix && !ix.done && ix.kind === 'logic') {
-      const answer = ix.ch && ix.ch.findIndex(o => o.ok);
-      if (answer == null || answer < 0) break;
-      ixPick(answer);
-    }
-    return;
-  }
-  if (kind === 'chess') {
-    const answer = ix.ch && ix.ch.findIndex(o => o.ok);
-    if (answer >= 0) ixPick(answer, true);
-    return;
-  }
-  if (kind === 'match') {
-    const answer = ix.ch && ix.ch.findIndex(o => o.ok);
-    if (answer >= 0) ixPick(answer);
-    return;
-  }
-  if (kind === 'antenna') {
-    while (ix && !ix.done && ix.kind === 'antenna') {
+};
+
+const pickOnce = (...extraArgs) => {
+  const answer = correctIndex();
+  if (answer >= 0) ixPick(answer, ...extraArgs);
+};
+
+const assistHandlers = {
+  fight: () => pickWhileActive('fight'),
+  logic: () => pickWhileActive('logic'),
+  chess: () => pickOnce(true),
+  match: () => pickOnce(),
+
+  antenna() {
+    while (isActive('antenna')) {
       ix.ph = 'ask';
       antLamps(ix.bits);
       IX2.antenna.pick({ ok: true }, IX2_TX.antenna);
     }
-    return;
-  }
-  if (kind === 'memory') {
+  },
+
+  memory() {
     ix.input = true;
-    for (const nozzle of ix.seq.slice()) {
+    for (const nozzle of [...ix.seq]) {
       if (!ix || ix.done) break;
       memTap(nozzle);
     }
-    return;
-  }
-  if (kind === 'draw') {
+  },
+
+  draw() {
     const T = IX2_TX.draw;
-    const text = ix.shape === 'sketch' ? 'Perfect. Your ' + T.subj[ix.subj] + ' passes.' : T.ok(T.sh[ix.shape], '100.0');
-    ix2End(true, text);
-    return;
-  }
-  if (kind === 'cool') {
-    const T = IX2_TX.cool;
-    for (const rack of SETS.cool.racks) coolSet(rack, 'cooled');
-    ix.saved = SETS.cool.racks.length;
-    ix2End(true, T.ok(ix.saved));
-    return;
-  }
-  if (kind === 'crane') {
+    ix2End(true, ix.shape === 'sketch' ? `Perfect. Your ${T.subj[ix.subj]} passes.` : T.ok(T.sh[ix.shape], '100.0'));
+  },
+
+  cool() {
+    const { racks } = SETS.cool;
+    racks.forEach(rack => coolSet(rack, 'cooled'));
+    ix.saved = racks.length;
+    ix2End(true, IX2_TX.cool.ok(ix.saved));
+  },
+
+  crane() {
     ix.perfect = ix.rounds;
     ix2End(true, IX2_TX.crane.okP(ix.rounds));
-  }
+  },
+};
+
+function runIXAssist() {
+  if (!ix || ix.done) return;
+  const handler = assistHandlers[ix.kind];
+  if (handler) handler();
 }
 
 // ---- マッチ棒：7セグの数字と ＋／− 。1本動かして作れる式を数えて、正解が1つだけの問題を使う ----
@@ -7595,7 +7584,7 @@ function setHide() {
     const S = SETS[setOn];
     S.g.visible = false;
     S.soft.visible = false;
-    for (const e of S.fx) setFxKill(S, e);
+    for (const e of S.fx) setFxKill(e);
     S.fx.length = 0;
     for (const sp of S.sprs || []) sp.visible = false;
   }
@@ -7627,16 +7616,13 @@ function setSkyline(S, cx, cz, r, n, hexes) {
 }
 
 function setFx(S, o) {
-  S.fx.push({
-    t: 0,
-    ...o
-  });
+  S.fx.push({ t: 0, ...o });
 }
 
-function setFxKill(S, e) {
+function setFxKill(e) {
   if (e.m) {
     e.m.visible = false;
-    e.m.parent && e.m.parent.remove(e.m);
+    e.m?.parent.remove(e.m);
   }
   if (e.sp) sceneSpr.remove(e.sp);
 }
@@ -7707,7 +7693,7 @@ function setStep(dt) {
       e.m.material.opacity = Math.max(0, 0.95 * (1 - u));
     }
     if (u >= 1) {
-      setFxKill(S, e);
+      setFxKill(e);
       S.fx.splice(i, 1);
     }
   }
@@ -7916,7 +7902,7 @@ function setBuild(k) {
       [-8, -5, 1],
       [8, -5, 1]
     ]) {
-      const b = setBox(S, 2.4, 0.15, 0.7, 0x8a6a48, x, 0.55, z);
+      setBox(S, 2.4, 0.15, 0.7, 0x8a6a48, x, 0.55, z);
       setBox(S, 0.15, 0.5, 0.6, 0x555d63, x - 1, 0.25, z);
       setBox(S, 0.15, 0.5, 0.6, 0x555d63, x + 1, 0.25, z);
     }
@@ -8179,14 +8165,18 @@ function antLamps(str) {
   });
 }
 // ラックの状態
+function applyNormalLook(r) {
+  r.body.material = mat(0x2A2F35);
+  r.lamp.material = mat(0X7FFF9A);
+  r.tag.visible = false;
+}
+
 function coolSet(r, st) {
   const S = SETS.cool;
   if (st === 'ok') {
     r.hot = false;
     r.down = false;
-    r.body.material = mat(0x2A2F35);
-    r.lamp.material = mat(0x7fff9a);
-    r.tag.visible = false;
+    applyNormalLook(r);
   }
   if (st === 'hot') {
     r.hot = true;
@@ -8195,9 +8185,7 @@ function coolSet(r, st) {
   }
   if (st === 'cooled') {
     r.hot = false;
-    r.body.material = mat(0x2A2F35);
-    r.lamp.material = mat(0x7fff9a);
-    r.tag.visible = false;
+    applyNormalLook(r);
     setBits(S, 16, 0x9fe6ff, r.x, 2.0, r.z + 0.4, 1.6, 2.2, 0.7, 0.16, 2);
     setPop(S, 'COOL!', r.x, 3.4, r.z, '#9fe6ff', 0.7);
   }
@@ -8248,7 +8236,6 @@ const PORT_COL = [
   [0x8a3ffc, '#8a3ffc', 'TOKEN LOGISTICS']
 ];
 const contMats = {};
-
 function contMat(k) {
   if (contMats[k]) return contMats[k];
   const [hex, css, label] = PORT_COL[k % PORT_COL.length];
@@ -8485,9 +8472,7 @@ function portMark() {
 
 function portNewBox() {
   const k = ix.round + Math.floor(rnd() * 3);
-  if (ix.cont) {
-    ix.cont.parent && ix.cont.parent.remove(ix.cont);
-  }
+  if (ix.cont) ix.cont.parent?.remove(ix.cont);
   ix.cont = portCont(k, port.spr, 0, -0.14 - CONT.h / 2, 0);
   ix.contK = k;
   ix.L = 3.2;
@@ -8520,10 +8505,7 @@ function portPop(text, x, y, col) {
   sp.position.set(PORT.x + x, PORT.y + y, PORT.z + 1.5);
   sp.renderOrder = 40;
   sceneSpr.add(sp);
-  port.fx.push({
-    sp,
-    t: 0
-  });
+  port.fx.push({ sp, t: 0 });
 }
 
 function portSplash(x) {
@@ -8544,10 +8526,7 @@ function portSplash(x) {
   ring.rotation.x = -Math.PI / 2;
   ring.position.set(x, 0.05, 0);
   port.g.add(ring);
-  port.fx.push({
-    ring,
-    t: 0
-  });
+  port.fx.push({ ring, t: 0 });
 }
 const CRANE_W = [0.9, 1.1, 1.3],
   CRANE_A = 3.0;
@@ -8751,8 +8730,7 @@ function portCam() {
     put2(k, dy);
     return;
   }
-  const tgt = Math.min(0.92 * camFree * innerHeight, 0.94 * innerWidth),
-    cx = PORT.x - 1.5,
+  const cx = PORT.x - 1.5,
     cy = PORT.y + 8.2,
     cz = PORT.z;
   const put = k => {
@@ -8868,18 +8846,8 @@ const BENCH_EXTRA = CITY.seats;
 
 function initGags() {
   gagSpots = [];
-  const P = CITY.props,
-    reachAt = (p, lv) => [
-      [0, 1],
-      [0, -1],
-      [1, 0],
-      [-1, 0]
-    ].some(([sx, sz]) => {
-      const x = p.x + sx * (p.w / 2 + 0.9),
-        z = p.z + sz * (p.d / 2 + 0.9),
-        h = CITY.heightAt(x, z);
-      return h !== null && Math.abs(h - lv) < 0.3 && CITY.roomy(x, z);
-    });
+  const P = CITY.props;
+  const reachAt = (p, lv) => !!findSide(p, lv);
   const add = (id, p, extra) => gagSpots.push({
     id,
     x: p.x,
@@ -8895,32 +8863,18 @@ function initGags() {
     z: st.z,
     w: 0.6,
     d: 0.6
-  }, {
-    seat: st
-  });
+  }, { seat: st });
   for (const st of BENCH_EXTRA.filter(o => o.zone === 'cafe' && o.chair)) add('charge', {
     x: st.x,
     z: st.z,
     w: 0.6,
     d: 0.6
-  }, {
-    seat: st
-  });
+  }, { seat: st });
   for (const o of P) {
     if (o.zone === 'plaza' && o.kind === 'fountain') add('coin', o);
     if (o.zone === 'harbor' && o.kind === 'container' && reachAt(o, o.y || 0)) {
       // はしごは、立てる側の面につける
-      const side = [
-        [0, 1],
-        [1, 0],
-        [-1, 0],
-        [0, -1]
-      ].find(([sx, sz]) => {
-        const x = o.x + sx * (o.w / 2 + 0.9),
-          z = o.z + sz * (o.d / 2 + 0.9),
-          h = CITY.heightAt(x, z);
-        return h !== null && Math.abs(h - (o.y || 0)) < 0.3 && CITY.roomy(x, z);
-      });
+      const side = findSide(o);
       const top = (o.y || 0) + (o.h || 2.8),
         fx = o.x + side[0] * (o.w / 2 + 0.04),
         fz = o.z + side[1] * (o.d / 2 + 0.04),
@@ -16763,13 +16717,7 @@ function bigHeartPath(g) {
   g.bezierCurveTo(40, -56, 58, -6, 0, 34);
   g.closePath();
 }
-const CRACK = [
-  [0, -24],
-  [-7, -8],
-  [6, 4],
-  [-5, 18],
-  [0, 34]
-];
+const CRACK = [[0, -24], [-7, -8], [6, 4], [-5, 18], [0, 34]];
 
 function halfTex(side) {
   return textTex(128, 128, g => {
