@@ -1,5 +1,7 @@
-import { store, npcs, CITY } from '../../main.js';
+import { CITY, Music, locomote, npcs, store } from '../../main.js';
+import { GAME } from '../data/GAME.js';
 import { GRUDGE_TX } from '../data/GRUDGE.js';
+import { dist2, faceTo } from '../utils/utils.js';
 
 export default class Grudge {
   static KEY = 'grudge_v1';
@@ -30,7 +32,7 @@ export default class Grudge {
   static SUSPICION_CAP = 95;
   static FORGIVE_TRUST = 10;
 
-  constructor(o) {
+  constructor() {
     this.current = null;
     this.phases = {
       greet: this.tickGreet,
@@ -128,7 +130,7 @@ export default class Grudge {
 
   tick(dt) {
     const state = this.current;
-    if (!state || phase !== 'play') return;
+    if (!state || GAME.phase !== 'play') return;
 
     state.t += dt;
     if (state.d.gone || state.d.yeeting) {
@@ -218,10 +220,7 @@ export default class Grudge {
     if (state.t <= Grudge.JUDGE_DELAY) return;
 
     const level = state.g.lv || 1;
-    const suspicion = Math.min(
-      Grudge.SUSPICION_CAP,
-      Grudge.SUSPICION_BASE + Grudge.SUSPICION_PER_LEVEL * level
-    );
+    const suspicion = Math.min(Grudge.SUSPICION_CAP, Grudge.SUSPICION_BASE + Grudge.SUSPICION_PER_LEVEL * level);
     say(state.gd, GRUDGE_TX.guard, 3.4);
     Music.se('alarm', true);
     addSus(suspicion, GRUDGE_TX.why, state.d);

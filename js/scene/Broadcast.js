@@ -1,6 +1,8 @@
-import { bcHold, CITY, Music, npcs } from '../../main.js';
+import { bcBusy, bcHold, CITY, Music, npcs, escorts } from '../../main.js';
+import { arc } from '../data/ARC.js';
 import { BC_TX } from '../data/BROADCAST.js';
 import { CAPTCHA } from '../data/CAPTCHA.js';
+import { GAME } from '../data/GAME.js';
 import RainFx from '../fx/RainFx.js';
 import ScanBeam from '../objects/ScanBeam.js';
 import { pick, R, rnd } from '../utils/Random.js';
@@ -59,7 +61,6 @@ export default class Broadcast {
   constructor(o) {
     Object.assign(this, {
       camera: null,
-      phase: '',
       playLog: null,
     }, o);
 
@@ -70,10 +71,6 @@ export default class Broadcast {
     this.order = 0;
     this.rainFx = new RainFx(this.camera);
     this.scanBeam = new ScanBeam();
-
-    this.escorts = null;
-    this.arc = null;
-    this.ended = false;
   }
 
   get root() {
@@ -520,7 +517,7 @@ export default class Broadcast {
   }
 
   update(dt) {
-    if (this.phase !== 'play' || this.ended) {
+    if (GAME.phase !== 'play' || GAME.ended) {
       if (this.current) {
         this.hide();
         this.current = null;

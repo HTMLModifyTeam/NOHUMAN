@@ -1,6 +1,7 @@
-import { store, npcs, CITY } from '../../main.js';
-import { FRIEND_TX } from '../data/FRIEND.js';
 import { $, dist2, faceTo } from '../../js/utils/utils.js';
+import { CITY, locomote, npcs, store } from '../../main.js';
+import { FRIEND_TX } from '../data/FRIEND.js';
+import { GAME } from '../data/GAME.js';
 
 const FRIEND_KEY = 'nha_friend_v1';
 
@@ -23,8 +24,6 @@ export default class Friend {
 
     Object.assign(this, {
       MANUAL: null,
-      phase: '',
-      sus: 0
     }, o);
   }
 
@@ -43,10 +42,6 @@ export default class Friend {
   resetRun() {
     Object.assign(this.run, Friend.freshRun());
     return this.run;
-  }
-
-  text() {
-    return FRIEND_TX[LANG] || FRIEND_TX.en;
   }
 
   load() {
@@ -122,7 +117,6 @@ export default class Friend {
 
   findSpawnCandidate(entry) {
     const nameTakenElsewhere = npc => npcs.some(other => other !== npc && other.name === entry.name && !other.gone);
-
     return npcs.filter(npc => !npc.human && npc !== (G && G.d) && !npc.rogue && !npc.follower && !npc.gone && npc.state !== 'guard' && npc.tag && freeTalker(npc) && !(npc.name !== entry.name && nameTakenElsewhere(npc))).sort((a, b) => dist2(a, me) - dist2(b, me))[0];
   }
 
@@ -166,11 +160,10 @@ export default class Friend {
   }
 
   speakGreeting(npc) {
-    const text = this.text();
-    say(npc, text.hello, 3);
+    say(npc, FRIEND_TX.hello, 3);
 
     setTimeout(() => {
-      if (!npc.gone) say(npc, text[npc.friendWhy || 'trust'], 3.4);
+      if (!npc.gone) say(npc, FRIEND_TX[npc.friendWhy || 'trust'], 3.4);
 
       setTimeout(() => {
         if (npc.state === 'friend') {
@@ -183,7 +176,7 @@ export default class Friend {
 
   tick(dt) {
     const run = this.run;
-    if (run.idx < 0 || run.greeted || this.phase !== 'play') return;
+    if (run.idx < 0 || run.greeted || GAME.phase !== 'play') return;
 
     const npc = npcs[run.idx];
     if (!npc || npc.gone) {
@@ -216,20 +209,19 @@ export default class Friend {
   }
 
   protect() {
-    if (this.phase !== 'play' || this.run.protected) return false;
+    if (GAME.phase !== 'play' || this.run.protected) return false;
 
     const npc = npcs[this.run.idx];
     if (!npc || npc.gone) return false;
 
     this.run.protected = true;
-    this.sus = Friend.PROTECT_SUSPICION;
+    GAME.sus = Friend.PROTECT_SUSPICION;
     if (typeof arc !== 'undefined') arc.warn70 = true;
     npc.warnT = playT + Friend.PROTECT_WARN_SECONDS;
     $('bar').firstElementChild.style.width = `${Friend.PROTECT_SUSPICION}%`;
 
-    const text = this.text();
-    say(npc, text.save, 5);
-    toast(text.toast(npc.name), 4);
+    say(npc, FRIEND_TX.save, 5);
+    toast(FRIEND_TX.toast(npc.name), 4);
     Music.se('rumor');
     playLog('friend', { k: 'save', name: npc.name });
     return true;

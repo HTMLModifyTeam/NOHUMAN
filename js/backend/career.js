@@ -1,4 +1,5 @@
 import { store } from '../../main.js';
+import { GAME } from '../data/GAME.js';
 import { $, resEl } from '../utils/utils.js';
 
 const CAREER_KEY = 'career';
@@ -44,10 +45,8 @@ export default class Career {
   questsThisRun = 0;
   rankStart = 0;
 
-  constructor(manual, playT, found, playLog) {
+  constructor(manual, playLog) {
     this.MANUAL = manual;
-    this.playT = playT;
-    this.found = found;
     this.playLog = playLog;
   }
 
@@ -94,9 +93,9 @@ export default class Career {
   add(end = false, clear = false) {
     if (this.MANUAL) return;
     const data = this.load();
-    const _found = this.found;
+    const _found = GAME.found;
     const current = {
-      sec: Math.floor(this.playT),
+      sec: Math.floor(GAME.playT),
       quests: this.questsThisRun,
       _found,
       clears: clear ? 1 : 0,
