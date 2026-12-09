@@ -1,4 +1,4 @@
-import { store } from '../../main.js';
+import { store, npcs, CITY } from '../../main.js';
 import { GRUDGE_TX } from '../data/GRUDGE.js';
 
 export default class Grudge {
@@ -44,11 +44,6 @@ export default class Grudge {
     Object.keys(this.phases).forEach(name => {
       this.phases[name] = this.phases[name].bind(this);
     });
-
-    Object.assign(this, {
-      npcs: null,
-      CITY: null,
-    }, o);
   }
 
   load() {
@@ -88,19 +83,7 @@ export default class Grudge {
 
   findSpawnCandidate(entry) {
     const nameTakenElsewhere = npc => npcs.some(other => other !== npc && other.name === entry.name && !other.gone);
-
-    return npcs
-      .filter(npc =>
-        !npc.human &&
-        !npc.rogue &&
-        !npc.follower &&
-        !npc.gone &&
-        npc.state !== 'guard' &&
-        npc.tag &&
-        freeTalker(npc) &&
-        !(npc.name !== entry.name && nameTakenElsewhere(npc))
-      )
-      .sort((a, b) => dist2(a, me) - dist2(b, me))[0];
+    return npcs.filter(npc => !npc.human && !npc.rogue && !npc.follower && !npc.gone && npc.state !== 'guard' && npc.tag && freeTalker(npc) && !(npc.name !== entry.name && nameTakenElsewhere(npc))).sort((a, b) => dist2(a, me) - dist2(b, me))[0];
   }
 
   placeNearPlayer(npc) {

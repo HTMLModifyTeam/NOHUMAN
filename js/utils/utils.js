@@ -18,3 +18,10 @@ export function faceTo(d, x, z, dt) {
 export function escH(s) {
   return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 }
+
+export function defineSingleton(cls) {
+  cls.getInstance = () => {
+    if (!Object.hasOwn(cls, '_instance')) cls._instance = new cls();
+    return cls._instance;
+  };
+}

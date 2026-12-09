@@ -90,10 +90,10 @@ export const CHESS_HELP = {
   passOk: 'Okay. Come back anytime.',
   passWhy: 'ran away from chess',
   foeKing: "Opponent's king",
-  goal: {
-    1: "Goal: trap the opponent's king so every escape square is attacked (checkmate).",
-    2: 'Goal: after this move, whatever they do, you mate on the next move.'
-  },
+  goal: [
+    "Goal: trap the opponent's king so every escape square is attacked (checkmate).",
+    'Goal: after this move, whatever they do, you mate on the next move.'
+  ],
   open: '? New to chess: rules and how to tell the pieces apart',
   close: 'Got it. show me the board (the timer is paused while this is open)',
   legend: [
