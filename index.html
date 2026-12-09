@@ -84,15 +84,16 @@
       <button class="btn" id="extraBtn" aria-expanded="false" aria-controls="extraMenu">EXTRA MENU</button>
       <div id="extraMenu" aria-label="Extra menu">
         <div class="extraTabs" role="tablist" aria-label="Extra menu categories">
-          <button class="extraTab" type="button" role="tab" aria-selected="true" data-extra-tab="player">Player</button>
-          <button class="extraTab active" type="button" role="tab" aria-selected="false" data-extra-tab="esp">ESP</button>
+          <button class="extraTab active" type="button" role="tab" aria-selected="true" data-extra-tab="player">Player</button>
+          <button class="extraTab" type="button" role="tab" aria-selected="false" data-extra-tab="esp">ESP</button>
           <button class="extraTab" type="button" role="tab" aria-selected="false" data-extra-tab="fun">Fun</button>
           <button class="extraTab" type="button" role="tab" aria-selected="false" data-extra-tab="solvers">Solvers</button>
         </div>
-        <section class="extraPanel" role="tabpanel" data-extra-panel="player">
-        </section>
-        <section class="extraPanel active" role="tabpanel" data-extra-panel="esp">
+        <section class="extraPanel active" role="tabpanel" data-extra-panel="player">
           <button class="btn" id="noSuspicionBtn" aria-pressed="false">NO SUSPICION: OFF</button>
+          <button class="btn" id="fightBtn">FIGHT NEARBY</button>
+        </section>
+        <section class="extraPanel" role="tabpanel" data-extra-panel="esp" hidden>
           <button class="btn" id="humanEspBtn" aria-pressed="false">HUMAN ESP: OFF</button>
           <button class="btn" id="followerEspBtn" aria-pressed="false">AI FOLLOWER ESP: OFF</button>
           <button class="btn" id="findZeroBtn" aria-pressed="false">FIND ZERO: OFF</button>
@@ -100,7 +101,6 @@
         <section class="extraPanel" role="tabpanel" data-extra-panel="fun" hidden>
           <button class="btn arrest-all" id="arrestOthers">ARREST OTHERS</button>
           <button class="btn turn-human" id="turnAIsHuman">AI TO HUMANS</button>
-          <button class="btn" id="fightBtn">FIGHT</button>
         </section>
         <section class="extraPanel" role="tabpanel" data-extra-panel="solvers" hidden>
           <button class="btn" id="cheatAnsBtn" aria-pressed="false">RIGHT ANSWER: OFF</button>

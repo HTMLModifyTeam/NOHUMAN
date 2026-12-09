@@ -9,7 +9,7 @@ export default class FpsStats {
     this.element.id = id;
     this.element.setAttribute('aria-label', 'Frame rate and frame time');
     this.element.setAttribute('aria-live', 'off');
-    this.element.textContent = '0FPS | dt 0ms';
+    this.element.textContent = '0FPS (0ms)';
     parent.append(this.element);
   }
 
@@ -25,7 +25,7 @@ export default class FpsStats {
     if (elapsed >= this.interval) {
       const fps = Math.round((this.frameCount * 1000) / elapsed);
       const dt = elapsed / this.frameCount;
-      this.element.textContent = `${fps}FPS | dt ${dt.toFixed(1)}ms`;
+      this.element.textContent = `${fps}FPS (${dt.toFixed(1)}ms)`;
       this.frameCount = 0;
       this.windowStart = now;
     }

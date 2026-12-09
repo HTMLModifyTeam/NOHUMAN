@@ -9,6 +9,12 @@ export function resEl(card, cls, before) {
   return el;
 }
 
+export const ylerp = (t, a, b, from, to) => from + (to - from) * Math.min(1, Math.max(0, (t - a) / (b - a)));
+
 export function faceTo(d, x, z, dt) {
   d.h += clamp(angDiff(Math.atan2(-(x - d.x), -(z - d.z)), d.h), -8 * dt, 8 * dt);
+}
+
+export function escH(s) {
+  return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 }

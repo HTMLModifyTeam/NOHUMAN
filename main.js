@@ -10,7 +10,7 @@ import { CAST, EXTRA_ROSTER, FAM, NUMS, SUFS, WORDS } from './js/data/AI.js';
 import { BC_TX } from './js/data/BROADCAST.js';
 import { CAPTCHA } from './js/data/CAPTCHA.js';
 import { CHESS_HELP, CHESS_PUZ, PIECE_TX } from './js/data/CHESS.js';
-import { ARROWSET, FONT, HUMAN_ACTS, Q_SCORE, SEASONS } from './js/data/data.js';
+import { ARROWSET, FONT, HUMAN_ACTS, LBL_Y, Q_SCORE, SEASONS } from './js/data/data.js';
 import { GRUDGE_TX } from './js/data/GRUDGE.js';
 import { HUNT } from './js/data/HUNT.js';
 import { REACT } from './js/data/REACT.js';
@@ -30,10 +30,11 @@ import { boardTexture } from './js/textures/Board.js';
 import { WORLD_SIZE, groundTex, paintGround } from './js/textures/Ground.js';
 import { tagTexture } from './js/textures/Tag.js';
 import { canvasTex, makeCanvas, textTex } from './js/utils/CanvasUtils.js';
-import { box, cyl, mat, sceneGeo } from './js/utils/GeoUtils.js';
+import { box, cyl, mat, sceneGeo, ymesh } from './js/utils/GeoUtils.js';
 import { R, pick, rnd, shuffle } from './js/utils/Random.js';
 import Store from './js/utils/Store.js';
-import { $, angDiff, clamp, dist2, faceTo, resEl } from './js/utils/utils.js';
+import { $, angDiff, clamp, dist2, faceTo, resEl, escH } from './js/utils/utils.js';
+import { trashCurTex, trashDlgTex, stampTex } from './js/textures/Trash.js';
 
 export const store = new Store("NHA");
 THREE.ColorManagement.enabled = false;
@@ -516,9 +517,12 @@ function setName(d, name, fam) {
   d.name = name;
   d.fam = fam;
   if (name === 'HUMAN' || name === 'ZERO') d.heartLv = 0;
-  d.tag.material.map?.dispose();
-  d.tag.material.map = tagTexture(name, fam, d.heartLv || 0);
-  d.tag.material.needsUpdate = true;
+  const mat = d.tag.material;
+  if (mat !== null) {
+    mat.map?.dispose();
+    mat.map = tagTexture(name, fam, d.heartLv || 0);
+    mat.needsUpdate = true;
+  }
 }
 // 信頼の段階：8でハート1（目撃情報をくれる）／20でハート2（危険AIの手がかりをくれる）／35でハート3
 const heartLevel = v => v >= 35 ? 3 : v >= 20 ? 2 : v >= 8 ? 1 : 0;
@@ -2550,8 +2554,7 @@ function placeWorldTrap(kind, w) {
         c.lineWidth = 6;
         c.beginPath();
         for (let i = 0; i < 8; i++) {
-          const r = i % 2 ? 14 : 52,
-            a = i * Math.PI / 4;
+          const r = i % 2 ? 14 : 52, a = i * Math.PI / 4;
           c.lineTo(Math.cos(a) * r, Math.sin(a) * r);
         }
         c.closePath();
@@ -2631,43 +2634,41 @@ function trapWalletPick() {
   trapCaught(o.w, 30, pick(T.caught), T.why);
   apprCd = Math.max(apprCd, R(30, 45));
 }
-// ---- 3段目：人間には無理な問題 ----
-let PI_DIG = null;
+
+const PI_DIGIT_COUNT = 1030;
+const PI_GUARD_DIGITS = 12;
+
+function arctanInverse(x, scale) {
+  const X = BigInt(x);
+  const x2 = X * X;
+  let term = scale / X;
+  let sum = term;
+  for (let k = 1n, sign = -1n; term !== 0n; k++, sign = -sign) {
+    term /= x2;
+    sum += sign * (term / (2n * k + 1n));
+  }
+  return sum;
+};
+
+let piDigitsCache = null;
 
 function piDigits() {
-  if (PI_DIG) return PI_DIG;
-  const n = 1030,
-    S = 10n ** BigInt(n + 12);
-  const at = x => {
-    const X = BigInt(x),
-      x2 = X * X;
-    let t = S / X,
-      s = t,
-      k = 1n,
-      sg = -1n;
-    while (t !== 0n) {
-      t /= x2;
-      s += sg * (t / (2n * k + 1n));
-      sg = -sg;
-      k++;
-    }
-    return s;
-  };
-  PI_DIG = (16n * at(5) - 4n * at(239)).toString();
-  return PI_DIG;
-}
-const PRIMES3 = (() => {
-  const a = [];
-  for (let n = 101; n < 1000; n += 2) {
-    let p = true;
-    for (let i = 3; i * i <= n; i += 2)
-      if (n % i === 0) {
-        p = false;
-        break;
-      } if (p) a.push(n);
+  if (piDigitsCache === null) {
+    const scale = 10n ** BigInt(PI_DIGIT_COUNT + PI_GUARD_DIGITS);
+    const pi = 16n * arctanInverse(5, scale) - 4n * arctanInverse(239, scale);
+    piDigitsCache = pi.toString();
   }
-  return a;
-})();
+  return piDigitsCache;
+}
+
+function isOddPrime(n) {
+  for (let i = 3; i * i <= n; i += 2) {
+    if (n % i === 0) return false;
+  }
+  return true;
+}
+
+const PRIMES3 = Array.from({ length: 450 }, (_, i) => 101 + 2 * i).filter(isOddPrime);
 
 function makeHardQ(kind) {
   const H = TRAP_TX.hq,
@@ -3789,12 +3790,7 @@ function startBC(kind) {
     bc.fired = 0;
   }
   if (kind === 'tagcheck') {
-    bc.ch = [{
-      t: me.name,
-      ok: true
-    }, ...tagVariants(me.name).map(t => ({
-      t
-    }))].map(_v => [Math.random(), _v]).sort((_a, _b) => _a[0] - _b[0]).map(_p => _p[1]);
+    bc.ch = [{ t: me.name, ok: true }, ...tagVariants(me.name).map(t => ({ t }))].map(_v => [Math.random(), _v]).sort((_a, _b) => _a[0] - _b[0]).map(_p => _p[1]);
     bc.q = BC_TX.tagcheck.a;
     bc.limit = 9;
     const box = $('bc').querySelector('.c');
@@ -4227,10 +4223,7 @@ function chessPvStep(dt) {
     pv.pc.position.set(pv.to.x + (pv.home.x - pv.to.x) * e, CH_Y + Math.sin(u * Math.PI) * 0.1, pv.to.z + (pv.home.z - pv.to.z) * e);
   } else {
     pv.pc.position.copy(pv.home);
-    if (pv.t >= T4) {
-      const n = ix.ch.filter(c => c.san).length;
-      chessPvStart(ix.sel ?? (pv.i + 1) % n);
-    }
+    if (pv.t >= T4) chessPvStart(ix.sel ?? (pv.i + 1) % ix.ch.filter(c => c.san).length);
   }
 }
 // 1回押すと、その手を見せる。もう一度押すと決定（キーボードの数字はすぐ決定）
@@ -4359,10 +4352,7 @@ function chessView(on) {
   const bySq = {};
   ix.ch.forEach((o, i) => {
     if (o.from && o.san) {
-      (bySq[o.from] = bySq[o.from] || {
-        ks: [],
-        p: sanPiece(o.san)
-      }).ks.push(i);
+      (bySq[o.from] = bySq[o.from] || { ks: [], p: sanPiece(o.san) }).ks.push(i);
     }
   });
   const tag = (text, bg, fg, x, z, h) => {
@@ -4453,8 +4443,7 @@ function drawChessBoard(cv, marks, whiteSide) {
   g.fillStyle = '#5a4030';
   g.fillRect(0, 0, W, W);
   const xy = sq => {
-    const f = sq.charCodeAt(0) - 97,
-      r = +sq[1] - 1;
+    const f = sq.charCodeAt(0) - 97, r = +sq[1] - 1;
     return whiteSide ? [m + f * c, m + (7 - r) * c] : [m + (7 - f) * c, m + r * c];
   };
   for (let f = 0; f < 8; f++)
@@ -4874,7 +4863,7 @@ function ixHost() {
       x = me.x + Math.cos(a) * 2.4,
       z = me.z + Math.sin(a) * 2.4,
       h = CITY.heightAt(x, z);
-    if (h !== null && Math.abs(h - (me.gy || 0)) < 0.2 && CITY.roomy(x, z)) {
+    if (isOpenAtLevel(x, z, me.gy ?? 0, 0.2)) {
       d.x = x;
       d.z = z;
       d.gy = h;
@@ -5390,12 +5379,15 @@ const IX2_TX = {
   }
 };
 
+function isOpenAtLevel(x, z, level = 0, tolerance = 0.3) {
+  const h = CITY.heightAt(x, z);
+  return Number.isFinite(h) && Math.abs(h - level) < tolerance && CITY.roomy(x, z);
+}
 function findSide(p, level = p.y || 0, { gap = 0.9, tol = 0.3 } = {}) {
   for (const [sx, sz] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) {
     const x = p.x + sx * (p.w / 2 + gap);
     const z = p.z + sz * (p.d / 2 + gap);
-    const h = CITY.heightAt(x, z);
-    if (h !== null && Math.abs(h - level) < tol && CITY.roomy(x, z)) return { x, z, sx, sz };
+    if (isOpenAtLevel(x, z, level, tol)) return { x, z, sx, sz };
   }
 }
 
@@ -5526,16 +5518,7 @@ function initSpots() {
     });
     const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx }));
     spr.scale.set(1.5, 0.4, 1); // 札は置き物より上に（2026-11-19 アンテナの柱・噴水の水柱・クレーンの柱・サーバーの棚が札に刺さっていた）。クレーンは柱が7mあるので、腕と反対側へずらす
-    const LBL_Y = {
-      antenna: 4.6,
-      viewer: 2.4,
-      crane: 2.9,
-      container: 3.4,
-      fountain: 3.9,
-      servers: 3.4,
-      rack: 3.4
-    },
-      lift = LBL_Y[sp.kind] ?? 2.5;
+    const lift = LBL_Y[sp.kind] ?? 2.5;
     spr.position.set(sp.lbl ? sp.lbl.x : sp.x, sp.y + lift, sp.lbl ? sp.lbl.z : sp.z);
     sceneSpr.add(spr);
   }
@@ -6806,17 +6789,15 @@ function rgDefRemove(d, msg) {
 // 論戦の結果（蜂起カウントダウン中に、装置を外しに来たAIと言い合った時）
 function rgDefVerdict(win, d) {
   const T = RGD_TX;
+  d.state = 'idle';
+  newTarget(d);
   if (win) {
     d.rgHeld = true;
-    d.state = 'idle';
-    newTarget(d);
     toast(T.win(d.name), 4.5);
     Music.se('win');
     addSus(-5);
     rgDefEnd();
   } else {
-    d.state = 'idle';
-    newTarget(d);
     addSus(15, T.loseWhy, d);
     rgDefRemove(d, T.lose(d.name));
   }
@@ -6836,9 +6817,8 @@ function rgDefTarget() {
 }
 
 function rgHold() {
-  const D = story.rg && story.rg.def,
-    d = rgDefTarget();
-  if (!D || !d) return;
+  const d = rgDefTarget();
+  if (!(story.rg && story.rg.def) || !d) return;
   const T = RGD_TX,
     i = Math.floor(rnd() * T.hold.length);
   if (arc.battle) return;
@@ -7410,10 +7390,7 @@ function rogueFinale() {
           d.x = Math.cos(a) * 3.4;
           d.z = -4 - Math.sin(a) * 1.6;
           d.gy = 0;
-          d._citySafe = {
-            x: d.x,
-            z: d.z
-          };
+          d._citySafe = { x: d.x, z: d.z };
           d.state = 'judged';
           d.moving = 0;
           d.anim = 'cheer';
@@ -7511,7 +7488,7 @@ function heroFinale(cx, cz) {
     }
   });
 }
-// 特別イベントの大見出し：画面の真ん中に帯が走って、文字が1字ずつ飛び出す（約3秒で消える・操作はさえぎらない）
+// Special event headline: A banner appears across the center of the screen, with text popping in one character at a time (disappears after approx. 3 seconds; does not interrupt user interaction)
 const EVB_TX = {
   battle: 'WAR OF WORDS',
   bomb: 'BOMB DISPOSAL',
@@ -7552,12 +7529,7 @@ function evBanner(kind, kick, title, subHTML) {
     el.innerHTML = '';
   }, 3100);
 }
-const escH = s => String(s).replace(/[&<>"]/g, c => ({
-  '&': '&amp;',
-  '<': '&lt;',
-  '>': '&gt;',
-  '"': '&quot;'
-})[c]);
+
 // ================= 立体セット（街の外）：冷却パトロール・噴水の記憶テスト・アンテナの受信チェック =================
 const SETS = {},
   SET_POS = {
@@ -7700,6 +7672,34 @@ function setStep(dt) {
   if (S.step) S.step(dt);
 }
 
+function aimCamera(anchor, direction, distance, lookDrop = 0) {
+  camera.position.set(anchor.x + direction[0] * distance, anchor.y + direction[1] * distance, anchor.z + direction[2] * distance);
+  camera.up.set(0, 1, 0);
+  camera.lookAt(anchor.x, anchor.y - lookDrop, anchor.z);
+  camera.updateMatrixWorld();
+}
+
+function screenBounds(points, scratch, origin = { x: 0, y: 0, z: 0 }) {
+  const halfWidth = innerWidth / 2;
+  const halfHeight = innerHeight / 2;
+  let x0 = Infinity;
+  let x1 = -Infinity;
+  let y0 = Infinity;
+  let y1 = -Infinity;
+
+  for (const [dx, dy, dz] of points) {
+    scratch.set(origin.x + dx, origin.y + dy, origin.z + dz).project(camera);
+    const px = scratch.x * halfWidth;
+    const py = scratch.y * halfHeight;
+    if (px < x0) x0 = px;
+    if (px > x1) x1 = px;
+    if (py < y0) y0 = py;
+    if (py > y1) y1 = py;
+  }
+
+  return { x0, x1, y0, y1 };
+}
+
 function fitCam(S, look, dir, pts) {
   const L = {
     x: S.p.x + look[0],
@@ -7708,24 +7708,9 @@ function fitCam(S, look, dir, pts) {
   },
     n = Math.hypot(...dir),
     d = dir.map(v => v / n);
-  const put = k => {
-    camera.position.set(L.x + d[0] * k, L.y + d[1] * k, L.z + d[2] * k);
-    camera.up.set(0, 1, 0);
-    camera.lookAt(L.x, L.y, L.z);
-    camera.updateMatrixWorld();
-  };
+  const put = k => aimCamera(L, d, k);
   put(20);
-  let x0 = 1e9,
-    x1 = -1e9,
-    y0 = 1e9,
-    y1 = -1e9;
-  for (const q of pts) {
-    setV.set(S.p.x + q[0], S.p.y + q[1], S.p.z + q[2]).project(camera);
-    x0 = Math.min(x0, setV.x * innerWidth / 2);
-    x1 = Math.max(x1, setV.x * innerWidth / 2);
-    y0 = Math.min(y0, setV.y * innerHeight / 2);
-    y1 = Math.max(y1, setV.y * innerHeight / 2);
-  }
+  const { x0, x1, y0, y1 } = screenBounds(pts, setV, S.p);
   put(Math.min(90, Math.max(5, 20 * Math.max((x1 - x0) / (0.92 * innerWidth), (y1 - y0) / (0.9 * camFree * innerHeight)))));
 }
 // 画面の物を直接タップ（ラック・噴き出し口）
@@ -8681,36 +8666,10 @@ function portCam() {
     const lx = PORT.x - 3,
       ly = PORT.y + 7.1,
       lz = PORT.z + 1.8;
-    const put2 = (k, dy) => {
-      camera.position.set(lx + k * 0.08, ly + k * 0.16, lz + k);
-      camera.up.set(0, 1, 0);
-      camera.lookAt(lx, ly - dy, lz);
-      camera.updateMatrixWorld();
-    };
+    const put2 = (k, dy) => aimCamera({ x: lx, y: ly, z: lz }, [0.08, 0.16, 1], k, dy);
     const box = () => {
-      let x0 = 1e9,
-        x1 = -1e9,
-        y0 = 1e9,
-        y1 = -1e9;
-      for (const [ax, ay, az] of [
-        [-7.2, 2.4, 0],
-        [1.2, 2.4, 0],
-        [-7.2, 12.2, 0],
-        [1.2, 12.2, 0],
-        [-7.2, 2.4, 2.4],
-        [1.2, 2.4, 2.4]
-      ]) {
-        portV.set(PORT.x + ax, PORT.y + ay, PORT.z + az).project(camera);
-        x0 = Math.min(x0, portV.x * innerWidth / 2);
-        x1 = Math.max(x1, portV.x * innerWidth / 2);
-        y0 = Math.min(y0, portV.y * innerHeight / 2);
-        y1 = Math.max(y1, portV.y * innerHeight / 2);
-      }
-      return {
-        w: x1 - x0,
-        h: y1 - y0,
-        cy: (y0 + y1) / 2
-      };
+      const { x0, x1, y0, y1 } = screenBounds([[-7.2, 2.4, 0], [1.2, 2.4, 0], [-7.2, 12.2, 0], [1.2, 12.2, 0], [-7.2, 2.4, 2.4], [1.2, 2.4, 2.4]], portV, PORT);
+      return { w: x1 - x0, h: y1 - y0, cy: (y0 + y1) / 2 };
     };
     // 上のあやしさの枠（約150px）と下のパネルのあいだに、測りながら数回で合わせ込む
     const top = Math.min(160, innerHeight * 0.2),
@@ -8720,9 +8679,8 @@ function portCam() {
       dy = 0;
     for (let it = 0; it < 5; it++) {
       put2(k, dy);
-      const b = box(),
-        s = Math.max(b.w / (0.96 * innerWidth), b.h / (0.94 * room));
-      k = Math.min(60, Math.max(6, k * s));
+      const b = box();
+      k = Math.min(60, Math.max(6, k * Math.max(b.w / (0.96 * innerWidth), b.h / (0.94 * room))));
       put2(k, dy);
       const b2 = box();
       dy += (want - b2.cy) / Math.max(1, b2.h / 9.8);
@@ -8733,31 +8691,9 @@ function portCam() {
   const cx = PORT.x - 1.5,
     cy = PORT.y + 8.2,
     cz = PORT.z;
-  const put = k => {
-    camera.position.set(cx + k * 0.12, cy + k * 0.22, cz + k);
-    camera.up.set(0, 1, 0);
-    camera.lookAt(cx, cy, cz);
-    camera.updateMatrixWorld();
-  };
+  const put = k => aimCamera({ x: cx, y: cy, z: cz }, [0.12, 0.22, 1], k);
   put(20);
-  let x0 = 1e9,
-    x1 = -1e9,
-    y0 = 1e9,
-    y1 = -1e9;
-  for (const [ax, ay, az] of [
-    [-9.5, 0, 3.6],
-    [8.5, 0, 3.6],
-    [-9.5, 18.6, 0],
-    [8.5, 18.6, 0],
-    [8.5, 12, 3.6],
-    [-12, 8, 0]
-  ]) {
-    portV.set(cx + 1.5 + ax, PORT.y + ay, cz + az).project(camera);
-    x0 = Math.min(x0, portV.x * innerWidth / 2);
-    x1 = Math.max(x1, portV.x * innerWidth / 2);
-    y0 = Math.min(y0, portV.y * innerHeight / 2);
-    y1 = Math.max(y1, portV.y * innerHeight / 2);
-  }
+  const { x0, x1, y0, y1 } = screenBounds(camera, PORT_OFFSETS, portV, { x: cx + 1.5, y: PORT.y, z: cz });
   const sc = Math.max((x1 - x0) / (0.94 * innerWidth), (y1 - y0) / (0.92 * camFree * innerHeight));
   put(Math.min(80, Math.max(10, 20 * sc)));
 }
@@ -8822,7 +8758,8 @@ const GAG_TX = {
   },
   kill: {
     btn: 'Kill the human',
-    say: ['Why did you do that?', '...']
+    say: ['Why did you do that?'],
+    why: 'killed the human'
   }
 }
 const GAG_CD = {
@@ -11883,8 +11820,7 @@ function startConv(a, b, it, n, watch, qt) {
 }
 // プレイヤーの実際の答えを引用した噂。まず型で始め、AI が間に合えば書きかえる
 function quoteGossip(a, b, e) {
-  const qt = e.quote.length > 16 ? e.quote.slice(0, 15) + '…' : e.quote;
-  const c = startConv(a, b, HUNT.quote, me.name, me, qt);
+  const c = startConv(a, b, HUNT.quote, me.name, me, e.quote.length > 16 ? e.quote.slice(0, 15) + '…' : e.quote);
   if (!c) return false;
   c.t = 0.6;
   return c;
@@ -13903,13 +13839,9 @@ function yeetCrew(d, n, far = 9) {
 }
 
 function yeetStation(d, kind) {
-  const gy = d.gy || 0,
-    len = Math.hypot(d.x, d.z),
-    base = len > 3 ? Math.atan2(-d.x, -d.z) : 0;
-  const ok = (x, z) => {
-    const h = CITY.heightAt(x, z);
-    return h !== null && Math.abs((h || 0) - gy) < 0.3 && CITY.roomy(x, z);
-  };
+  const gy = d.gy || 0;
+  const base = Math.hypot(d.x, d.z) > 3 ? Math.atan2(-d.x, -d.z) : 0;
+  const ok = (x, z) => isOpenAtLevel(x, z, gy);
   for (const r of [6.4, 5.4, 4.4, 3.4, 2.4])
     for (let k = 0; k < 12; k++) {
       const a = base + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * Math.PI / 6,
@@ -13919,10 +13851,7 @@ function yeetStation(d, kind) {
       if (kind === 'seesaw' && !(ok(x - 2.3, z) && ok(x + 2.3, z) && ok(x + 3.5, z))) continue;
       if (kind !== 'seesaw' && !(ok(x + 1.8, z) && ok(x - 1.8, z) && ok(x, z + 1.8) && ok(x, z - 1.8))) continue;
       if (!CITY.lineClear({ x: d.x, z: d.z, gy }, { x, z, gy })) continue;
-      return {
-        x,
-        z
-      };
+      return { x, z };
     }
   return { x: d.x, z: d.z };
 }
@@ -13951,13 +13880,7 @@ function yeetGuard(d) {
   }
   return g;
 }
-const ymesh = (Y, geo, col, x, y, z) => {
-  const m = new THREE.Mesh(geo, mat(col));
-  m.position.set(x, y, z);
-  sceneGeo.add(m);
-  Y.meshes.push(m);
-  return m;
-};
+
 // ---- 台ごとの作り：make（置く）・spot（寝かせる位置）・set（固定中の見た目）・act（発射までの動き。true で発射済み）----
 const YK = {
   dou: {
@@ -19597,26 +19520,9 @@ function step(dt, t) {
     // 盤の中心を見下ろし、盤の四隅が「パネルの上の空き」にちょうど収まる距離を、実際に映して測って決める
     const sd = (chessPuz ? chessPuz.w : chessPly % 2 === 0) ? 1 : -1,
       tgt = Math.min(0.94 * camFree * innerHeight, 0.97 * innerWidth);
-    const put = k => {
-      camera.position.set(CHESS_P.x, CH_Y + k * 0.96, CHESS_P.z + sd * k * 0.28);
-      camera.up.set(0, 1, 0);
-      camera.lookAt(CHESS_P.x, CH_Y, CHESS_P.z);
-      camera.updateMatrixWorld();
-    };
+    const put = k => aimCamera({ x: CHESS_P.x, y: CH_Y, z: CHESS_P.z }, [0, 0.96, sd * 0.28], k);
     put(2);
-    let x0 = 1e9,
-      x1 = -1e9,
-      y0 = 1e9,
-      y1 = -1e9;
-    for (const [ax, az] of [[-0.72, -0.72], [0.72, -0.72], [-0.72, 0.72], [0.72, 0.72]]) {
-      chessV.set(CHESS_P.x + ax, CH_Y, CHESS_P.z + az).project(camera);
-      const px = chessV.x * innerWidth / 2,
-        py = chessV.y * innerHeight / 2;
-      x0 = Math.min(x0, px);
-      x1 = Math.max(x1, px);
-      y0 = Math.min(y0, py);
-      y1 = Math.max(y1, py);
-    }
+    const { x0, x1, y0, y1 } = screenBounds([[-0.72, 0, -0.72], [0.72, 0, -0.72], [-0.72, 0, 0.72], [0.72, 0, 0.72]], chessV, { x: CHESS_P.x, y: CH_Y, z: CHESS_P.z });
     put(Math.min(5, Math.max(1.2, 2 * Math.max(x1 - x0, y1 - y0) / tgt)));
   } else if (phase === 'gate') {
     const cx = 3.2 + Math.sin(t * 0.16) * 1.8;
@@ -19658,9 +19564,7 @@ function step(dt, t) {
       g.rotation.x = swTh;
     } else if (mg && mg.kind === 'swing') {
       g.rotation.x = Math.sin(mg.t * SW_W + (isPlayerSeat ? mg.err : 0)) * SWING_AMP;
-    } else {
-      g.rotation.x = Math.sin(t * SWING_IDLE_SPEED + (g.userData.phase ?? 0)) * SWING_AMP; // idle, out of sync
-    }
+    } else g.rotation.x = Math.sin(t * SWING_IDLE_SPEED + (g.userData.phase ?? 0)) * SWING_AMP; // idle, out of sync
   });
   {
     const tg = phase === 'gate' ? camera.position : me;

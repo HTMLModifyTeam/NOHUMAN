@@ -47,3 +47,13 @@ export const SEASONS = [
     part: { c: 0xFFFFFF, size: 0.13, fall: 1.3, n: 420 }
   }
 ];
+
+export const LBL_Y = {
+  antenna: 4.6,
+  viewer: 2.4,
+  crane: 2.9,
+  container: 3.4,
+  fountain: 3.9,
+  servers: 3.4,
+  rack: 3.4
+};

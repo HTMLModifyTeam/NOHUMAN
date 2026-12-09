@@ -18,5 +18,13 @@ export function cyl(r0, r1, h, hex, x, y, z, seg = 14) {
   return m;
 }
 
+export function ymesh(Y, geo, col, x, y, z) {
+  const m = new THREE.Mesh(geo, mat(col));
+  m.position.set(x, y, z);
+  sceneGeo.add(m);
+  Y.meshes.push(m);
+  return m;
+};
+
 const mats = {};
 export const mat = hex => mats[hex] || (mats[hex] = new THREE.MeshBasicMaterial({ color: hex }));

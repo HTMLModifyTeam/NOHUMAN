@@ -167,13 +167,13 @@ export const ALL_TX = {
   free: {
     send: 'Send',
     judging: 'Judging…',
-    ph: 'Answer like an AI…',
     why: q => `answered "${q}"`,
     howPC: 'WASD: walk / drag the mouse: look around / Shift: run / Space: jump / F: talk / R: report. When an AI asks you something, type an answer that sounds like an AI and press Enter. If your SUSPICION meter fills up, you are thrown out.',
     howTouch: 'Left thumb: walk. Right thumb: look around. When an AI asks you something, type an answer that sounds like an AI. If your SUSPICION meter fills up, you are thrown out.',
     retry: 'Talk your way out of it.',
+    ph: 'Answer like an AI…',
     ph2: 'Talk back like an AI…',
-    hint: 'An AI-like answer:',
+    hint: 'An AI-like answer: ',
   },
   sb: {
     build: 'Pile up sand',
