@@ -1563,9 +1563,9 @@ function startOutFx() {
   me.origName = me.name;
   me.origFam = me.fam;
   setName(me, 'HUMAN', 'SECURITY');
-  // 2026-11-19 自分の追い出しも、ふみつけ→投げ飛ばし（約4割）か、胴上げ・ハンマー投げ・射出台・シーソーのどれか
+  // 2026-11-19 As for being ejected myself: either "stomp → toss" (approx. 40% of the time), or one of the following: being hoisted up, a "hammer throw," a launch pad, or a seesaw.
   {
-    const k = YEET_KINDS[Math.floor(Math.random() * YEET_KINDS.length)]; // 11/19 Goten：自分も毎回 追放ショーで発射まで
+    const k = YEET_KINDS[Math.floor(Math.random() * YEET_KINDS.length)]; // 11/19 Goten: I also make it all the way to the launch in the expulsion show every time.
     if (k !== 'stomp') {
       const Y = yeetShow.start(me, k);
       ofx = {

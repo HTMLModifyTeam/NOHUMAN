@@ -1,4 +1,4 @@
-import { bcBusy, bcHold, CITY, Music, npcs, escorts } from '../../main.js';
+import { bcBusy, bcHold, CITY, Music, npcs, escorts, say } from '../../main.js';
 import { arc } from '../data/ARC.js';
 import { BC_TX } from '../data/BROADCAST.js';
 import { CAPTCHA } from '../data/CAPTCHA.js';
