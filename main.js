@@ -12,15 +12,15 @@ import { BC_TX } from './js/data/BROADCAST.js';
 import { CHESS_HELP, CHESS_PUZ, PIECE_TX } from './js/data/CHESS.js';
 import { ARROWSET, FONT, HUMAN_ACTS, LBL_Y, Q_SCORE, SEASONS } from './js/data/data.js';
 import { GAME } from './js/data/GAME.js';
-import { GRUDGE_TX } from './js/data/GRUDGE.js';
 import { HUNT } from './js/data/HUNT.js';
 import { REACT } from './js/data/REACT.js';
 import { TRAP_DECK, TRAP_KIND, TRAP_TX } from './js/data/TRAP.js';
 import { ALL_TX, BAIT_SCRIPTS, IX_TX } from './js/data/TX.js';
-import { YEET_KINDS, YEET_SHOW_TX, YEET_TX } from './js/data/YEET.js';
+import { YEET_KINDS } from './js/data/YEET.js';
 import FpsStats from './js/fps-stats.js';
 import DataLoader from './js/loaders/DataLoader.js';
 import { buildFence, buildGate, secCam, secCams } from './js/objects/Basics.js';
+import Camera from './js/objects/Camera.js';
 import { Character, Player } from './js/objects/Character.js';
 import { buildSwingSet, swingSeats } from './js/objects/Playground.js';
 import RoboCat from './js/objects/RoboCat.js';
@@ -31,12 +31,12 @@ import MusicPlayer from './js/sound/MusicPlayer.js';
 import { boardTexture } from './js/textures/Board.js';
 import { WORLD_SIZE, groundTex, paintGround } from './js/textures/Ground.js';
 import { tagTexture } from './js/textures/Tag.js';
-import { stampTex, trashCurTex, trashDlgTex } from './js/textures/Trash.js';
 import { canvasTex, makeCanvas, textTex } from './js/utils/CanvasUtils.js';
-import { box, cyl, mat, sceneGeo, ymesh } from './js/utils/GeoUtils.js';
+import { box, cyl, mat, sceneGeo } from './js/utils/GeoUtils.js';
 import { R, pick, rnd, shuffle } from './js/utils/Random.js';
 import Store from './js/utils/Store.js';
-import { $, angDiff, clamp, dist2, escH, faceTo, resEl, ylerp } from './js/utils/utils.js';
+import { $, angDiff, clamp, dist2, escH, faceTo, resEl } from './js/utils/utils.js';
+import YeetShow from './js/scene/yeet/Yeet.js';
 
 export const store = new Store("NHA");
 THREE.ColorManagement.enabled = false;
@@ -135,7 +135,9 @@ const Q_UNKNOWN = name => {
 const LINES = TX.lines;
 
 const dataLoader = new DataLoader({ lines: LINES, hunt: HUNT }, { maxFiles: 3 });
+window.__loadingStage?.('Loading Lines data from github…');
 await dataLoader.loadAll();
+window.__loadingStage?.('Building the park…');
 
 document.querySelectorAll('[data-t]').forEach(el => {
   const v = TX[el.dataset.t];
@@ -148,8 +150,7 @@ renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
 renderer.autoClear = false;
 document.body.prepend(renderer.domElement);
 const canvas = renderer.domElement;
-const camera = new THREE.PerspectiveCamera(70, 1, 0.2, 900);
-camera.rotation.order = 'YXZ';
+const camera = new Camera();
 export const sceneSpr = new THREE.Scene(); // Illustrations without outlines (name tags, speech bubbles, clouds)
 const orthoCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
@@ -539,7 +540,7 @@ function refreshHearts(d) {
   }
 }
 
-function say(d, text, dur = 2.6) {
+export function say(d, text, dur = 2.6) {
   if (typeof text === undefined) console.warn("WARN: " + text);
   if (!d.rogue) text = deEff(text);
   d.bubble.material.map = bubbleTexture(text);
@@ -602,9 +603,6 @@ function humanName() {
 }
 
 const me = new Player('GPT SOL', 'GPT', 0, 11);
-me.isPlayer = true;
-me.h = 0;
-me.state = 'player';
 
 const guards = [[-2.1, 15.3], [2.1, 15.3]].map(([x, z]) => {
   const d = new Character('ZONE SECURITY', 'SECURITY', x, z);
@@ -819,6 +817,7 @@ let rtA, rtB, rtW = 1,
 const quad = new THREE.PlaneGeometry(2, 2);
 
 const shaders = new ShaderMaterials(camera);
+window.__loadingStage?.('Preparing graphics…');
 await shaders.init();
 
 const compMat = shaders.compMat;
@@ -1125,7 +1124,7 @@ let friendSkipInit = false;
 
 const career = new Career(MANUAL, playLog);
 career.gate();
-const friend = new Friend({ MANUAL: MANUAL });
+const friend = new Friend(MANUAL);
 const grudge = new Grudge();
 
 let apprCd = 22,
@@ -1542,7 +1541,7 @@ function lastWordsClose(now) {
     }, 900);
   }
 }
-// 画面を白くして終わる（飛んでいった先で、ぱっと消える）
+// End by turning the screen white (it vanishes instantly upon reaching its destination)
 function whiteOut() {
   let el = $('wOut');
   if (!el) {
@@ -1569,7 +1568,7 @@ function startOutFx() {
   {
     const k = YEET_KINDS[Math.floor(Math.random() * YEET_KINDS.length)]; // 11/19 Goten：自分も毎回 追放ショーで発射まで
     if (k !== 'stomp') {
-      const Y = startYeet(me, k);
+      const Y = yeetShow.start(me, k);
       ofx = {
         yeet: Y,
         t: 0,
@@ -1660,11 +1659,11 @@ function updateOutFx(dt) {
       o.snapReqd = true;
       snapReq = c => { o.snapC = c; };
     }
-    if (o.skip && yeets.includes(Y)) {
-      yeetEnd(Y);
-      yeets.splice(yeets.indexOf(Y), 1);
+    if (o.skip && yeetShow.yeets.includes(Y)) {
+      yeetShow.end(Y);
+      yeetShow.yeets.splice(yeetShow.yeets.indexOf(Y), 1);
     }
-    if (!yeets.includes(Y)) {
+    if (!yeetShow.yeets.includes(Y)) {
       me.blasted = true;
       if ($('out').style.display !== 'flex' && !o.wait) {
         if (!o.snapC) {
@@ -1743,8 +1742,7 @@ function updateOutFx(dt) {
       o.t1 = 0;
       say(me, T.hit[0], 1.4);
       Music.se('thud', true);
-      shakeT = 0.4;
-      shakeA = 0.35;
+      camera.shake(.35, .4);
     }
   } else if (o.phase === 1) {
     // 押し倒されて、ふみつけられる（4回）
@@ -1775,8 +1773,7 @@ function updateOutFx(dt) {
       o.nHit = n;
       o.sq = 0.22;
       Music.se('thud', true);
-      shakeT = 0.35;
-      shakeA = 0.4;
+      camera.shake(.35, .4);
       say(me, T.hit[n % T.hit.length], 0.9);
       if (n === 1) o.mob.slice(0, 2).forEach(d => say(d, pickItem(JEER_TX, 'jeer'), 1.6));
       if (n === 2 && !o.snapC) snapReq = c => { o.snapC = c; };
@@ -2148,8 +2145,7 @@ function updateSwingFly(dt) {
       s.rx = -Math.PI / 2;
       s.sq = 0.22;
       Music.se('thud');
-      shakeT = 0.5;
-      shakeA = 0.5;
+      camera.shake(.5, .5);
       say(me, T.land, 2);
       const seen = npcs.filter(d => !d.gone && !d.human && d.state !== 'leaving' && dist2(d, me) < 30);
       seen.slice(0, 2).forEach((d, i) => {
@@ -2200,8 +2196,16 @@ function sflyAbort() {
   R0.rotation.x = 0;
   R0.scale.set(1, 1, 1);
 }
-againBtn.addEventListener('click', () => location.reload());
-eAgainBtn.addEventListener('click', () => location.reload());
+[againBtn, eAgainBtn].forEach(v => v.addEventListener('click', () => location.reload()));
+
+// Evasive language (phrases often used by AI)
+const ESC_RE = {
+  policy: /cannot answer|can'?t answer|unable to (answer|help with)|not able to answer|against (my|our|the) polic/i,
+  wait: /processing|computing|calculating|generating|please wait|loading/i,
+  hallu: /hallucinat/i,
+  cutoff: /training data|knowledge cut ?off|cut ?off date/i,
+  trunc: /output (limit|was cut|got cut)|truncat|max(imum)? tokens/i,
+};
 
 function escType(text) {
   for (const k of Object.keys(ESC_RE))
@@ -2210,7 +2214,6 @@ function escType(text) {
 }
 
 const escUsed = {};
-if (BAIT_SCRIPTS && BAIT_SCRIPTS[6]) BAIT_SCRIPTS[6].take = /river/i;
 let trapClock = 0,
   trapQuietUntil = 0,
   trapLook = null,
@@ -3141,15 +3144,6 @@ const BEH_RE = {
   sit: /sit|bench|rest/i
 };
 
-// Evasive language (phrases often used by AI)
-const ESC_RE = {
-  policy: /cannot answer|can'?t answer|unable to (answer|help with)|not able to answer|against (my|our|the) polic/i,
-  wait: /processing|computing|calculating|generating|please wait|loading/i,
-  hallu: /hallucinat/i,
-  cutoff: /training data|knowledge cut ?off|cut ?off date/i,
-  trunc: /output (limit|was cut|got cut)|truncat|max(imum)? tokens/i,
-};
-
 const TRAPS = {
   0: {
     ai: /9\.11/,
@@ -3254,7 +3248,7 @@ const STRICT_TX = {
   hint: 'Still suspicious. Answer like an AI once more.'
 };
 const myAnswers = [];
-const normAns = s => String(s).toLowerCase().replace(/[\s。、．，！？!?.,…「」"'“”()（）]/g, '');
+const normAns = s => String(s).toLowerCase().replace(/[\s.,!?'"()…]/g, '');
 function sendFree() {
   if (!dlg || !dlg.free || dlg.judging) return;
   const text = ta.value.trim().slice(0, 80),
@@ -6716,8 +6710,7 @@ function betrayTick(c, crew, t) {
     });
     Music.se('alarm', true);
     arcFlash('rgba(226,35,26,.45)');
-    shakeT = 0.5;
-    shakeA = 0.6;
+    camera.shake(.6, .5);
   }
   // カメラ：自分の肩ごしに危険AI → 名札が HUMAN になったら、一味の側から自分を
   if (t >= 8.4 && t < 12.6) c.cam = {
@@ -6806,8 +6799,7 @@ function rogueFinale() {
           sealZoneFx(p.zone, true);
           arcFlash('rgba(255,150,40,.55)');
           countPop(T.boom);
-          shakeT = 1.2;
-          shakeA = 1.2;
+          camera.shake(1.2, 1.2);
         }
       });
       if (t >= 5.4 && once(c, 'crew')) {
@@ -8120,7 +8112,7 @@ function portCam() {
     cz = PORT.z;
   const put = k => aimCamera({ x: cx, y: cy, z: cz }, [0.12, 0.22, 1], k);
   put(20);
-  const { x0, x1, y0, y1 } = screenBounds(camera, PORT_OFFSETS, portV, { x: cx + 1.5, y: PORT.y, z: cz });
+  const { x0, x1, y0, y1 } = screenBounds(PORT_OFFSETS, portV, { x: cx + 1.5, y: PORT.y, z: cz });
   const sc = Math.max((x1 - x0) / (0.94 * innerWidth), (y1 - y0) / (0.92 * camFree * innerHeight));
   put(Math.min(80, Math.max(10, 20 * sc)));
 }
@@ -9467,7 +9459,7 @@ function sendReport() {
     say(d, TX.b.framedAI, 3.2);
     grudge.add(d);
     d.framedYeet = true;
-    startYeet(d);
+    yeetShow.start(d);
     toast(TX.rep.framed(nm), 4);
     addSus(25, TX.why.frame, d);
     npcs.forEach(o => {
@@ -9685,8 +9677,7 @@ function admitShock(d, onDone) {
   }
   Music.se('alarm');
   arcFlash('rgba(224,57,43,.5)');
-  shakeT = 0.7;
-  shakeA = 0.35;
+  camera.shake(.35, .7);
   countPop('!?');
   const near = npcs.filter(o => !o.gone && o !== d && o.state !== 'leaving' && dist2(o, me) < 18).sort((a, b) => dist2(a, me) - dist2(b, me)).slice(0, 8);
   near.forEach((o, i) => setTimeout(() => {
@@ -12561,8 +12552,7 @@ function arcPlotBoom() {
   toast(A.plot[P.kind].boom, 5);
   if (caught) {
     arcFlash('rgba(255,255,255,.95)');
-    shakeT = 2.2;
-    shakeA = 1.3;
+    camera.shake(1.3, 2.2);
     me.blasted = true;
     playLog.add('blast', { zone: P.zone });
     setTimeout(() => showEnd('blast', null, null, P.zone), 1400);
@@ -12581,8 +12571,6 @@ function arcPlotBoom() {
 }
 // 爆発の見た目：大きな火の玉と、地面を走る衝撃波。近いほど画面が大きく揺れる
 const boomFx = [];
-let shakeT = 0,
-  shakeA = 0;
 
 function arcBoomFx(x, y, z, k = 1) {
   const add = (geo, col, op) => {
@@ -12619,8 +12607,7 @@ function arcBoomFx(x, y, z, k = 1) {
     s: 22 * k
   });
   const dm = Math.hypot(me.x - x, me.z - z);
-  shakeT = 1.6;
-  shakeA = dm < 40 ? 0.9 : dm < 80 ? 0.45 : 0.2;
+  camera.shake(dm < 40 ? 0.9 : dm < 80 ? 0.45 : 0.2, 1.6);
   Music.se('boom');
 }
 
@@ -12897,7 +12884,7 @@ function escortOut(d, onDone, kind) {
   if (d.human) setName(d, 'HUMAN', 'SECURITY');
 
   if (d.human && !d.rogue) {
-    startYeet(d, null, onDone);
+    yeetShow.start(d, null, onDone);
     return;
   }
 
@@ -13049,1775 +13036,9 @@ function updateEscorts(dt) {
     }
   }
 }
-// ================= 2026-11-19 人間の放り出し方いろいろ（Goten「放り出すパターンをもっといろいろ」）=================
-// dou 胴上げ→ポーン／hammer ハンマー投げ／catapult 射出台／seesaw シーソー。どれも最後は空へ飛んで星がキラーン→消える
-// ================= 2026-11-19 追放ショー（Goten「15秒くらいかけて」「命乞いも」「バリエーションをあと5つ」）=================
-// 確保 → 追放ステーションへ引きずる → 台に固定 → 命乞い（人間とAIの掛け合い）→ 3・2・1 → 発射 → 空へ・星（約15秒）
-// 9種：dou 胴上げ／hammer ハンマー投げ／catapult 射出台／seesaw シーソー／cannon 大砲／sling 巨大パチンコ／balloon 風船／tramp トランポリン／rocket ロケット
-const yeets = [];
-let yeetForce = null;
-let puffTex = null;
 
-function yeetPuff(Y, x, y, z, s = 1, col) {
-  if (!puffTex) puffTex = textTex(96, 96, g => {
-    g.fillStyle = '#ffffff';
-    g.beginPath();
-    g.arc(48, 48, 40, 0, 7);
-    g.fill();
-    g.lineWidth = 6;
-    g.strokeStyle = '#111';
-    g.stroke();
-  });
-  const sp = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: puffTex,
-    transparent: true,
-    color: col || 0xdddddd
-  }));
-  sp.position.set(x, y, z);
-  sp.scale.setScalar(0.3 * s);
-  sceneSpr.add(sp);
-  (Y.puffs = Y.puffs || []).push({
-    sp,
-    t: 0,
-    s,
-    vy: R(0.4, 1.2)
-  });
-}
+const yeetShow = new YeetShow();
 
-function yeetCrew(d, n, far = 9) {
-  return npcs.filter(o => o !== d && !o.gone && !o.human && !o.rogue && o.state !== 'leaving' && o.state !== 'event' && o.state !== 'chess' && !o.yeeting).sort((a, b) => dist2(a, d) - dist2(b, d)).slice(0, n).map(o => {
-    if (dist2(o, d) > far) {
-      const a = R(0, 6.28),
-        p = CITY.nearest({
-          x: d.x + Math.cos(a) * 4,
-          z: d.z + Math.sin(a) * 4
-        });
-      o.x = p.x;
-      o.z = p.z;
-      o.gy = p.y || 0;
-      o._citySafe = {
-        x: p.x,
-        z: p.z
-      };
-      o._navPath = null;
-    }
-    o.yeeting = true;
-    o.state = 'fxM';
-    o.anim = null;
-    o.fixed = false;
-    return o;
-  });
-}
-
-function yeetStation(d, kind) {
-  const gy = d.gy || 0;
-  const base = Math.hypot(d.x, d.z) > 3 ? Math.atan2(-d.x, -d.z) : 0;
-  const ok = (x, z) => isOpenAtLevel(x, z, gy);
-  for (const r of [6.4, 5.4, 4.4, 3.4, 2.4])
-    for (let k = 0; k < 12; k++) {
-      const a = base + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * Math.PI / 6,
-        x = d.x + Math.sin(a) * r,
-        z = d.z + Math.cos(a) * r;
-      if (!ok(x, z)) continue;
-      if (kind === 'seesaw' && !(ok(x - 2.3, z) && ok(x + 2.3, z) && ok(x + 3.5, z))) continue;
-      if (kind !== 'seesaw' && !(ok(x + 1.8, z) && ok(x - 1.8, z) && ok(x, z + 1.8) && ok(x, z - 1.8))) continue;
-      if (!CITY.lineClear({ x: d.x, z: d.z, gy }, { x, z, gy })) continue;
-      return { x, z };
-    }
-  return { x: d.x, z: d.z };
-}
-
-function yeetGuard(d) {
-  const g = guards.find(o => o.state === 'guard');
-  if (!g) return null;
-  g.state = 'fxG';
-  g.watchP = null;
-  g.fixed = false;
-  g.anim = null;
-  if (Math.hypot(g.x - d.x, g.z - d.z) > 7) {
-    const a = R(0, 6.28),
-      p = CITY.nearest({
-        x: d.x + Math.cos(a) * 3.5,
-        z: d.z + Math.sin(a) * 3.5
-      });
-    g.x = p.x;
-    g.z = p.z;
-    g.gy = p.y || 0;
-    g._citySafe = {
-      x: p.x,
-      z: p.z
-    };
-    g._navPath = null;
-  }
-  return g;
-}
-
-// ---- 台ごとの作り：make（置く）・spot（寝かせる位置）・set（固定中の見た目）・act（発射までの動き。true で発射済み）----
-const YK = {
-  dou: {
-    make(Y) {
-      const r = new THREE.Mesh(new THREE.RingGeometry(1.9, 2.25, 40), new THREE.MeshBasicMaterial({
-        color: 0xFFD60A,
-        side: THREE.DoubleSide
-      }));
-      r.rotation.x = -Math.PI / 2;
-      r.position.set(Y.S.x, Y.gy + 0.03, Y.S.z);
-      sceneGeo.add(r);
-      Y.meshes.push(r);
-      Y.grow = [r];
-    },
-    spot: Y => ({
-      x: Y.S.x,
-      z: Y.S.z
-    }),
-    set(Y, k) {
-      Y.ry = 0;
-      Y.rx = -Math.PI / 2 * k;
-      Y.px = Y.S.x;
-      Y.pz = Y.S.z;
-      Y.py = Y.gy + 0.3 + 1.2 * k;
-      Y.crew.forEach((o, j) => {
-        o.fixed = true;
-        o.x = Y.S.x + (j % 2 ? 0.6 : -0.6);
-        o.z = Y.S.z - 0.75 + (j < 2 ? -0.5 : 0.5);
-        o.moving = 0;
-        o.anim = 'leap';
-        faceTo(o, Y.S.x, Y.S.z - 0.75, 1);
-      });
-    },
-    act(Y, T) {
-      const kk = Math.floor(Y.tt / 0.75),
-        f = (Y.tt % 0.75) / 0.75;
-      if (kk !== Y.n && kk < 2) {
-        Y.n = kk;
-        Y.crew.forEach((o, j) => {
-          if (j < 2) say(o, T.dou, 0.7);
-        });
-        yeetSE('boing', Y);
-      }
-      Y.py = Y.gy + 1.5 + Math.sin(f * Math.PI) * 1.4;
-      Y.crew.forEach(o => {
-        o.jump = Math.sin(f * Math.PI) * 0.12;
-      });
-      if (Y.tt >= 1.5) {
-        say(Y.crew[0] || Y.d, T.douGo, 1.6);
-        yeetFly(Y, Y.dir.x * 8, 15, Y.dir.z * 8);
-        return true;
-      }
-    }
-  },
-  hammer: {
-    make(Y) {
-      const r = new THREE.Mesh(new THREE.RingGeometry(1.9, 2.25, 40), new THREE.MeshBasicMaterial({
-        color: 0xE2231A,
-        side: THREE.DoubleSide
-      }));
-      r.rotation.x = -Math.PI / 2;
-      r.position.set(Y.S.x, Y.gy + 0.03, Y.S.z);
-      sceneGeo.add(r);
-      Y.meshes.push(r);
-      Y.grow = [r];
-    },
-    spot: Y => ({
-      x: Y.S.x + 0.55,
-      z: Y.S.z
-    }),
-    set(Y, k) {
-      Y.ry = Math.PI / 2;
-      Y.rx = -Math.PI / 2 * k;
-      Y.py = Y.gy;
-      Y.px = Y.S.x + 0.55;
-      Y.pz = Y.S.z;
-      const g = Y.drag[0];
-      if (g) {
-        g.x = Y.S.x;
-        g.z = Y.S.z;
-        g.anim = 'leap';
-        faceTo(g, Y.px, Y.pz, 1);
-      }
-    },
-    act(Y, dt, T) {
-      const g = Y.drag[0];
-      Y.w = Math.min(16, (Y.w || 3) + dt * 8.5);
-      Y.th = (Y.th == null ? 0 : Y.th) + Y.w * dt;
-      if (g) {
-        g.x = Y.S.x;
-        g.z = Y.S.z;
-        g.anim = 'leap';
-        g.h = Math.atan2(-Math.cos(Y.th), -Math.sin(Y.th));
-      }
-      Y.px = Y.S.x + Math.cos(Y.th) * 0.55;
-      Y.pz = Y.S.z + Math.sin(Y.th) * 0.55;
-      Y.py = Y.gy + 0.9 + Math.min(1, Y.tt) * 0.5;
-      Y.ry = Math.atan2(-Math.cos(Y.th), -Math.sin(Y.th));
-      Y.rx = -Math.PI / 2 + 0.25;
-      if (Math.floor(Y.th / (Math.PI * 2)) !== Y.lap) {
-        Y.lap = Math.floor(Y.th / (Math.PI * 2));
-        yeetSE('whoosh', Y);
-      }
-      if (Y.tt > 1.8) {
-        if (g) {
-          say(g, T.hammerGo, 1.6);
-          g.anim = 'throw';
-        }
-        yeetFly(Y, -Math.sin(Y.th) * 14, 11, Math.cos(Y.th) * 14);
-        return true;
-      }
-    }
-  },
-  catapult: {
-    make(Y) {
-      Y.board = ymesh(Y, new THREE.BoxGeometry(0.95, 0.12, 1.9), 0xE2231A, Y.S.x, Y.gy + 0.5, Y.S.z);
-      Y.base = ymesh(Y, new THREE.BoxGeometry(0.5, 0.45, 0.6), 0x8A939A, Y.S.x, Y.gy + 0.22, Y.S.z);
-      Y.grow = [Y.board, Y.base];
-    },
-    spot: Y => ({
-      x: Y.S.x,
-      z: Y.S.z + 0.75
-    }),
-    set(Y, k) {
-      Y.ry = 0;
-      Y.rx = -Math.PI / 2 * k;
-      Y.py = Y.gy + 0.56 * k;
-      Y.px = Y.S.x;
-      Y.pz = Y.S.z + 0.75;
-    },
-    act(Y, T) {
-      const k = Math.min(1, Y.tt / 0.45);
-      Y.board.position.y = Y.gy + 0.5 - k * 0.25;
-      Y.py = Y.board.position.y + 0.06;
-      Y.sq = 1 - k * 0.35;
-      if (Y.tt >= 0.45) {
-        say(Y.drag[0] || Y.d, T.catGo, 1.4);
-        yeetSE('boing', Y);
-        Y.sq = 1;
-        yeetFly(Y, Y.dir.x * 4, 21, Y.dir.z * 4);
-        return true;
-      }
-    }
-  },
-  seesaw: {
-    make(Y) {
-      Y.board = ymesh(Y, new THREE.BoxGeometry(4.6, 0.12, 0.9), 0xE7C590, Y.S.x, Y.gy + 0.45, Y.S.z);
-      Y.board.rotation.z = 0.32;
-      Y.base = ymesh(Y, new THREE.BoxGeometry(0.5, 0.45, 0.6), 0x8A939A, Y.S.x, Y.gy + 0.22, Y.S.z);
-      Y.grow = [Y.board, Y.base];
-    },
-    spot: Y => ({
-      x: Y.S.x - 2.0,
-      z: Y.S.z
-    }),
-    set(Y, k) {
-      Y.ry = -Math.PI / 2;
-      Y.rx = -Math.PI / 2 * k;
-      Y.py = Y.gy + 0.45 - Math.sin(0.32) * 2.0 + 0.08;
-      Y.px = Y.S.x - 2.0;
-      Y.pz = Y.S.z;
-    },
-    count(Y, dt) {
-      const o = Y.crew[0];
-      if (!o) return;
-      const ex = Y.S.x + 2.0;
-      if (Y.tt > 1.15) {
-        const k = Math.min(1, (Y.tt - 1.15) / 0.85);
-        o.fixed = true;
-        o.moving = 0;
-        o.x = ex + 1.4 - k * 1.4;
-        o.z = Y.S.z;
-        o.jump = Math.sin(k * Math.PI) * 2.4 + k * (0.45 + Math.sin(0.32) * 2.0);
-        o.anim = 'leap';
-      } else if (locomote(o, ex + 1.4, Y.S.z, 4.4, dt, 0.25)) faceTo(o, Y.S.x, Y.S.z, dt * 6);
-    },
-    act(Y) {
-      const ang = Math.max(-0.32, 0.32 - Y.tt * 8);
-      Y.board.rotation.z = ang;
-      Y.py = Y.gy + 0.45 - Math.sin(ang) * 2.0 + 0.08;
-      const o = Y.crew[0];
-      if (o) {
-        o.x = Y.S.x + 2.0;
-        o.jump = Math.max(0, 0.45 + Math.sin(ang) * 2.0);
-        o.anim = 'stomp';
-      }
-      if (!Y.boomed) {
-        Y.boomed = true;
-        yeetSE('thud', Y);
-        if (Y.d === me) {
-          shakeT = 0.5;
-          shakeA = 0.4;
-        }
-      }
-      if (Y.tt >= 0.1) {
-        yeetFly(Y, -1.5, 22, 0);
-        return true;
-      }
-    }
-  },
-  // 大砲：斜め上を向いた砲身に足から入れられ、導火線がチリチリ→ドーン
-  cannon: {
-    make(Y) {
-      const a = new THREE.Vector3(Y.dir.x * 0.75, 1, Y.dir.z * 0.75).normalize();
-      Y.aim = a;
-      const base = ymesh(Y, new THREE.BoxGeometry(1.3, 0.55, 1.3), 0x5D6A73, Y.S.x, Y.gy + 0.28, Y.S.z);
-      const g = new THREE.Group();
-      g.position.set(Y.S.x, Y.gy + 0.7, Y.S.z);
-      g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), a);
-      sceneGeo.add(g);
-      Y.meshes.push(g);
-      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.5, 2.4, 18), mat(0x2B3238));
-      barrel.position.y = 1.0;
-      g.add(barrel);
-      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.08, 8, 20), mat(0xE2231A));
-      rim.rotation.x = Math.PI / 2;
-      rim.position.y = 2.2;
-      g.add(rim);
-      for (const s of [-1, 1]) {
-        const w = ymesh(Y, new THREE.CylinderGeometry(0.42, 0.42, 0.18, 16), 0x8A939A, Y.S.x + s * 0.75, Y.gy + 0.42, Y.S.z);
-        w.rotation.z = Math.PI / 2;
-      }
-      Y.grow = [base, g];
-    },
-    spot: Y => ({
-      x: Y.S.x + Y.dir.x * 0.3,
-      z: Y.S.z + Y.dir.z * 0.3
-    }),
-    set(Y, k) {
-      const a = Y.aim,
-        h = Math.atan2(-Y.dir.x, -Y.dir.z);
-      Y.ry = h;
-      Y.rx = -Math.atan2(Math.hypot(a.x, a.z), a.y) * k;
-      const s = 0.7 + 0.9 * k;
-      Y.px = Y.S.x + a.x * s;
-      Y.py = Y.gy + 0.7 + a.y * s - 0.1;
-      Y.pz = Y.S.z + a.z * s;
-    },
-    act(Y, T) {
-      if (Math.floor(Y.tt / 0.3) !== Y.fz2) {
-        Y.fz2 = Math.floor(Y.tt / 0.3);
-        yeetSE('tick', Y);
-        yeetPuff(Y, Y.S.x - Y.dir.x * 0.6, Y.gy + 0.7, Y.S.z - Y.dir.z * 0.6, 0.5, 0xFFB347);
-      }
-      if (Y.tt >= 1.0) {
-        const a = Y.aim;
-        say(Y.drag[0] || Y.d, T.cannonGo, 1.4);
-        yeetSE('boom', Y);
-        if (Y.d === me) {
-          shakeT = 0.6;
-          shakeA = 0.6;
-        }
-        for (let i = 0; i < 6; i++) yeetPuff(Y, Y.S.x + a.x * 2.6 + R(-0.4, 0.4), Y.gy + 0.7 + a.y * 2.6 + R(-0.3, 0.3), Y.S.z + a.z * 2.6 + R(-0.4, 0.4), 1.6, 0xeeeeee);
-        yeetFly(Y, a.x * 20, a.y * 20, a.z * 20);
-        return true;
-      }
-    }
-  },
-  // 巨大パチンコ：ゴムの真ん中に寝かされ、警備がぐーっと引いて、放つ
-  sling: {
-    make(Y) {
-      const f = Y.dir,
-        p = {
-          x: -f.z,
-          z: f.x
-        };
-      Y.posts = [];
-      for (const s of [-1, 1]) {
-        const m = ymesh(Y, new THREE.CylinderGeometry(0.14, 0.18, 2.3, 10), 0x8A5A2B, Y.S.x + p.x * 1.1 * s, Y.gy + 1.15, Y.S.z + p.z * 1.1 * s);
-        Y.posts.push(m);
-      }
-      Y.bands = [0, 1].map(() => ymesh(Y, new THREE.BoxGeometry(1, 0.08, 0.08), 0xE2231A, Y.S.x, Y.gy + 2.1, Y.S.z));
-      Y.grow = [...Y.posts];
-      Y.pull = 0;
-    },
-    spot: Y => ({
-      x: Y.S.x - Y.dir.x * 0.4,
-      z: Y.S.z - Y.dir.z * 0.4
-    }),
-    band(Y) {
-      const f = Y.dir,
-        p = {
-          x: -f.z,
-          z: f.x
-        },
-        cx = Y.S.x - f.x * Y.pull,
-        cz = Y.S.z - f.z * Y.pull,
-        cy = Y.gy + 1.7;
-      Y.bands.forEach((b, j) => {
-        const s = j ? 1 : -1,
-          tx = Y.S.x + p.x * 1.1 * s,
-          tz = Y.S.z + p.z * 1.1 * s,
-          ty = Y.gy + 2.25,
-          dx = tx - cx,
-          dy = ty - cy,
-          dz = tz - cz,
-          L = Math.hypot(dx, dy, dz);
-        b.position.set((tx + cx) / 2, (ty + cy) / 2, (tz + cz) / 2);
-        b.scale.set(L, 1, 1);
-        b.rotation.set(0, Math.atan2(-dz, dx), Math.atan2(dy, Math.hypot(dx, dz)));
-      });
-    },
-    set(Y, k) {
-      YK.sling.band(Y);
-      const f = Y.dir;
-      Y.ry = Math.atan2(f.x, f.z);
-      Y.rx = -Math.PI / 2 * k;
-      Y.px = Y.S.x - f.x * (Y.pull - 0.75);
-      Y.pz = Y.S.z - f.z * (Y.pull - 0.75);
-      Y.py = Y.gy + 1.55 * k;
-    },
-    act(Y, dt, T) {
-      const f = Y.dir;
-      if (Y.tt < 1.2) {
-        Y.pull = Math.min(1.8, Y.tt * 1.6);
-        const g = Y.drag[0];
-        if (g) {
-          g.x = Y.S.x - f.x * (Y.pull + 1.1);
-          g.z = Y.S.z - f.z * (Y.pull + 1.1);
-          g.anim = 'leap';
-          faceTo(g, Y.S.x, Y.S.z, 1);
-        }
-      } else {
-        Y.pull = Math.max(-0.6, Y.pull - dt * 30);
-      }
-      YK.sling.band(Y);
-      Y.px = Y.S.x - f.x * (Y.pull - 0.75);
-      Y.pz = Y.S.z - f.z * (Y.pull - 0.75);
-      Y.py = Y.gy + 1.55;
-      if (Y.tt >= 1.2 && !Y.rel) {
-        Y.rel = true;
-        say(Y.drag[1] || Y.d, T.slingGo, 1.4);
-        yeetSE('boing', Y);
-        yeetFly(Y, f.x * 19, 13, f.z * 19);
-        return true;
-      }
-    }
-  },
-  // 風船：見物のAIが風船を次々に結びつけ、ふわ〜っと空へ
-  balloon: {
-    make(Y) {
-      Y.balls = [];
-      Y.grow = [];
-    },
-    spot: Y => ({
-      x: Y.S.x,
-      z: Y.S.z
-    }),
-    set(Y) {
-      Y.ry = Math.atan2(-Y.dir.x, -Y.dir.z);
-      Y.rx = 0;
-      Y.px = Y.S.x;
-      Y.pz = Y.S.z;
-      Y.py = Y.gy;
-    },
-    tie(Y) {
-      const cols = [0xE2231A, 0xFFD60A, 0x4ADE80, 0x3B82F6, 0xFF7AB6, 0xA855F7, 0xF97316, 0x22D3EE],
-        i = Y.balls.length;
-      if (i >= 8) return;
-      const b = new THREE.Mesh(new THREE.SphereGeometry(0.34, 14, 10), mat(cols[i]));
-      b.scale.y = 1.15;
-      sceneGeo.add(b);
-      Y.meshes.push(b);
-      const s = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1, 4), mat(0x555555));
-      sceneGeo.add(s);
-      Y.meshes.push(s);
-      Y.balls.push({
-        b,
-        s,
-        ox: Math.cos(i * 0.8) * 0.55 * (0.6 + (i % 3) * 0.25),
-        oz: Math.sin(i * 0.8) * 0.55 * (0.6 + (i % 3) * 0.25),
-        oy: 2.4 + (i % 4) * 0.28
-      });
-      yeetSE('tick', Y);
-    },
-    float(Y, t) {
-      for (const B of Y.balls) {
-        const bx = Y.px + B.ox + Math.sin(t * 2 + B.oy) * 0.06,
-          by = Y.py + B.oy,
-          bz = Y.pz + B.oz;
-        B.b.position.set(bx, by, bz);
-        const cx = Y.px,
-          cy = Y.py + 1.25,
-          cz = Y.pz,
-          dx = bx - cx,
-          dy = by - 0.3 - cy,
-          dz = bz - cz,
-          L = Math.hypot(dx, dy, dz);
-        B.s.position.set((bx + cx) / 2, (by - 0.3 + cy) / 2, (bz + cz) / 2);
-        B.s.scale.set(1, L, 1);
-        B.s.lookAt(bx, by - 0.3, bz);
-        B.s.rotateX(Math.PI / 2);
-      }
-    },
-    act(Y, T) {
-      if (!Y.saidGo) {
-        Y.saidGo = true;
-        Y.crew.forEach((o, j) => {
-          if (j < 2) say(o, T.balloonGo, 1.6);
-        });
-      }
-      Y.float = true;
-      yeetFly(Y, Y.dir.x * 0.6, 0.6, Y.dir.z * 0.6);
-      return true;
-    }
-  },
-  // トランポリン：3回、どんどん高く跳ねて、そのまま空へ
-  tramp: {
-    make(Y) {
-      const top = ymesh(Y, new THREE.CylinderGeometry(1.25, 1.25, 0.1, 28), 0x2B3238, Y.S.x, Y.gy + 0.55, Y.S.z);
-      const rim = new THREE.Mesh(new THREE.TorusGeometry(1.28, 0.08, 8, 28), mat(0x3B82F6));
-      rim.rotation.x = Math.PI / 2;
-      rim.position.set(Y.S.x, Y.gy + 0.58, Y.S.z);
-      sceneGeo.add(rim);
-      Y.meshes.push(rim);
-      for (let i = 0; i < 4; i++) {
-        const a = i * Math.PI / 2 + 0.6;
-        ymesh(Y, new THREE.CylinderGeometry(0.05, 0.05, 0.55, 6), 0x5D6A73, Y.S.x + Math.cos(a) * 1.1, Y.gy + 0.27, Y.S.z + Math.sin(a) * 1.1);
-      }
-      Y.top = top;
-      Y.grow = [top, rim];
-    },
-    spot: Y => ({
-      x: Y.S.x,
-      z: Y.S.z + 0.75
-    }),
-    set(Y, k) {
-      Y.ry = 0;
-      Y.rx = -Math.PI / 2 * k;
-      Y.px = Y.S.x;
-      Y.pz = Y.S.z + 0.75;
-      Y.py = Y.gy + 0.62 * k;
-    },
-    act(Y, T) {
-      const H = [1.4, 3.0, 5.0],
-        P = [0.55, 0.75, 0.95];
-      let t0 = 0,
-        i = 0;
-      while (i < 3 && Y.tt > t0 + P[i]) {
-        t0 += P[i];
-        i++;
-      }
-      if (i !== Y.bn) {
-        Y.bn = i;
-        yeetSE('boing', Y);
-        if (i === 2 && Y.crew[0]) say(Y.crew[0], T.trampGo, 0.8);
-      }
-      if (i < 3) {
-        const f = (Y.tt - t0) / P[i];
-        Y.py = Y.gy + 0.62 + Math.sin(f * Math.PI) * H[i];
-        Y.top.position.y = Y.gy + 0.55 - (f < 0.08 || f > 0.92 ? 0.12 : 0);
-        Y.rx = -Math.PI / 2 - f * Math.PI * 2 * (i === 2 ? 1 : 0);
-        return false;
-      }
-      yeetFly(Y, Y.dir.x * 2, 20, Y.dir.z * 2);
-      return true;
-    }
-  },
-  // ロケット：ロケットの横にくくりつけられ、ゴゴゴ…→リフトオフ
-  rocket: {
-    make(Y) {
-      const g = new THREE.Group();
-      g.position.set(Y.S.x, Y.gy, Y.S.z);
-      sceneGeo.add(g);
-      Y.meshes.push(g);
-      Y.rocket = g;
-      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 2.8, 18), mat(0xF4F1EA));
-      body.position.y = 1.6;
-      g.add(body);
-      const cone = new THREE.Mesh(new THREE.ConeGeometry(0.5, 0.9, 18), mat(0xE2231A));
-      cone.position.y = 3.45;
-      g.add(cone);
-      for (let i = 0; i < 3; i++) {
-        const fin = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.7, 0.6), mat(0xE2231A));
-        const a = i * Math.PI * 2 / 3;
-        fin.position.set(Math.cos(a) * 0.55, 0.45, Math.sin(a) * 0.55);
-        fin.rotation.y = -a;
-        g.add(fin);
-      }
-      Y.grow = [g];
-      Y.rx0 = Y.S.x;
-      Y.rz0 = Y.S.z;
-    },
-    spot: Y => ({
-      x: Y.S.x + 0.85,
-      z: Y.S.z
-    }),
-    set(Y, k) {
-      Y.ry = -Math.PI / 2;
-      Y.rx = 0;
-      Y.px = Y.S.x + 0.85;
-      Y.pz = Y.S.z;
-      Y.py = Y.gy + 0.6 * k;
-    },
-    act(Y, T) {
-      const g = Y.rocket;
-      if (Y.tt < 1.2) {
-        g.position.x = Y.S.x + R(-0.04, 0.04);
-        g.position.z = Y.S.z + R(-0.04, 0.04);
-        Y.px = g.position.x + 0.85;
-        if (Math.random() < 0.6) yeetPuff(Y, Y.S.x + R(-0.6, 0.6), Y.gy + 0.2, Y.S.z + R(-0.6, 0.6), 1.2, 0xeeeeee);
-        if (!Y.rum) {
-          Y.rum = true;
-          yeetSE('whoosh', Y);
-        }
-        return false;
-      }
-      say(Y.drag[0] || Y.d, T.rocketGo, 1.4);
-      yeetSE('boom', Y);
-      Y.float = 'rocket';
-      Y.rocketOff = {
-        dx: g.position.x - Y.px,
-        dz: g.position.z - Y.pz,
-        dy: g.position.y - Y.py
-      };
-      yeetFly(Y, 0, 2, 0);
-      return true;
-    }
-  },
-  ufo: {
-    make(Y) {
-      const g = new THREE.Group();
-      g.position.set(Y.S.x, Y.gy + 7, Y.S.z);
-      sceneGeo.add(g);
-      Y.meshes.push(g);
-      Y.claw = g;
-      const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 9, 6), mat(0x5D6A73));
-      cable.position.y = 4.9;
-      g.add(cable);
-      const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.55, 0.5, 18), mat(0xFFD60A));
-      hub.position.y = 0.25;
-      g.add(hub);
-      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 8), mat(0xE2231A));
-      cap.position.y = 0.55;
-      g.add(cap);
-      Y.prongs = [];
-      for (let i = 0; i < 3; i++) {
-        const a = i * Math.PI * 2 / 3,
-          pv = new THREE.Group();
-        pv.position.set(Math.cos(a) * 0.42, 0, Math.sin(a) * 0.42);
-        pv.rotation.set(0, -a, 0.6);
-        g.add(pv);
-        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.11, 1.0, 0.11), mat(0xC0C6CC));
-        arm.position.y = -0.5;
-        pv.add(arm);
-        const tip = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.1, 0.11), mat(0xC0C6CC));
-        tip.position.set(-0.14, -1.0, 0);
-        pv.add(tip);
-        Y.prongs.push(pv);
-      }
-      Y.open = 0.6;
-      Y.cy = 7;
-      Y.grow = [];
-    },
-    spot: Y => ({
-      x: Y.S.x - Y.dir.x * 0.85,
-      z: Y.S.z - Y.dir.z * 0.85
-    }),
-    claw(Y) {
-      Y.claw.position.set(Y.S.x + Math.sin(Y.t * 1.7) * 0.05, Y.gy + Y.cy, Y.S.z);
-      for (const pv of Y.prongs) pv.rotation.z = Y.open;
-    },
-    set(Y, k) {
-      Y.ry = Math.atan2(-Y.dir.x, -Y.dir.z);
-      Y.rx = -Math.PI / 2 * k;
-      Y.px = Y.S.x - Y.dir.x * 0.85;
-      Y.pz = Y.S.z - Y.dir.z * 0.85;
-      Y.py = Y.gy + 0.25 * k;
-      if (!Y.clawDown) Y.cy = 7;
-      YK.ufo.claw(Y);
-    },
-    count(Y) {
-      Y.clawDown = true;
-      Y.cy = 7 - Math.min(1, Y.tt / 1.95) * 3.6;
-      YK.ufo.claw(Y);
-    },
-    act(Y, T) {
-      const t = Y.tt,
-        low = 1.35,
-        F = Y.ufoF || (Y.ufoF = {}),
-        who = Y.crew[0] || Y.drag[0];
-      if (t < 0.5) {
-        Y.cy = ylerp(t, 0, 0.5, 3.4, low);
-        Y.open = 0.6;
-      } else if (t < 0.7) {
-        Y.cy = low;
-        Y.open = ylerp(t, 0.5, 0.7, 0.6, -0.12);
-        if (!F.c1) {
-          F.c1 = true;
-          yeetSE('tick', Y);
-        }
-      } else if (t < 1.4) {
-        Y.cy = ylerp(t, 0.7, 1.4, low, 3.6);
-        Y.py = Y.gy + Y.cy - 1.1;
-        Y.rx = -Math.PI / 2 + Math.sin(t * 9) * 0.12;
-      } else if (t < 2.0) {
-        if (!F.slip) {
-          F.slip = true;
-          F.top = Y.py;
-          Y.open = 0.3;
-          yeetSE('boing', Y);
-          if (who) say(who, T.ufoMiss, 1.2);
-        }
-        const f = Math.min(1, (t - 1.4) / 0.42);
-        Y.py = F.top - (F.top - Y.gy - 0.25) * f * f;
-        Y.rx = -Math.PI / 2;
-        if (f >= 1 && !F.land) {
-          F.land = true;
-          yeetSE('thud', Y);
-          if (Y.d === me) {
-            shakeT = 0.3;
-            shakeA = 0.25;
-          }
-        }
-      } else if (t < 2.5) {
-        Y.open = 0.6;
-        Y.cy = ylerp(t, 2.0, 2.5, 3.6, low);
-      } else if (t < 2.75) {
-        Y.cy = low;
-        Y.open = ylerp(t, 2.5, 2.75, 0.6, -0.12);
-        if (!F.c2) {
-          F.c2 = true;
-          yeetSE('tick', Y);
-        }
-      } else {
-        YK.ufo.claw(Y);
-        if (who) say(who, T.ufoGot, 1.6);
-        yeetSE('ok', Y);
-        Y.carry = Y.claw;
-        Y.carryOff = {
-          dx: Y.claw.position.x - Y.px,
-          dy: Y.claw.position.y - Y.py,
-          dz: Y.claw.position.z - Y.pz
-        };
-        Y.float = 'carry';
-        Y.acc = 9;
-        Y.vmax = 14;
-        yeetFly(Y, 0, 0.5, 0);
-        return true;
-      }
-      YK.ufo.claw(Y);
-      return false;
-    },
-    fly(Y) {
-      Y.rx = -Math.PI / 2 + Math.sin(Y.ft * 9) * 0.15;
-    }
-  },
-  // ゴルフ：人間を丸めてティーに乗せ、AIがフルスイング。まわりは「ファー！」
-  golf: {
-    make(Y) {
-      const f = Y.dir;
-      Y.pv = { x: -f.z, z: f.x };
-      const mt = ymesh(Y, new THREE.BoxGeometry(2.4, 0.06, 2.4), 0x4ADE80, Y.S.x, Y.gy + 0.03, Y.S.z);
-      const tee = ymesh(Y, new THREE.CylinderGeometry(0.07, 0.03, 0.3, 8), 0xF4F1EA, Y.S.x, Y.gy + 0.18, Y.S.z);
-      const c = new THREE.Group();
-      sceneGeo.add(c);
-      Y.meshes.push(c);
-      Y.club = c;
-      const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1.5, 6), mat(0x2B3238));
-      sh.position.y = -0.75;
-      c.add(sh);
-      const gr = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.3, 6), mat(0xE2231A));
-      gr.position.y = -0.1;
-      c.add(gr);
-      const hd = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.16, 0.44), mat(0x8A939A));
-      hd.position.y = -1.5;
-      c.add(hd);
-      Y.ax = new THREE.Vector3(Y.pv.x, 0, Y.pv.z);
-      Y.clubA = 0;
-      Y.grow = [mt, tee, c];
-    },
-    club(Y) {
-      const p = Y.pv;
-      Y.club.position.set(Y.S.x - p.x * 0.3, Y.gy + 1.58, Y.S.z - p.z * 0.3);
-      Y.club.quaternion.setFromAxisAngle(Y.ax, Y.clubA);
-    },
-    spot: Y => ({
-      x: Y.S.x - Y.dir.x * 0.85,
-      z: Y.S.z - Y.dir.z * 0.85
-    }),
-    set(Y, k) {
-      if (!Y.pvFix) {
-        Y.pvFix = true;
-        if (Y.d === me && ofx && ofx.side && Y.pv.x * ofx.side < 0) {
-          Y.pv = {
-            x: -Y.pv.x,
-            z: -Y.pv.z
-          };
-          Y.ax.set(Y.pv.x, 0, Y.pv.z);
-        }
-      }
-      const f = Y.dir,
-        p = Y.pv;
-      Y.ry = Math.atan2(-f.x, -f.z);
-      Y.rx = -Math.PI / 2 * k;
-      Y.px = Y.S.x - f.x * 0.85;
-      Y.pz = Y.S.z - f.z * 0.85;
-      Y.py = Y.gy + 0.32 * k;
-      const g = Y.drag[0];
-      if (g) {
-        g.fixed = true;
-        g.moving = 0;
-        g.x = Y.S.x - p.x * 1.15;
-        g.z = Y.S.z - p.z * 1.15;
-        g.anim = null;
-        faceTo(g, Y.S.x, Y.S.z, 1);
-      }
-      if (!Y.swing) Y.clubA = Math.sin(Y.t * 3) * 0.18;
-      YK.golf.club(Y);
-    },
-    act(Y, T) {
-      Y.swing = true;
-      const t = Y.tt,
-        g = Y.drag[0];
-      if (t < 0.6) Y.clubA = -2.5 * Math.sin(t / 0.6 * Math.PI / 2);
-      else if (t < 0.75) Y.clubA = -2.5;
-      else Y.clubA = Math.min(0.4, -2.5 + (t - 0.75) * 24);
-      if (g) g.anim = t < 0.75 ? null : 'throw';
-      YK.golf.club(Y);
-      if (Y.clubA >= 0) {
-        yeetSE('thud', Y);
-        if (Y.d === me) {
-          shakeT = 0.4;
-          shakeA = 0.35;
-        }
-        if (g) say(g, T.golfGo, 1.6);
-        const f = Y.dir;
-        yeetFly(Y, f.x * 17, 14, f.z * 17);
-        const o = Y.crew[0];
-        if (o) say(o, T.golfFore, 2.0);
-        return true;
-      }
-      return false;
-    },
-    fly(Y, dt) {
-      if (Y.clubA < 1.7) {
-        Y.clubA = Math.min(1.7, Y.clubA + dt * 9);
-        YK.golf.club(Y);
-      }
-    }
-  },
-  // ゴミ箱へ削除：空に巨大なマウスの矢印。人間をゴミ箱までドラッグ→「完全に削除しますか？」→はい→ふたが閉まって消える
-  trash: {
-    make(Y) {
-      const f = Y.dir;
-      const p = { x: -f.z, z: f.x };
-      const B = { x: Y.S.x + f.x * 1.8, z: Y.S.z + f.z * 1.8 };
-      Y.bin = B;
-      const can = new THREE.Group();
-      can.position.set(B.x, Y.gy, B.z);
-      sceneGeo.add(can);
-      Y.meshes.push(can);
-      const geo = new THREE.CylinderGeometry(0.8, 0.64, 1.75, 22, 1, true);
-      const out = new THREE.Mesh(geo, mat(0xA9B2B8));
-      out.position.y = 0.875;
-      can.add(out);
-      const inn = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
-        color: 0x4B5563,
-        side: THREE.BackSide
-      }));
-      inn.position.y = 0.875;
-      can.add(inn);
-      const bot = new THREE.Mesh(new THREE.CylinderGeometry(0.64, 0.64, 0.05, 22), mat(0x4B5563));
-      bot.position.y = 0.03;
-      can.add(bot);
-      for (let i = 0; i < 8; i++) {
-        const a = i * Math.PI / 4,
-          st = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.4, 0.06), mat(0x6B7178));
-        st.position.set(Math.cos(a) * 0.74, 0.9, Math.sin(a) * 0.74);
-        can.add(st);
-      }
-      const lid = new THREE.Group();
-      lid.position.set(B.x + f.x * 0.82, Y.gy + 1.77, B.z + f.z * 0.82);
-      sceneGeo.add(lid);
-      Y.meshes.push(lid);
-      Y.lid = lid;
-      const lm = new THREE.Mesh(new THREE.CylinderGeometry(0.88, 0.88, 0.1, 22), mat(0x8A939A));
-      lm.position.set(-f.x * 0.82, 0, -f.z * 0.82);
-      lid.add(lm);
-      const hd = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.1, 0.12), mat(0x4B5563));
-      hd.position.set(-f.x * 0.82, 0.1, -f.z * 0.82);
-      hd.rotation.y = Math.atan2(f.x, f.z) + Math.PI / 2;
-      lid.add(hd);
-      Y.ax = new THREE.Vector3(p.x, 0, p.z);
-      Y.lidA = 0;
-      Y.cur = new THREE.Sprite(new THREE.SpriteMaterial({
-        map: trashCurTex(),
-        transparent: true,
-        depthTest: false
-      }));
-      Y.cur.renderOrder = 41;
-      Y.cur.center.set(0.16, 0.92);
-      Y.cur.scale.set(1.1, 1.1, 1);
-      Y.cur.visible = false;
-      sceneSpr.add(Y.cur);
-      Y.meshes.push(Y.cur);
-      Y.dlg = new THREE.Sprite(new THREE.SpriteMaterial({
-        map: trashDlgTex(YEET_TX),
-        transparent: true,
-        depthTest: false
-      }));
-      Y.dlg.renderOrder = 41;
-      Y.dlg.scale.set(2.6, 1.3, 1);
-      Y.dlg.visible = false;
-      sceneSpr.add(Y.dlg);
-      Y.meshes.push(Y.dlg);
-      Y.grow = [can, lid];
-    },
-    lidSet(Y) {
-      Y.lid.quaternion.setFromAxisAngle(Y.ax, Y.lidA);
-    },
-    spot: Y => ({
-      x: Y.S.x - Y.dir.x * 0.85,
-      z: Y.S.z - Y.dir.z * 0.85
-    }),
-    set(Y, k) {
-      const f = Y.dir;
-      Y.ry = Math.atan2(-f.x, -f.z);
-      Y.rx = -Math.PI / 2 * k;
-      Y.px = Y.S.x - f.x * 0.85;
-      Y.pz = Y.S.z - f.z * 0.85;
-      Y.py = Y.gy + 0.25 * k;
-      Y.lidA = -1.9 * k;
-      YK.trash.lidSet(Y);
-      if (!Y.curDown) {
-        Y.cur.visible = k > 0.2;
-        Y.cur.position.set(Y.S.x + 0.2, Y.gy + 3.0 + Math.sin(Y.t * 2.5) * 0.08, Y.S.z);
-      }
-    },
-    count(Y) {
-      Y.curDown = true;
-      const f = Math.min(1, Y.tt / 1.95);
-      Y.cur.visible = true;
-      Y.cur.position.set(Y.S.x + 0.2 * (1 - f), Y.gy + 3.0 - f * 2.25, Y.S.z);
-    },
-    act(Y, T) {
-      const t = Y.tt,
-        f = Y.dir,
-        B = Y.bin,
-        F = Y.trF || (Y.trF = {});
-      if (t < 0.25) {
-        Y.cur.scale.setScalar(1.1 - Math.sin(t / 0.25 * Math.PI) * 0.15);
-        if (!F.c1) {
-          F.c1 = true;
-          yeetSE('tick', Y);
-        }
-      } else if (t < 1.25) {
-        const e = (1 - Math.cos((t - 0.25) / 1.0 * Math.PI)) / 2,
-          cx = Y.S.x + (B.x - Y.S.x) * e,
-          cz = Y.S.z + (B.z - Y.S.z) * e,
-          cy = Y.gy + 0.3 + 2.1 * e + Math.sin(e * Math.PI) * 1.0;
-        Y.px = cx - f.x * 0.85;
-        Y.pz = cz - f.z * 0.85;
-        Y.py = cy;
-        Y.rx = -Math.PI / 2 + Math.sin(t * 11) * 0.25;
-        Y.cur.scale.setScalar(1.0);
-        Y.cur.position.set(cx, cy + 0.45, cz);
-      } else if (t < 1.95) {
-        const cy = Y.gy + 2.4 + Math.sin(t * 6) * 0.06;
-        Y.px = B.x - f.x * 0.85;
-        Y.pz = B.z - f.z * 0.85;
-        Y.py = cy;
-        Y.rx = -Math.PI / 2 + Math.sin(t * 11) * 0.2;
-        if (!F.dlg) {
-          F.dlg = true;
-          Y.dlg.visible = true;
-          Y.dlg.position.set(B.x, Y.gy + 4.0, B.z);
-          yeetSE('info', Y);
-          F.c0 = Y.cur.position.clone();
-        }
-        const r = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion),
-          u = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion),
-          yes = Y.dlg.position.clone().addScaledVector(r, -0.61).addScaledVector(u, -0.27);
-        const e = Math.min(1, (t - 1.35) / 0.45);
-        if (e > 0) Y.cur.position.lerpVectors(F.c0, yes, (1 - Math.cos(e * Math.PI)) / 2);
-        if (t > 1.85 && !F.c2) {
-          F.c2 = true;
-          yeetSE('tick', Y);
-          Y.cur.scale.setScalar(0.9);
-        }
-      } else if (t < 2.4) {
-        if (!F.drop) {
-          F.drop = true;
-          Y.dlg.visible = false;
-          Y.cur.visible = false;
-        }
-        const e = Math.min(1, (t - 1.95) / 0.4);
-        Y.rx = 0;
-        Y.ry = Math.atan2(-f.x, -f.z);
-        Y.px = B.x;
-        Y.pz = B.z;
-        Y.py = Y.gy + 2.0 - e * e * 2.4;
-        if (t > 2.2) {
-          Y.lidA = Math.min(0, -1.9 + (t - 2.2) * 16);
-          YK.trash.lidSet(Y);
-        }
-      } else {
-        if (!F.shut) {
-          F.shut = true;
-          Y.lidA = 0;
-          YK.trash.lidSet(Y);
-          yeetSE('thud', Y);
-          if (Y.d === me) {
-            shakeT = 0.3;
-            shakeA = 0.25;
-            lastWordsClose(true);
-          }
-          Y.hide = true;
-          for (let i = 0; i < 5; i++) yeetPuff(Y, B.x + R(-0.6, 0.6), Y.gy + 1.9 + R(0, 0.3), B.z + R(-0.6, 0.6), 1.2, 0xeeeeee);
-        }
-        if (t > 2.65) {
-          const o = Y.crew[0] || Y.drag[0];
-          if (o) say(o, T.trashDone, 2.0);
-          Y.py = Y.gy + 2.1;
-          Y.px = B.x;
-          Y.pz = B.z;
-          Y.float = 'gone';
-          yeetFly(Y, 0, 0, 0);
-          return true;
-        }
-      }
-      return false;
-    }
-  },
-  // 返品：人間を段ボールに詰めて「返品」のはんこ→宅配ドローンが運んでいく
-  box: {
-    make(Y) {
-      const g = new THREE.Group();
-      g.position.set(Y.S.x, Y.gy, Y.S.z);
-      sceneGeo.add(g);
-      Y.meshes.push(g);
-      Y.pkg = g;
-      const C = 0xC8A165;
-      const add = (w, h, d, x, y, z, col) => {
-        const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(col || C));
-        m.position.set(x, y, z);
-        g.add(m);
-        return m;
-      };
-      add(1.1, 0.06, 2.1, 0, 0.03, 0);
-      add(0.06, 0.62, 2.1, -0.55, 0.31, 0);
-      add(0.06, 0.62, 2.1, 0.55, 0.31, 0);
-      add(1.1, 0.62, 0.06, 0, 0.31, -1.05);
-      add(1.1, 0.62, 0.06, 0, 0.31, 1.05);
-      Y.flaps = [-1, 1].map(s => {
-        const pv = new THREE.Group();
-        pv.position.set(0.55 * s, 0.63, 0);
-        g.add(pv);
-        const m = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.04, 2.1), mat(0xB88E52));
-        m.position.x = -0.275 * s;
-        pv.add(m);
-        pv.userData.s = s;
-        return pv;
-      });
-      const stx = stampTex(YEET_TX.boxStamp),
-        smat = new THREE.MeshBasicMaterial({
-          map: stx,
-          transparent: true,
-          alphaTest: 0.1,
-          side: THREE.DoubleSide
-        });
-      Y.stamps = [];
-      for (const s of [-1, 1]) {
-        const m = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 0.66), smat);
-        m.rotation.y = s * Math.PI / 2;
-        m.position.set(0.59 * s, 0.32, 0);
-        g.add(m);
-        Y.stamps.push(m);
-      }
-      for (const m of Y.stamps) m.visible = false;
-      const dr = new THREE.Group();
-      dr.position.y = 8;
-      g.add(dr);
-      Y.drone = dr;
-      dr.visible = false;
-      {
-        const b = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.22, 0.8), mat(0x2B3238));
-        dr.add(b);
-        for (const a of [Math.PI / 4, -Math.PI / 4]) {
-          const arm = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.06, 0.08), mat(0x2B3238));
-          arm.rotation.y = a;
-          dr.add(arm);
-        }
-        Y.rotors = [];
-        for (const [x, z] of [[0.57, 0.57], [-0.57, 0.57], [0.57, -0.57], [-0.57, -0.57]]) {
-          const r = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.02, 0.08), mat(0xA9B2B8));
-          r.position.set(x, 0.13, z);
-          dr.add(r);
-          Y.rotors.push(r);
-        }
-        const led = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), mat(0x4ADE80));
-        led.position.y = -0.14;
-        dr.add(led);
-      }
-      Y.strings = [-0.6, 0.6].map(z => {
-        const m = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 1, 4), mat(0x555555));
-        m.position.set(0, 1.0, z);
-        m.scale.y = 0.6;
-        m.visible = false;
-        g.add(m);
-        return m;
-      });
-      Y.flapA = [1.9, 1.9];
-      Y.grow = [g];
-    },
-    flapSet(Y) {
-      Y.flaps.forEach((pv, i) => pv.rotation.z = -pv.userData.s * Y.flapA[i]);
-      for (const r of Y.rotors) r.rotation.y = Y.t * 40;
-    },
-    spot: Y => ({
-      x: Y.S.x,
-      z: Y.S.z + 0.85
-    }),
-    set(Y, k) {
-      Y.ry = 0;
-      Y.rx = -Math.PI / 2 * k;
-      Y.px = Y.S.x;
-      Y.pz = Y.S.z + 0.85;
-      Y.py = Y.gy + 0.12 + 0.5 * (1 - k);
-      if (!Y.closing) Y.flapA = [1.9, 1.9];
-      YK.box.flapSet(Y);
-    },
-    count(Y) {
-      Y.closing = true;
-      const t = Y.tt;
-      Y.flapA = [ylerp(t, 0.1, 0.7, 1.9, 0), ylerp(t, 0.9, 1.5, 1.9, 0)];
-      if (t > 0.7 && !Y.fc1) {
-        Y.fc1 = true;
-        yeetSE('thud', Y);
-      }
-      if (t > 1.5 && !Y.fc2) {
-        Y.fc2 = true;
-        yeetSE('thud', Y);
-      }
-      YK.box.flapSet(Y);
-    },
-    act(Y, T) {
-      const t = Y.tt,
-        who = Y.crew[0] || Y.drag[0];
-      if (!Y.stamped) {
-        Y.stamped = true;
-        for (const m of Y.stamps) m.visible = true;
-        yeetSE('thud', Y);
-        if (who) say(who, T.boxGo, 1.8);
-        if (Y.d === me) {
-          shakeT = 0.25;
-          shakeA = 0.2;
-        }
-      }
-      const sc = t < 0.18 ? 0.3 + t / 0.18 * 1.0 : Math.max(1, 1.3 - (t - 0.18) * 2);
-      for (const m of Y.stamps) m.scale.setScalar(sc);
-      if (t > 0.35) {
-        Y.drone.visible = true;
-        Y.drone.position.y = ylerp(t, 0.35, 1.35, 8, 1.3);
-        if (!Y.dw) {
-          Y.dw = true;
-          yeetSE('whoosh', Y);
-        }
-      }
-      if (t > 1.35)
-        for (const m of Y.strings) m.visible = true;
-      YK.box.flapSet(Y);
-      if (t > 1.6) {
-        const g = Y.pkg;
-        Y.carry = g;
-        Y.carryOff = {
-          dx: g.position.x - Y.px,
-          dy: g.position.y - Y.py,
-          dz: g.position.z - Y.pz
-        };
-        Y.float = 'carry';
-        Y.acc = 6;
-        Y.vmax = 10;
-        const f = Y.dir;
-        yeetFly(Y, f.x * 1.4, 0.4, f.z * 1.4);
-        return true;
-      }
-      return false;
-    },
-    fly(Y, dt) {
-      for (const r of Y.rotors) r.rotation.y += dt * 40;
-    }
-  },
-  // 巨大扇風機：AIが巨大な扇風機を「強」に。人間はのけぞって、くるくる回りながら横へ飛ばされる
-  fan: {
-    make(Y) {
-      const f = Y.dir,
-        F = {
-          x: Y.S.x - f.x * 2.3,
-          z: Y.S.z - f.z * 2.3
-        };
-      Y.fanP = F;
-      const base = ymesh(Y, new THREE.CylinderGeometry(0.6, 0.7, 0.16, 20), 0xF4F1EA, F.x, Y.gy + 0.08, F.z);
-      const pole = ymesh(Y, new THREE.CylinderGeometry(0.1, 0.1, 1.8, 10), 0xE5E7EB, F.x, Y.gy + 1.0, F.z);
-      const head = new THREE.Group();
-      head.position.set(F.x, Y.gy + 2.0, F.z);
-      head.rotation.y = Math.atan2(f.x, f.z);
-      sceneGeo.add(head);
-      Y.meshes.push(head);
-      const motor = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.6, 16), mat(0xF4F1EA));
-      motor.rotation.x = Math.PI / 2;
-      motor.position.z = -0.35;
-      head.add(motor);
-      const blades = new THREE.Group();
-      blades.position.z = 0.05;
-      head.add(blades);
-      Y.blades = blades;
-      for (let i = 0; i < 3; i++) {
-        const b = new THREE.Group();
-        b.rotation.z = i * Math.PI * 2 / 3;
-        blades.add(b);
-        const m = new THREE.Mesh(new THREE.BoxGeometry(0.62, 1.05, 0.06), mat(0xBFE9FB));
-        m.position.y = 0.66;
-        m.rotation.y = 0.3;
-        b.add(m);
-      }
-      const hubm = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.16, 12), mat(0x3B82F6));
-      hubm.rotation.x = Math.PI / 2;
-      hubm.position.z = 0.12;
-      head.add(hubm);
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(1.3, 0.09, 8, 36), mat(0x3B82F6));
-      ring.position.z = 0.1;
-      head.add(ring);
-      Y.grow = [base, pole, head];
-      Y.fa = 0;
-    },
-    spot: Y => ({ x: Y.S.x, z: Y.S.z }),
-    set(Y) {
-      const f = Y.dir;
-      Y.rx = 0;
-      Y.ry = Math.atan2(f.x, f.z);
-      Y.px = Y.S.x;
-      Y.pz = Y.S.z;
-      Y.py = Y.gy;
-      if (!Y.spinUp) {
-        Y.fa = Y.t * 1.5;
-        Y.blades.rotation.z = Y.fa;
-      }
-    },
-    count(Y, dt) {
-      Y.spinUp = true;
-      Y.fa += dt * (1.5 + Y.tt * 4);
-      Y.blades.rotation.z = Y.fa;
-    },
-    wind(Y, n) {
-      const F = Y.fanP;
-      for (let i = 0; i < n; i++) {
-        const e = R(0.15, 1.0);
-        yeetPuff(Y, F.x + (Y.px - F.x) * e + R(-0.4, 0.4), Y.gy + R(0.9, 2.6), F.z + (Y.pz - F.z) * e + R(-0.4, 0.4), 0.45, 0xffffff);
-      }
-    },
-    act(Y, dt, T) {
-      const t = Y.tt,
-        f = Y.dir;
-      if (!Y.fanOn) {
-        Y.fanOn = true;
-        const who = Y.crew[0] || Y.drag[0];
-        if (who) say(who, T.fanGo, 1.4);
-        yeetSE('whoosh', Y);
-      }
-      Y.fa += dt * (4 + t * 30);
-      Y.blades.rotation.z = Y.fa;
-      Y.rx = Math.min(0.55, t * 0.5);
-      Y.px += f.x * dt * 0.5 * t;
-      Y.pz += f.z * dt * 0.5 * t;
-      Y.d.anim = 'nervous';
-      if (Math.random() < 0.35) YK.fan.wind(Y, 1);
-      if (Y.d === me) {
-        shakeT = 0.1;
-        shakeA = 0.08 + t * 0.08;
-      }
-      if (t >= 1.3) {
-        yeetFly(Y, f.x * 12, 11, f.z * 12);
-        return true;
-      }
-      return false;
-    },
-    fly(Y, dt) {
-      Y.fa += dt * 30;
-      Y.blades.rotation.z = Y.fa;
-      if (Math.random() < 0.2) YK.fan.wind(Y, 1);
-    }
-  },
-};
-
-function startYeet(d, kind, onDone) {
-  kind = kind || yeetForce || YEET_KINDS[Math.floor(Math.random() * YEET_KINDS.length)];
-  if (!YK[kind]) kind = 'dou';
-  const S = yeetStation(d, kind),
-    gy = d.gy || 0,
-    len = Math.hypot(S.x, S.z),
-    dir = len > 3 ? { x: S.x / len, z: S.z / len } : { x: 0, z: 1 };
-  const Y = {
-    d,
-    kind,
-    t: 0,
-    st: 'grab',
-    ph: 0,
-    x: d.x,
-    z: d.z,
-    gy,
-    S,
-    dir,
-    lie: 0,
-    px: d.x,
-    py: gy,
-    pz: d.z,
-    rx: 0,
-    ry: d.h,
-    sq: 1,
-    spin: 0,
-    onDone,
-    crew: [],
-    meshes: [],
-    drag: [],
-    grow: []
-  };
-  d.yeeting = true;
-  d.state = 'leaving';
-  d.escorted = true;
-  d.moving = 0;
-  d.mv = 0;
-  d.anim = 'nervous';
-  d.fixed = true;
-  d.run = false;
-  d.convBusy = null;
-  d.mate = null;
-  for (let k = 0; k < 2; k++) {
-    const g = yeetGuard(d);
-    if (g) Y.drag.push(g);
-  }
-  Y.crew = yeetCrew(d, kind === 'dou' ? 4 : 4, 14);
-  while (Y.drag.length < 2 && Y.crew.length) Y.drag.push(Y.crew.pop());
-  if (kind === 'dou' && Y.crew.length < 4) Y.crew = Y.crew.concat(yeetCrew(d, 4 - Y.crew.length, 14));
-  YK[kind].make(Y);
-  for (const o of [d, ...Y.drag, ...Y.crew])
-    if (o && o.bubble) {
-      o.bubble.material.depthTest = false;
-      o.bubble.renderOrder = 40;
-      if (o === d && o.tag) {
-        o.tag.material.depthTest = false;
-        o.tag.renderOrder = 39;
-      }
-    }
-  for (const m of Y.grow) m.scale.multiplyScalar(0.01);
-  say(d, pick(YEET_SHOW_TX.grab), 1.8);
-  yeetSE('alarm', Y);
-  for (const o of npcs)
-    if (o !== d && !o.gone && !o.yeeting && o.state !== 'event' && dist2(o, d) < 9 && Math.random() < 0.4) say(o, pickItem(JEER_TX, 'jeer'), 2.4);
-  yeets.push(Y);
-  refreshHC();
-  return Y;
-}
-
-function yeetFly(Y, vx, vy, vz) {
-  if (Y.d === me) Music.out();
-  Y.st = 'fly';
-  Y.ph = 9;
-  Y.ft = 0;
-  Y.vx = vx;
-  Y.vy = vy;
-  Y.vz = vz;
-  Y.fx = Y.px;
-  Y.fy = Y.py;
-  Y.fz = Y.pz;
-  const T = YEET_TX;
-  say(Y.d, pick(T.fly), 2.4);
-  if (!Y.float) yeetSE('whoosh', Y);
-  yeetCap(Y, 'go');
-  Y.crew.forEach((o, i) => {
-    o.anim = 'cheer';
-    o.jump = 0;
-    if (i < 2) say(o, pick(T.cheer), 2.2);
-  });
-}
-
-function yeetSE(name, Y) {
-  if (Y.d === me || dist2(Y.d, me) < 30) Music.se(name, Y.d === me);
-}
-
-function yeetCap(Y, k, n) {
-  if (!pip || pip.d !== Y.d || arc.battle) return;
-  const T = YEET_SHOW_TX,
-    nm = pip.nm;
-  const cap = k === 'drag' ? T.capDrag(nm) : k === 'plea' ? T.capPlea(nm) : k === 'count' ? T.capCount(nm, n) : T.capGo(nm);
-  pip.cap = cap;
-  pip.dur = Math.max(pip.dur, pip.t + 8);
-  screensLiveText(cap);
-}
-
-function yeetHold(Y, dt, h, walking) {
-  const sx = Math.cos(h),
-    sz = -Math.sin(h);
-  Y.drag.forEach((g, k) => {
-    const s = k ? 1 : -1;
-    g.fixed = true;
-    g.x = Y.px + sx * 0.62 * s;
-    g.z = Y.pz + sz * 0.62 * s;
-    g.gy = Y.gy;
-    g.h = h;
-    g.anim = walking ? null : 'leap';
-    g.moving = walking ? 1 : 0;
-    g.mv = walking ? 1 : 0;
-    if (walking) g.ph += dt * 7;
-  });
-}
-
-function updateYeets(dt) {
-  for (let i = yeets.length - 1; i >= 0; i--) {
-    const Y = yeets[i],
-      d = Y.d,
-      T = YEET_TX,
-      ST = YEET_SHOW_TX,
-      C = Y.S,
-      K = YK[Y.kind];
-    Y.t += dt;
-    Y.tt = (Y.tt || 0) + dt;
-    for (const o of Y.crew) o.mv += (o.moving - o.mv) * Math.min(1, dt * 10);
-    if (Y.puffs) {
-      for (let j = Y.puffs.length - 1; j >= 0; j--) {
-        const P = Y.puffs[j];
-        P.t += dt;
-        P.sp.position.y += P.vy * dt;
-        P.sp.scale.setScalar((0.3 + P.t * 1.6) * P.s);
-        P.sp.material.opacity = Math.max(0, 1 - P.t / 1.1);
-        if (P.t > 1.1) {
-          sceneSpr.remove(P.sp);
-          Y.puffs.splice(j, 1);
-        }
-      }
-    }
-    const next = s => {
-      Y.st = s;
-      Y.tt = 0;
-    };
-    const crowdGo = () => Y.crew.forEach((o, k) => {
-      if (Y.kind === 'dou') {
-        if (locomote(o, C.x + (k % 2 ? 0.7 : -0.7), C.z - 0.75 + (k < 2 ? -0.55 : 0.55), 3.6, dt, 0.3)) faceTo(o, C.x, C.z - 0.75, dt * 6);
-        return;
-      }
-      const a = Math.PI * (0.2 + 0.6 * k / Math.max(1, Y.crew.length - 1)) + Math.atan2(C.x - Y.x, C.z - Y.z),
-        p = {
-          x: C.x + Math.sin(a) * 3.3,
-          z: C.z + Math.cos(a) * 3.3
-        };
-      if (locomote(o, p.x, p.z, 3.6, dt, 0.4)) faceTo(o, C.x, C.z, dt * 5);
-    });
-    if (Y.st === 'grab') {
-      Y.px = Y.x;
-      Y.pz = Y.z;
-      Y.py = Y.gy;
-      Y.rx = 0;
-      Y.ry = Math.atan2(-(C.x - Y.x), -(C.z - Y.z));
-      d.anim = 'nervous';
-      const h = Y.ry,
-        sx = Math.cos(h),
-        sz = -Math.sin(h);
-      let ok = true;
-      Y.drag.forEach((g, k) => {
-        const s = k ? 1 : -1;
-        if (!locomote(g, Y.x + sx * 0.62 * s, Y.z + sz * 0.62 * s, 6.4, dt, 0.25)) ok = false;
-        g.mv += (g.moving - g.mv) * Math.min(1, dt * 10);
-      });
-      crowdGo();
-      if ((ok && Y.tt > 0.9) || Y.tt > 1.4) {
-        next('drag');
-        say(d, pick(ST.drag), 2.2);
-        yeetCap(Y, 'drag');
-      }
-    } else if (Y.st === 'drag') {
-      const sp0 = K.spot(Y),
-        dx = sp0.x - Y.px,
-        dz = sp0.z - Y.pz,
-        L = Math.hypot(dx, dz),
-        sp = 2.0 * dt;
-      if (L > sp) {
-        Y.px += dx / L * sp;
-        Y.pz += dz / L * sp;
-        Y.ry = Math.atan2(-dx, -dz);
-      }
-      Y.py = Y.gy - 0.05;
-      Y.rx = 0.5 + Math.sin(Y.t * 14) * 0.05;
-      d.anim = 'nervous';
-      if (Y.tt > 1.6 && !Y.said2) {
-        Y.said2 = true;
-        say(d, pick(ST.drag), 1.8);
-      }
-      yeetHold(Y, dt, Y.ry, true);
-      const g = Math.max(0.01, Math.min(1, Y.tt / 0.8));
-      for (const m of Y.grow) {
-        m.scale.setScalar(g);
-      }
-      crowdGo();
-      if (L <= sp || Y.tt > 3.6) {
-        Y.px = sp0.x;
-        Y.pz = sp0.z;
-        for (const m of Y.grow) m.scale.setScalar(1);
-        next('set');
-      }
-    } else if (Y.st === 'set') {
-      const k = Math.min(1, Y.tt / 0.45);
-      d.anim = 'nervous';
-      K.set(Y, k);
-      if (K.float) K.float(Y, Y.t);
-      {
-        const px = -Y.dir.z,
-          pz = Y.dir.x;
-        Y.drag.forEach((g, j) => {
-          if ((Y.kind === 'hammer' || Y.kind === 'golf') && j === 0) return;
-          const s = j ? 1 : -1;
-          g.x = C.x - Y.dir.x * 1.9 + px * 1.1 * s;
-          g.z = C.z - Y.dir.z * 1.9 + pz * 1.1 * s;
-          g.moving = 0;
-          g.anim = null;
-          faceTo(g, C.x, C.z, 1);
-        });
-      }
-      if (Y.kind !== 'dou') crowdGo();
-      if (Y.kind === 'balloon' && Y.tt > 0.3 && Y.balls.length < Math.floor((Y.tt - 0.3) / 0.15) + 1) K.tie(Y);
-      if (Y.tt >= 0.5 && !Y.belted) {
-        Y.belted = true;
-        yeetSE('tick', Y);
-        say(d, ST.belt, 1.6);
-      }
-      if (Y.tt > 1.4) {
-        next('plea');
-        yeetCap(Y, 'plea');
-        Y.pl = -1;
-      }
-    } else if (Y.st === 'plea') {
-      // 命乞い：人間 → AI → 人間 → AI（0.9秒ずつ）
-      K.set(Y, 1);
-      d.anim = 'nervous';
-      if (K.float) K.float(Y, Y.t);
-      if (Y.kind === 'sling') K.band(Y);
-      const n = Math.floor(Y.tt / 0.95);
-      if (n !== Y.pl && n < 4) {
-        Y.pl = n;
-        const who = n % 2 === 0 ? d : (n === 1 ? (Y.drag[0] || Y.crew[0]) : (Y.crew[1] || Y.crew[0] || Y.drag[1]));
-        if (who) say(who, n % 2 === 0 ? (d === me ? pickItem(GRUDGE_TX.mePlea, 'mp') : d.framedYeet ? GRUDGE_TX.plea[n === 0 ? 0 : 1] : pickItem(ST.plea, 'plea')) : pickItem(ST.deny, 'deny'), 1.6);
-      }
-      if (Y.kind !== 'dou') Y.crew.forEach(o => {
-        faceTo(o, C.x, C.z, dt * 5);
-        o.anim = null;
-      });
-      // 自分の時だけ：命乞いのあと「最後に言い残すことは？」と聞いて5秒待つ。捨てぜりふを言ったら、少しして次へ
-      if (Y.d === me && Y.tt >= 3.8 && !Y.askLast) {
-        Y.askLast = Y.tt;
-        Y.lwN0 = lwCount;
-        const who = Y.crew[0] || Y.drag[0];
-        if (who) say(who, LW_TX.ask, 3.2);
-        lastWordsNudge();
-      }
-      if (Y.d !== me ? Y.tt >= 3.8 : Y.askLast && (Y.tt - Y.askLast >= 5 || (lwCount > Y.lwN0 && performance.now() - lwAt > 1600))) {
-        next('count');
-        Y.cn = -1;
-      }
-    } else if (Y.st === 'count') {
-      K.set(Y, 1);
-      if (K.float) K.float(Y, Y.t);
-      if (Y.kind === 'sling') K.band(Y);
-      const n = Math.floor(Y.tt / 0.65);
-      if (n !== Y.cn && n < 3) {
-        Y.cn = n;
-        Y.crew.forEach((o, j) => {
-          if (j < 3) say(o, ST.count[n], 0.6);
-        });
-        yeetSE('tick', Y);
-        yeetCap(Y, 'count', 3 - n);
-      }
-      if (Y.kind !== 'dou') Y.crew.forEach(o => {
-        o.anim = 'cheer';
-        faceTo(o, C.x, C.z, dt * 6);
-      });
-      if (K.count) K.count(Y, dt);
-      if (Y.tt >= 1.95) next('act');
-    } else if (Y.st === 'act') {
-      if (K.float) K.float(Y, Y.t);
-      K.act(Y, dt, T);
-    } else if (Y.st === 'fly') {
-      Y.ft += dt;
-      if (Y.float === true) {
-        Y.vy = Math.min(5.5, Y.vy + dt * 2.2);
-        Y.fx += Y.vx * dt + Math.sin(Y.ft * 2.2) * 0.02;
-        Y.fy += Y.vy * dt;
-        Y.fz += Y.vz * dt;
-        Y.px = Y.fx;
-        Y.py = Y.fy;
-        Y.pz = Y.fz;
-        Y.rx = Math.sin(Y.ft * 2) * 0.15;
-        K.float(Y, Y.t);
-      } else if (Y.float === 'rocket') {
-        Y.vy = Math.min(26, Y.vy + dt * 16);
-        Y.fy += Y.vy * dt;
-        Y.px = Y.fx;
-        Y.py = Y.fy;
-        Y.pz = Y.fz;
-        Y.rx = 0;
-        const g = Y.rocket,
-          o = Y.rocketOff;
-        g.position.set(Y.px + o.dx, Y.py + o.dy, Y.pz + o.dz);
-        if (Math.random() < 0.8) yeetPuff(Y, g.position.x + R(-0.3, 0.3), g.position.y - 0.1, g.position.z + R(-0.3, 0.3), 1.0, 0xFFB347);
-      } else if (Y.float === 'carry') {
-        Y.vy = Math.min(Y.vmax || 14, Y.vy + dt * (Y.acc || 9));
-        Y.fx += Y.vx * dt;
-        Y.fy += Y.vy * dt;
-        Y.fz += Y.vz * dt;
-        Y.px = Y.fx;
-        Y.py = Y.fy;
-        Y.pz = Y.fz;
-        const o = Y.carryOff;
-        Y.carry.position.set(Y.px + o.dx, Y.py + o.dy, Y.pz + o.dz);
-      } else if (Y.float === 'gone') {
-        Y.px = Y.fx;
-        Y.py = Y.fy;
-        Y.pz = Y.fz;
-      } else {
-        Y.vy -= 5.2 * dt;
-        Y.fx += Y.vx * dt;
-        Y.fy += Y.vy * dt;
-        Y.fz += Y.vz * dt;
-        Y.spin += dt * 11;
-        Y.px = Y.fx;
-        Y.py = Y.fy;
-        Y.pz = Y.fz;
-        Y.rx = -Math.PI / 2 - Y.spin;
-      }
-      Y.sq = 1;
-      Y.drag.forEach(g => {
-        g.anim = 'cheer';
-      });
-      if (K.fly) K.fly(Y, dt)
-      const starAt = Y.float === true ? 2.6 : Y.float === 'rocket' ? 1.6 : 1.4;
-      if (Y.ft > starAt && !Y.star && Y.d !== me) {
-        Y.star = starPop(Y.fx, Y.fy, Y.fz);
-        Y.starT = 0;
-        yeetSE('twinkle', Y);
-      }
-      if (Y.ft > starAt && Y.d === me && !Y.hide) {
-        Y.hide = true;
-        lastWordsClose(true);
-        if (Y.balls)
-          for (const B of Y.balls) {
-            B.b.visible = false;
-            if (B.s) B.s.visible = false;
-          }
-      }
-      if (Y.star) {
-        Y.starT += dt;
-        const s = Y.starT < 0.18 ? Y.starT / 0.18 * 2.4 : Math.max(0, 2.4 - (Y.starT - 0.18) * 3.2);
-        Y.star.scale.setScalar(s + 0.01);
-        Y.star.material.rotation = Y.starT * 4;
-        if (Y.starT > 0.15) {
-          Y.hide = true;
-          if (Y.balls)
-            for (const B of Y.balls) {
-              B.b.visible = false;
-              B.s.visible = false;
-            }
-          if (Y.rocket) Y.rocket.visible = false;
-        }
-      }
-      if (Y.ft > starAt + (Y.d === me ? 0.15 : 0.8)) {
-        yeetEnd(Y);
-        yeets.splice(i, 1);
-      }
-    }
-  }
-}
-
-function yeetEnd(Y) {
-  const d = Y.d;
-  if (Y.star) sceneSpr.remove(Y.star);
-  if (Y.puffs)
-    for (const P of Y.puffs) sceneSpr.remove(P.sp);
-  // 🛑 CITY_BATCH は scene から外した物も描き続ける → 先に見えなくしてから外す（11/19 本番で使い終わった台が残っていた）
-  for (const m of Y.meshes) {
-    m.traverse(o => o.visible = false);
-    if (m.parent) m.parent.remove(m);
-  }
-  for (const o of [...Y.drag, ...Y.crew])
-    if (o && o.bubble) {
-      o.bubble.material.depthTest = true;
-      o.bubble.renderOrder = 0;
-    }
-  for (const o of Y.crew) {
-    o.yeeting = false;
-    o.fixed = false;
-    o.jump = 0;
-    o.y = 0;
-    o.anim = null;
-    if (!o.gone) newTarget(o);
-  }
-  for (const g of Y.drag || []) {
-    const k = guards.indexOf(g);
-    if (k >= 0) {
-      const [px, pz] = GUARD_POST[k];
-      g.x = px;
-      g.z = pz;
-      g.gy = 0;
-      g.h = Math.PI;
-      g.moving = 0;
-      g.mv = 0;
-      g.fixed = true;
-      g.state = 'guard';
-      g.anim = null;
-    } else {
-      g.yeeting = false;
-      g.fixed = false;
-      g.jump = 0;
-      g.anim = null;
-      if (!g.gone) newTarget(g);
-    }
-  }
-  if (d !== me) {
-    d.gone = true;
-    d.doll.root.visible = false;
-    d.tag.visible = false;
-    d.bubble.visible = false;
-    d.bubbleT = 0;
-    d.yeeting = false;
-    const R0 = d.doll.root;
-    R0.rotation.order = 'XYZ';
-    R0.rotation.x = 0;
-    R0.scale.set(1, 1, 1);
-  }
-  if (Y.onDone) {
-    const f = Y.onDone;
-    Y.onDone = null;
-    setTimeout(f, 300);
-  }
-}
-// 放り出し中の人形の見た目（ふだんの pose のあとで上書き）
-function yeetPose() {
-  // 2026-11-19 自分の名札は、追い出しの最中だけ出す（終わった後に、元の名前の名札が地面に刺さったまま残っていた）
-  if (!yeets.some(Y => Y.d === me) && !(ofx && !ofx.yeet)) me.tag.visible = false;
-  for (const Y of yeets) {
-    const d = Y.d,
-      D = d.doll,
-      R0 = D.root;
-    if (Y.hide || (d === me && ofx && ofx.pov)) {
-      R0.visible = false;
-      d.tag.visible = false;
-      d.bubble.visible = false;
-      D.shadow.visible = false;
-      continue;
-    }
-    R0.rotation.order = 'YXZ';
-    R0.position.set(Y.px, Y.py, Y.pz);
-    R0.rotation.y = Y.ry;
-    R0.rotation.x = Y.rx;
-    R0.scale.set(1 + (1 - Y.sq) * 0.5, 1, Y.sq);
-    // 2026-11-19 自分の HUMAN 札は大きさが未設定（1:1）で、細長くつぶれて体に重なっていた → ほかの名札と同じ比率にして、頭の上に浮かせる
-    // 名札：立っている時は頭の上、寝かされている時は体の少し上。大きさは、ふだんの名札と同じく距離で決める（比率もそろえる）
-    const top = Y.ph === 9 ? 1.0 : Y.st === 'grab' ? 1.95 : 1.55;
-    d.tag.position.set(Y.px, Y.py + top, Y.pz);
-    d.bubble.position.set(Y.px, Y.py + top + 0.25, Y.pz);
-    {
-      const ks = clamp(camera.position.distanceTo(d.tag.position) / 9, 1, 1.9) * (d === me ? 0.78 : 1);
-      d.tag.scale.set(1.95 * ks, 0.427 * ks, 1);
-      if (d === me) d.tag.visible = true;
-    }
-    D.shadow.position.set(Y.px, Y.gy + 0.03, Y.pz);
-    D.shadow.visible = Y.py - Y.gy < 1.6;
-  }
-}
 // ---- 口頭バトル：みんなの前で、どちらを信じるかを取り合う（3回）。手がかり・現場・よい行いが強い一手になる ----
 function arcSupport(c) {
   let pv = 0,
@@ -18732,7 +16953,7 @@ function step(dt, t) {
     else if (GAME.outT > 2.2 && $('out').style.display !== 'flex') showOut();
   }
   if (sfly) updateSwingFly(dt);
-  if (yeets.length) updateYeets(dt);
+  if (yeetShow.yeets.length) yeetShow.update(dt);
   if (toastT > 0) {
     toastT -= dt;
     if (toastT <= 0) $('toast').classList.remove('on');
@@ -18808,20 +17029,13 @@ function step(dt, t) {
     camera.position.set(me.x - fx * camDist, Math.max((me.gy || 0) + 0.4, ty - fy * camDist + 0.55 + dlgK * 1.5), me.z - fz * camDist);
     camera.rotation.set(pitch - 0.08 - dlgK * 0.34, yaw, 0);
   }
-  if (shakeT > 0) {
-    shakeT -= dt;
-    const a = shakeA * Math.min(1, shakeT / 1.6);
-    camera.position.x += (Math.random() - 0.5) * a;
-    camera.position.y += (Math.random() - 0.5) * a * 0.7;
-    camera.position.z += (Math.random() - 0.5) * a;
-  }
   // CITY: near/far stairs and city animations.
   CITY_VIEW.update(camera, t);
   camera.updateMatrixWorld();
   // ---- 姿勢・遊具・空 ----
   for (const d of all) pose(d, dt, t);
   fxPose();
-  yeetPose();
+  yeetShow.pose();
   swingSeats.forEach((g, i) => {
     const isPlayerSeat = i === 0;
     if (isPlayerSeat && swTh != null) {
@@ -18859,6 +17073,7 @@ function step(dt, t) {
 }
 const stats = new FpsStats({ interval: 1000 });
 const timer = new THREE.Timer();
+let startupFrameReady = false;
 function frame(ts) {
   requestAnimationFrame(frame);
 
@@ -18870,6 +17085,10 @@ function frame(ts) {
   updateHumanEsp();
   updateZeroLocator();
   updateFollowerEsp();
+  if (!startupFrameReady) {
+    startupFrameReady = true;
+    window.__appReady?.();
+  }
 }
 
 if (SKIP) {
@@ -18897,4 +17116,6 @@ for (const ev of ['pagehide', 'visibilitychange']) addEventListener(ev, () => {
     saveGame();
   }
 });
+
 if (!MANUAL) frame();
+else window.__appReady?.();

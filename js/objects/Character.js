@@ -57,5 +57,9 @@ export class Player extends Character {
   constructor(name, fam, x, z) {
     super(name, fam, x, z);
     this.animT = 0;
+
+    this.isPlayer = true;
+    this.h = 0;
+    this.state = 'player';
   }
 }

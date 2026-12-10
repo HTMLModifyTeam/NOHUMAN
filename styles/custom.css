@@ -273,8 +273,137 @@
   color: #fff;
 }
 
+#startupScreen {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: grid;
+  place-items: center;
+  padding: 22px;
+  box-sizing: border-box;
+  color: #f4f7f8;
+  background:
+    radial-gradient(ellipse at 50% 42%, rgba(48, 77, 83, 0.38), transparent 48%),
+    #101719;
+  font-family: var(--mono);
+  text-align: center;
+  transition: opacity 320ms ease, visibility 320ms ease;
+}
+
+#startupScreen.isReady {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.startupCard {
+  width: min(440px, 100%);
+}
+
+.startupMark {
+  width: 42px;
+  height: 42px;
+  margin: 0 auto 30px;
+  border: 1px solid rgba(142, 214, 224, 0.4);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+
+.startupMark i {
+  width: 18px;
+  height: 18px;
+  border: 2px solid rgba(142, 214, 224, 0.25);
+  border-top-color: var(--cyan);
+  border-radius: 50%;
+  animation: startupSpin 850ms linear infinite;
+}
+
+.startupEyebrow {
+  margin: 0 0 12px;
+  color: var(--cyan);
+  font-size: 10px;
+  letter-spacing: 0.17em;
+}
+
+#startupTitle {
+  margin: 0;
+  font: 900 clamp(21px, 5vw, 30px)/1.1 "Arial Black", "Segoe UI", sans-serif;
+  letter-spacing: 0.04em;
+}
+
+#startupMessage {
+  min-height: 1.4em;
+  margin: 13px 0 24px;
+  color: #b7c4c7;
+  font-size: 12px;
+}
+
+.startupTrack {
+  height: 3px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.startupTrack i {
+  display: block;
+  width: 38%;
+  height: 100%;
+  background: var(--cyan);
+  animation: startupLoad 1.5s ease-in-out infinite;
+}
+
+#startupError {
+  margin-top: 24px;
+}
+
+#startupError[hidden] {
+  display: none;
+}
+
+#startupErrorMessage {
+  margin: 0 0 18px;
+  color: #ff9f91;
+  font-size: 12px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+#startupRetry {
+  min-width: 132px;
+  padding: 11px 18px;
+  border: 1px solid var(--cyan);
+  background: transparent;
+  color: #f4f7f8;
+  font: 700 12px var(--mono);
+  letter-spacing: 0.12em;
+}
+
+#startupRetry:hover {
+  background: rgba(142, 214, 224, 0.14);
+}
+
+#startupScreen.hasError .startupMark,
+#startupScreen.hasError .startupTrack {
+  display: none;
+}
+
+@keyframes startupSpin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes startupLoad {
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(290%); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   #extraMenu .extraTab {
     transition: none;
+  }
+
+  .startupMark i,
+  .startupTrack i {
+    animation-duration: 3s;
   }
 }

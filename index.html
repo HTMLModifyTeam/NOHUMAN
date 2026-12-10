@@ -12,6 +12,19 @@
   </head>
 
   <body>
+    <div id="startupScreen" role="status" aria-live="polite" aria-atomic="true">
+      <div class="startupCard">
+        <div class="startupMark" aria-hidden="true"><i></i></div>
+        <p class="startupEyebrow">NO HUMANS ALLOWED / SYSTEM BOOT</p>
+        <h1 id="startupTitle">WAKING THE PARK</h1>
+        <p id="startupMessage">Loading world data…</p>
+        <div class="startupTrack" aria-hidden="true"><i></i></div>
+        <div id="startupError" hidden>
+          <p id="startupErrorMessage"></p>
+          <button type="button" id="startupRetry">RETRY</button>
+        </div>
+      </div>
+    </div>
     <div id="gate">
       <div class="card" id="gateCard">
         <div id="step1">
@@ -246,7 +259,7 @@
         <button class="go" id="again" data-t="again"></button>
       </div>
     </div>
-
-    <script type="module" src="main.js"> </script>
+    <script src="./js/loading-screen.js"></script>
+    <script type="module" src="main.js"></script>
   </body>
 </html>

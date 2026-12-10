@@ -486,6 +486,7 @@ export const BAIT_SCRIPTS = [
     fail: ["…You're calm.", 'Just kidding.']
   }, {
     q: '(whispering) Know the password between humans? If I say "Mountain," you say…?',
+    take: /river/i,
     ai: "I don't know any password.",
     hu: ['River!', 'Um… sea?'],
     gotcha: ['"River" is a human thing. Gotcha.', 'Heh, you played along.'],

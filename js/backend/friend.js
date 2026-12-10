@@ -18,13 +18,10 @@ export default class Friend {
   static PROTECT_SUSPICION = 70;
   static PROTECT_WARN_SECONDS = 90;
 
-  constructor(o) {
+  constructor(MANUAL) {
     this.run = Friend.freshRun();
     this.isCandidateForMemory = this.isCandidateForMemory.bind(this);
-
-    Object.assign(this, {
-      MANUAL: null,
-    }, o);
+    this.MANUAL = MANUAL;
   }
 
   static freshRun() {
