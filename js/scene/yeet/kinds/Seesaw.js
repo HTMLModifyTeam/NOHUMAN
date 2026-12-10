@@ -1,6 +1,8 @@
-import { locomote } from '../../../../main.js';
-import YeetKind from '../YeetKind.js';
 import * as THREE from 'three';
+import { locomote } from '../../../../main.js';
+import { ymesh } from '../../../utils/GeoUtils.js';
+import YeetKind from '../YeetKind.js';
+import { faceTo } from '../../../utils/utils.js';
 
 export default class Seesaw extends YeetKind {
   make(Y) {

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { camera, CITY, guards, isOpenAtLevel, locomote, me, Music, npcs, ofx, refreshHC, say, sceneSpr, starPop } from '../../../main.js';
+import { camera, CITY, guards, isOpenAtLevel, locomote, me, Music, npcs, ofx, refreshHC, say, sceneSpr, starPop, newTarget } from '../../../main.js';
+import { GUARD_POST } from '../../data/data.js';
 import { GRUDGE_TX } from '../../data/GRUDGE.js';
 import { JEER_TX, YEET_KINDS, YEET_SHOW_TX, YEET_TX } from '../../data/YEET.js';
 import { textTex } from '../../utils/CanvasUtils.js';

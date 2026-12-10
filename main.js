@@ -10,7 +10,7 @@ import { CAST, EXTRA_ROSTER, FAM, NUMS, SUFS, WORDS } from './js/data/AI.js';
 import { ARC_TX, arc } from './js/data/ARC.js';
 import { BC_TX } from './js/data/BROADCAST.js';
 import { CHESS_HELP, CHESS_PUZ, PIECE_TX } from './js/data/CHESS.js';
-import { ARROWSET, FONT, HUMAN_ACTS, LBL_Y, Q_SCORE, SEASONS } from './js/data/data.js';
+import { ARROWSET, FONT, HUMAN_ACTS, LBL_Y, Q_SCORE, SEASONS, GUARD_POST } from './js/data/data.js';
 import { GAME } from './js/data/GAME.js';
 import { HUNT } from './js/data/HUNT.js';
 import { REACT } from './js/data/REACT.js';
@@ -1014,7 +1014,7 @@ export function locomote(d, tx, tz, speed, dt, stopR = .25) {
 // CITY: preserve legacy park activity spots, but use small safe generated destinations.
 let gateGather = true;
 
-function newTarget(d) {
+export function newTarget(d) {
   const r = rnd();
   d.mate = null;
   d.faceP = null;
@@ -12847,7 +12847,6 @@ const ESCORT_TX = {
   boss: ["Let go! The plan isn't over…", 'Hmph… so many AIs siding with humans.'],
   ally: ['W-wait, I was only fooled…', 'I was just following orders…']
 };
-const GUARD_POST = [[-2.1, 15.3], [2.1, 15.3]];
 const ESC_EXIT = { x: 0, z: 24 };
 export const escorts = [];
 

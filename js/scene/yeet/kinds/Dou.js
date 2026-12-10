@@ -1,4 +1,5 @@
 import { say } from '../../../../main.js';
+import { faceTo } from '../../../utils/utils.js';
 import YeetKind from '../YeetKind.js';
 
 export default class Dou extends YeetKind {

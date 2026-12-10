@@ -1,5 +1,6 @@
 import { say } from '../../../../main.js';
 import YeetKind from '../YeetKind.js';
+import { faceTo } from '../../../utils/utils.js';
 
 export default class Hammer extends YeetKind {
   make(Y) {

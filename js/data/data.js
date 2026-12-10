@@ -57,3 +57,5 @@ export const LBL_Y = {
   servers: 3.4,
   rack: 3.4
 };
+
+export const GUARD_POST = [[-2.1, 15.3], [2.1, 15.3]];

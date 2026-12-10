@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { say } from '../../../../main.js';
-import { ymesh, sceneGeo, mat } from '../../../utils/GeoUtils.js';
+import { mat, sceneGeo, ymesh } from '../../../utils/GeoUtils.js';
+import { R } from '../../../utils/Random.js';
 import YeetKind from '../YeetKind.js';
 
 export default class Cannon extends YeetKind {
