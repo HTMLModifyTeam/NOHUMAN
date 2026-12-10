@@ -30,7 +30,6 @@ import { reqBGM } from './js/sound/Band.js';
 import MusicPlayer from './js/sound/MusicPlayer.js';
 import { boardTexture } from './js/textures/Board.js';
 import { WORLD_SIZE, groundTex, paintGround } from './js/textures/Ground.js';
-import { tagTexture } from './js/textures/Tag.js';
 import { canvasTex, makeCanvas, textTex } from './js/utils/CanvasUtils.js';
 import { box, cyl, mat, sceneGeo } from './js/utils/GeoUtils.js';
 import { R, pick, rnd, pickItem } from './js/utils/Random.js';
@@ -324,14 +323,6 @@ bench(20.4, 9, Math.PI / 2);
 for (const sx of [-1, 1]) for (const z of [-8, 8]) tree(sx * 20.6, z);
 
 // ================= 広がったフィールド：歩ける範囲（長方形の組み合わせ）と、エリアをまたぐ道順 =================
-function confine(d) {
-  let p = CITY.nearest(d);
-  if (d._citySafe && dist2(d, d._citySafe) < 3) p = CITY.move(d._citySafe, p.x, p.z, d === me);
-  d.x = p.x;
-  d.z = p.z;
-  d.gy = p.y;
-  d._citySafe = { x: d.x, z: d.z };
-}
 const areaOf = p => CITY.areaOf(p.x, p.z);
 const pathLen = (d, tx, tz) => CITY.pathLen(d, { x: tx, z: tz });
 const pickArea = () => CITY.pickZone();
@@ -467,80 +458,7 @@ function faceCanvas(d) {
   return c;
 }
 
-function wrapText(g, text, maxW) {
-  const out = [];
-  let cur = '';
-  for (const ch of text.split(/(\s+)/)) {
-    if (cur && g.measureText(cur + ch).width > maxW && ch.trim() !== '') {
-      out.push(cur.trimEnd());
-      cur = ch.trim();
-    } else cur += ch;
-  }
-  if (cur.trim()) out.push(cur.trim());
-  return out;
-}
-const bubbleCache = new Map();
-
-function bubbleTexture(text) {
-  if (bubbleCache.has(text)) return bubbleCache.get(text);
-  const c = makeCanvas(512, 224),
-    g = c.getContext('2d');
-  g.font = 'bold 36px ' + FONT;
-  const lines = wrapText(g, text, 420).slice(0, 3);
-  const w = Math.min(500, Math.max(...lines.map(l => g.measureText(l).width)) + 56),
-    h = lines.length * 46 + 30,
-    x0 = (512 - w) / 2,
-    y0 = 224 - 36 - h;
-  g.fillStyle = '#111';
-  g.beginPath();
-  g.roundRect(x0 - 6, y0 - 6, w + 12, h + 12, 16);
-  g.fill();
-  g.beginPath();
-  g.moveTo(256 - 26, y0 + h);
-  g.lineTo(256 + 26, y0 + h);
-  g.lineTo(256, 222);
-  g.fill();
-  g.fillStyle = '#fff';
-  g.beginPath();
-  g.roundRect(x0, y0, w, h, 11);
-  g.fill();
-  g.beginPath();
-  g.moveTo(256 - 16, y0 + h - 2);
-  g.lineTo(256 + 16, y0 + h - 2);
-  g.lineTo(256, 210);
-  g.fill();
-  g.fillStyle = '#111';
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  lines.forEach((l, i) => g.fillText(l, 256, y0 + 15 + 23 + i * 46, w - 30));
-  const t = canvasTex(c);
-  bubbleCache.set(text, t);
-  return t;
-}
-
-function setName(d, name, fam) {
-  d.name = name;
-  d.fam = fam;
-  if (name === 'HUMAN' || name === 'ZERO') d.heartLv = 0;
-  const mat = d.tag.material;
-  if (mat !== null) {
-    mat.map?.dispose();
-    mat.map = tagTexture(name, fam, d.heartLv || 0);
-    mat.needsUpdate = true;
-  }
-}
-// 信頼の段階：8でハート1（目撃情報をくれる）／20でハート2（危険AIの手がかりをくれる）／35でハート3
-const heartLevel = v => v >= 35 ? 3 : v >= 20 ? 2 : v >= 8 ? 1 : 0;
-
-function refreshHearts(d) {
-  const lv = d.gone || d.state === 'leaving' ? 0 : heartLevel(d.human ? (d.fakeTrust || 0) : (d.trust || 0));
-  if (lv !== (d.heartLv || 0)) {
-    d.heartLv = lv;
-    setName(d, d.name, d.fam);
-  }
-}
-
-export function say(d, text, dur = 2.6) {
+export function say(text, dur = 2.6) {
   if (typeof text === undefined) console.warn("WARN: " + text);
   if (!d.rogue) text = deEff(text);
   d.bubble.material.map = bubbleTexture(text);
@@ -557,7 +475,7 @@ export const npcs = CAST.map(([n, f]) => {
     who = npcs.slice().map(_v => [rnd(), _v]).sort((_a, _b) => _a[0] - _b[0]).map(_p => _p[1]).slice(0, 6);
   who.forEach((d, i) => {
     const e = pool[i];
-    if (e) setName(d, e[0], e[1]);
+    if (e) d.setName(e[0], e[1]);
   });
 }
 // 人間の名乗り：たいていは名簿にある（今いない）AIの名前。ときどき公園のAIと同じ名前、まれに名簿にない名前
@@ -593,7 +511,7 @@ function humanName() {
     } while (Math.hypot(q.x, q.z - 11) < 8);
     const d = new Character(name, f, q.x, q.z);
     d.human = true;
-    d.acts = HUMAN_ACTS.slice().map(_v => [Math.random(), _v]).sort((_a, _b) => _a[0] - _b[0]).map(_p => _p[1]).slice(0, 3);
+    d.acts = mix(HUMAN_ACTS).slice(0, 3);
     d.tellT = 3 + Math.random() * 5;
     d.exposeT = 150 + Math.random() * 120;
     d.runT = 0;
@@ -615,7 +533,7 @@ let all = [...npcs, me, ...guards];
 
 // CITY: incorporate preserved park obstacle circles into cached routes.
 CITY.setObstacles(obstacles);
-for (const d of all) if (!d.fixed) confine(d);
+for (const d of all) if (!d.fixed) d.confine();
 
 function pose(d, dt, t) {
   const D = d.doll,
@@ -920,7 +838,7 @@ function bumpDolls(p) {
       hit = true;
     }
   }
-  if (hit) confine(p);
+  if (hit) p.confine();
 }
 
 function collide(d, pad = 0.34) {
@@ -936,7 +854,7 @@ function collide(d, pad = 0.34) {
         d.z = o.z + dz / l * rr;
       }
     }
-  confine(d);
+  d.confine();
 }
 
 // CITY: follow cached safe waypoints; facing is visual, travel stays on the route.
@@ -1493,7 +1411,7 @@ function lastWordsOpen() {
       inp.value = '';
       lwCount++;
       lwAt = performance.now();
-      say(me, t, 2.8);
+      me.say(t, 2.8);
       lwInput.querySelector('.said').textContent = `${LW_TX.me}「${t}」`;
       lwInput.querySelector('.said').classList.remove('pop');
       void lwInput.offsetWidth;
@@ -1562,7 +1480,7 @@ function startOutFx() {
   me.y = 0;
   me.origName = me.name;
   me.origFam = me.fam;
-  setName(me, 'HUMAN', 'SECURITY');
+  me.setName('HUMAN', 'SECURITY');
   // 2026-11-19 As for being ejected myself: either "stomp → toss" (approx. 40% of the time), or one of the following: being hoisted up, a "hammer throw," a launch pad, or a seesaw.
   {
     const k = YEET_KINDS[Math.floor(Math.random() * YEET_KINDS.length)]; // 11/19 Goten: I also make it all the way to the launch in the expulsion show every time.
@@ -1648,8 +1566,7 @@ function startOutFx() {
 function updateOutFx(dt) {
   if (ofx.yeet) {
     // 胴上げ等で追い出される時：カメラは横から見て、飛んだら追いかけ→見送る
-    const o = ofx,
-      Y = o.yeet;
+    const o = ofx, Y = o.yeet;
     o.t += dt;
     // 3・2・1 からは主観視点（台に寝かされた自分の目線）。結果カードの写真は、発射直後の主観視点
     // パチンコ・大砲・ロケットは、構えた主観だと柱・砲身の内側・機体しか映らない → カウント中は横から見て、飛んでから主観
@@ -1739,7 +1656,7 @@ function updateOutFx(dt) {
     if ((okA && okB) || t > 1.6) {
       o.phase = 1;
       o.t1 = 0;
-      say(me, T.hit[0], 1.4);
+      me.say(T.hit[0], 1.4);
       Music.se('thud', true);
       camera.shake(.35, .4);
     }
@@ -1773,8 +1690,8 @@ function updateOutFx(dt) {
       o.sq = 0.22;
       Music.se('thud', true);
       camera.shake(.35, .4);
-      say(me, T.hit[n % T.hit.length], 0.9);
-      if (n === 1) o.mob.slice(0, 2).forEach(d => say(d, pickItem(JEER_TX, 'jeer'), 1.6));
+      me.say(T.hit[n % T.hit.length], 0.9);
+      if (n === 1) o.mob.slice(0, 2).forEach(d => d.say(pickItem(JEER_TX, 'jeer'), 1.6));
       if (n === 2 && !o.snapC) snapReq = c => { o.snapC = c; };
     }
     o.sq += (0.4 - o.sq) * Math.min(1, dt * 6);
@@ -1788,7 +1705,7 @@ function updateOutFx(dt) {
       g0.x = cx - 1.0;
       g0.z = cz;
       g0.fixed = false;
-      say(g0, T.guard, 2.8);
+      g0.say(T.guard, 2.8);
     }
   } else if (o.phase === 2) {
     // 持ち上げられる（ぽよんと元の形に戻る）
@@ -1796,7 +1713,7 @@ function updateOutFx(dt) {
     const k = Math.min(1, o.t2 / 0.7);
     if (o.t2 - dt <= 0.05 && o.t2 > 0.05) {
       Music.se('boing', true);
-      say(me, T.lift, 1.6);
+      me.say(T.lift, 1.6);
     }
     o.sq += (1 - o.sq) * Math.min(1, dt * 9);
     o.lift = k;
@@ -1827,7 +1744,7 @@ function updateOutFx(dt) {
       o.vz = d.z * 15;
       o.vy = 13;
       Music.se('whoosh', true);
-      say(me, T.fly, 2.6);
+      me.say(T.fly, 2.6);
       [g0, g1].forEach(g => g.anim = 'throw');
       o.mob.forEach((d2, i) => {
         d2.anim = 'cheer';
@@ -2019,7 +1936,7 @@ function swingGlitch(dt) {
       mg.loop = true;
       mg.w = 7;
       mg.th0 = mg.th;
-      say(me, T.swing, 1.6);
+      me.say(T.swing, 1.6);
       Music.se('boing');
       for (const o of mg.opps || []) say(o, T.saw[0], 2);
       $('mg').style.display = 'none';
@@ -2088,7 +2005,7 @@ function swingRelease() {
   };
   me.fixed = true;
   me.anim = null;
-  say(me, T.fly, 2.4);
+  me.say(T.fly, 2.4);
   Music.se('whoosh');
 }
 
@@ -2145,10 +2062,10 @@ function updateSwingFly(dt) {
       s.sq = 0.22;
       Music.se('thud');
       camera.shake(.5, .5);
-      say(me, T.land, 2);
+      me.say(T.land, 2);
       const seen = npcs.filter(d => !d.gone && !d.human && d.state !== 'leaving' && dist2(d, me) < 30);
       seen.slice(0, 2).forEach((d, i) => {
-        say(d, T.saw[(i + 2) % T.saw.length], 2.6);
+        d.say(T.saw[(i + 2) % T.saw.length], 2.6);
         faceTo(d, me.x, me.z, 1);
       });
       s.sus = seen.length > 0;
@@ -2288,7 +2205,7 @@ function trapCaught(d, v, line, why) {
     d.susMe = Math.max(d.susMe || 0, 60);
     trust(d, -12);
     faceTo(d, me.x, me.z, 1);
-    say(d, line, 3.6);
+    d.say(line, 3.6);
     d.anim = 'look';
   }
   playLog.add('trap', { by: d && d.name, caught: true, why });
@@ -2298,7 +2215,7 @@ function trapPassed(d, line) {
   addSus(-4);
   if (d && !d.gone) {
     trust(d, 5);
-    if (dist2(d, me) < 30) say(d, line, 3);
+    if (dist2(d, me) < 30) d.say(line, 3);
   }
   Music.se('ok');
   apprCd = Math.max(apprCd, R(25, 40));
@@ -2309,8 +2226,8 @@ function startLook(d) {
   d.state = 'idle';
   d.wait = 7;
   d.moving = 0;
-  faceTo(d, me.x, me.z, 1);
-  say(d, T.say, 3);
+  d.faceTo(me.x, me.z, 1);
+  d.say(T.say, 3);
   trapLook = {
     d,
     kind: d.lookTrap,
@@ -2751,7 +2668,7 @@ function trapDlgClose() {
 }
 // ---- 自由回答：逃げ口上と、無理な問題の答え（処理したら true） ----
 function dlgTrapReply(d, line, keep, hint) {
-  say(d, line, 3.4);
+  d.say(line, 3.4);
   if (!dlg || dlg.npc !== d) return;
   if (keep) {
     dlg.turn = 1;
@@ -2870,7 +2787,7 @@ function trapCaughtDlg(d, v, line, why, hint) {
 function trapHardTimeout() {
   const d = dlg.npc, T = TRAP_TX.hq;
   closeDialog();
-  say(d, pick(T.late), 3.2);
+  d.say(pick(T.late), 3.2);
   addSus(18, T.why, d);
   d.susMe = Math.max(d.susMe || 0, 40);
   if (!escHintShown) {
@@ -3285,10 +3202,10 @@ function sendFree() {
   // 自分で「人間です」と言ったら、ひっかけの質問でも何でも、その場で大騒ぎ→追い出し（前はひっかけの時だけ、あやしさ+40・信頼-20で終わっていた）
   if (cat === 'admit') {
     closeDialog();
-    say(me, quote, 2.4);
+    me.say(quote, 2.4);
     admitShock(d, () => {
       kickOut(TX.free.why(quote), d);
-      say(d, TX.b.out, 4);
+      d.say(TX.b.out, 4);
     });
     return;
   }
@@ -3335,7 +3252,7 @@ function sendFree() {
       addSus(-4);
       trust(d, 6);
     }
-    say(d, line, 3.4);
+    d.say(line, 3.4);
     if (!dlg || dlg.npc !== d) return;
     $('dFree').style.display = 'none';
     $('dBar').style.visibility = 'hidden';
@@ -3420,7 +3337,7 @@ function sendFree() {
       trust(d, 6);
     } else addSus(12, TX.free.why(quote), d);
   }
-  say(d, reply, 3.4);
+  d.say(reply, 3.4);
   if (!dlg || dlg.npc !== d) return;
   if (again || probing) {
     // 1回だけ言い返せる（この間は「AIらしい答えの例」は見せない）
@@ -3471,18 +3388,18 @@ function answer(i) {
       reply: TX.b.out
     });
     kickOut(TX.why.self, d);
-    say(d, TX.b.out, 4);
+    d.say(TX.b.out, 4);
     return;
   }
   let line;
   if (c.ai) {
     GAME.fooled++;
     line = pick(LINES.ok);
-    say(d, line);
+    d.say(line);
     addSus(c.s + (d.fam === me.fam ? -2 : 0));
   } else {
     line = pick(c.s >= 24 ? LINES.bad : LINES.mid);
-    say(d, line);
+    d.say(line);
     addSus(c.s, c.why, d);
   }
   playLog.add('ask', {
@@ -3528,7 +3445,7 @@ function chooseAsker() {
 
 const bookOn = () => $('book').classList.contains('on');
 
-const broadcast = new Broadcast({ camera: camera, phase: GAME.phase, playLog: playLog });
+const broadcast = new Broadcast(playLog);
 const bc = broadcast.current;
 const scanBeam = broadcast.scanBeam;
 
@@ -4681,10 +4598,10 @@ function updateIX(dt) {
     } else if (left <= 0) ixClose();
     return;
   }
-  // 裏路地に少しいると、からまれる
+  // If you hang around in a back alley for a bit, you’ll get accosted.
   updateAmbush(dt);
 }
-// ================= 場所に合った遊び（第2弾）：お絵かき・マッチ棒・コンテナ積み・受信チェック・冷却パトロール・記憶テスト =================
+// ================= Activities Suited to the Setting (Part 2): Drawing, Matchstick Puzzles, Stacking Containers, Reception Checks, Cooling Patrols, and Memory Tests =================
 const IX2_TX = {
   tipPre: 'Between us, ',
   draw: {
@@ -4979,10 +4896,9 @@ function ixStage() {
 function ix2End(ok, text, why) {
   if (!ix || ix.done) return;
   const d = ix.d;
-  {
-    const qk = 'x_' + ix.kind;
-    if (ok && story.quest === qk) setTimeout(() => questDone(qk), 0);
-  } // An errand outside the park
+  const qk = 'x_' + ix.kind;
+  if (ok && story.quest === qk) setTimeout(() => questDone(qk), 0); // An errand outside the park
+
   if (ok) {
     const fr = ixFresh(ix.kind);
     if (fr) {
@@ -5960,7 +5876,7 @@ function schemeShow(stage) {
 function ix2Quiet(text) {
   if (!ix) return;
   const d = ix.d;
-  if (text) say(d, text.split('\n')[0], 3.4);
+  if (text) d.say(text.split('\n')[0], 3.4);
   ix.done = true;
   ix.ch = null;
   ixEl.querySelector('.c').textContent = '';
@@ -6254,13 +6170,13 @@ function rgHold() {
     arcBattle(d, 'defuse');
     return;
   }
-  say(me, T.hold[i], 2.6);
+  me.say(T.hold[i], 2.6);
   faceTo(d, me.x, me.z, 1);
   d.moving = 0;
   d.anim = null;
   d.rgHeld = true;
   setTimeout(() => {
-    if (!d.gone) say(d, T.heldSay[i], 2.6);
+    if (!d.gone) d.say(T.heldSay[i], 2.6);
   }, 900);
   newTarget(d);
   toast(T.ok(d.name), 3.5);
@@ -6296,7 +6212,7 @@ function rgDefTick(dt) {
     d.moving = 0;
     d.anim = 'dig';
     faceTo(d, p.x, p.z, 1);
-    if (!D.undoT) say(d, pick(T.undo), 2.6);
+    if (!D.undoT) d.say(pick(T.undo), 2.6);
     D.undoT += dt;
     if (D.undoT > 3) {
       d.anim = null;
@@ -6698,13 +6614,13 @@ function betrayTick(c, crew, t) {
   if (t >= 12.6 && once(c, 'reveal')) {
     me.origName = me.name;
     me.origFam = me.fam;
-    setName(me, 'HUMAN', 'SECURITY');
+    me.setName('HUMAN', 'SECURITY');
     if (c.tagOnly) c.tagOnly = [...c.tagOnly, me]; // 自分の名札（HUMAN）も見せる
     crew.forEach((d, i) => {
       faceTo(d, me.x, me.z, 1);
       d.anim = 'point';
       if (d !== rogue) setTimeout(() => {
-        if (!d.gone) say(d, B.shout[i % B.shout.length], 2.6);
+        if (!d.gone) d.say(B.shout[i % B.shout.length], 2.6);
       }, 120 + i * 140);
     });
     Music.se('alarm', true);
@@ -6814,7 +6730,7 @@ function rogueFinale() {
           d.anim = 'cheer';
           d.h = Math.PI;
           setTimeout(() => {
-            if (!d.gone) say(d, pick(T.rise), 2.8);
+            if (!d.gone) d.say(pick(T.rise), 2.8);
           }, 200 + i * 260);
         });
         c.tagOnly = crew; // 一味以外の名札は隠す（カメラの前に大きく出ていた）
@@ -6873,7 +6789,7 @@ function heroFinale(cx, cz) {
           faceTo(d, me.x, me.z, 1);
           setTimeout(() => {
             if (!d.gone) {
-              say(d, pick(T.cheer), 2.6);
+              d.say(pick(T.cheer), 2.6);
               heartPop(d, 1.6);
             }
           }, 150 + i * 170);
@@ -7914,11 +7830,7 @@ function portPop(text, x, y, col) {
 function portSplash(x) {
   for (let i = 0; i < 14; i++) {
     const m = portBox(0.18, 0.18, 0.18, 0xffffff, x + R(-1.2, 1.2), 0.2, R(-0.6, 0.6), port.g);
-    port.fx.push({
-      m,
-      v: [R(-2, 2), R(4, 8), R(-1, 1)],
-      t: 0
-    });
+    port.fx.push({ m, v: [R(-2, 2), R(4, 8), R(-1, 1)], t: 0 });
   }
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.6, 0.9, 28), new THREE.MeshBasicMaterial({
     color: 0xffffff,
@@ -8538,10 +8450,7 @@ function gagDone(r) {
   gagCam = null;
   $('scope').style.display = 'none';
   me.y = 0;
-  me._citySafe = {
-    x: me.x,
-    z: me.z
-  };
+  me._citySafe = { x: me.x, z: me.z };
   const L = GAG_TX[g.id],
     fans = npcs.filter(d => !d.gone && !d.human && d.state !== 'leaving' && dist2(d, me) < 10 && (d.state === 'wander' || d.state === 'idle'));
   const f = fans.length ? fans.sort((a, b) => dist2(a, me) - dist2(b, me))[0] : null;
@@ -8620,22 +8529,15 @@ function gymStep(r) {
   const t = r.t,
     C = GYM_P,
     E = u => u * u * (3 - 2 * u),
-    cl = u => Math.max(0, Math.min(1, u));
+    cl = u => clamp(0, 1, u);
   if (!r.sd) {
-    const dx = r.x0 - C.x,
-      dz = r.z0 - C.z;
+    const dx = r.x0 - C.x, dz = r.z0 - C.z;
     r.sd = Math.abs(dx) > Math.abs(dz) ? [Math.sign(dx) || 1, 0] : [0, Math.sign(dz) || 1];
   }
-  const sd = r.sd,
-    F = {
-      x: C.x + sd[0] * 1.55,
-      z: C.z + sd[1] * 1.55
-    },
-    L = {
-      x: C.x + sd[0] * 2.95,
-      z: C.z + sd[1] * 2.95
-    },
-    TOP = 2.55;
+  const sd = r.sd;
+  const F = { x: C.x + sd[0] * 1.55, z: C.z + sd[1] * 1.55 };
+  const L = { x: C.x + sd[0] * 2.95, z: C.z + sd[1] * 2.95 };
+  const TOP = 2.55;
   const inF = Math.atan2(-(C.x - F.x), -(C.z - F.z)),
     outF = inF + Math.PI;
   me.mv = 0;
@@ -9182,7 +9084,7 @@ function praiseArrive(d) {
   d.moving = 0;
   faceTo(d, me.x, me.z, 1);
   const line = pick(d.prKind === 'f' ? P.f : P.h);
-  say(d, line, 3.4);
+  d.say(line, 3.4);
   trust(d, PRAISE_AMT);
   heartPop(d, 1.7);
   Music.se('info');
@@ -9443,7 +9345,7 @@ function sendReport() {
     const sharp = res.point === 'name' || res.point === 'behavior';
     questDone('human');
     Music.se('expel');
-    say(d, pick(TX.b.caughtH), 3);
+    d.say(pick(TX.b.caughtH), 3);
     spotHuman(d, nm, true);
     escortOut(d);
     praiseCrowd(d, 'h');
@@ -9455,7 +9357,7 @@ function sendReport() {
   } else if (res.convinced) {
     relNote(d, 'outAI');
     framed++;
-    say(d, TX.b.framedAI, 3.2);
+    d.say(TX.b.framedAI, 3.2);
     grudge.add(d);
     d.framedYeet = true;
     yeetShow.start(d);
@@ -9468,7 +9370,7 @@ function sendReport() {
   } else {
     d.state = 'idle';
     d.wait = 1.5;
-    say(d, TX.b.notHuman, 3);
+    d.say(TX.b.notHuman, 3);
     toast(TX.rep.failed(nm), 3);
     addSus(22, TX.why.frame, d);
     trust(d, -15);
@@ -9604,7 +9506,7 @@ function accuse(d) {
     const i = followers.indexOf(d);
     if (i >= 0) followers.splice(i, 1);
     relNote(d, 'outAlly');
-    say(d, A.okSay, 2.6);
+    d.say(A.okSay, 2.6);
     escortOut(d);
     toast(A.ok(d.name), 4.5);
     Music.se('expel');
@@ -9618,7 +9520,7 @@ function accuse(d) {
   } else {
     relNote(d, 'innocent');
     Music.se('bad');
-    say(d, A.angry, 2.8);
+    d.say(A.angry, 2.8);
     toast(A.bad(d.name), 4);
     addSus(18, A.why, d);
     trust(d, -20);
@@ -9647,11 +9549,11 @@ function admitShock(d, onDone) {
   admitBusy = true;
   const A = ADMIT_TX;
   if (d) {
-    faceTo(d, me.x, me.z, 1);
+    d.faceTo(me.x, me.z, 1);
     d.state = 'stare';
     d.moving = 0;
     d.anim = 'stomp';
-    say(d, A[0], 2.6);
+    d.say(A[0], 2.6);
     const mx = (me.x + d.x) / 2,
       mz = (me.z + d.z) / 2,
       dx = d.x - me.x,
@@ -9692,7 +9594,7 @@ function admitShock(d, onDone) {
     admitBusy = false;
     admitCam = null;
     if (GAME.phase !== 'play') return;
-    if (d) say(d, A[1], 3);
+    if (d) d.say(A[1], 3);
     Music.se('alarm');
     arcFlash('rgba(224,57,43,.4)');
     onDone();
@@ -9756,8 +9658,7 @@ const SEC_TX = {
 let secI = 0;
 
 function securityInfo(topic) {
-  const S = SEC_TX,
-    T = TX.tip;
+  const S = SEC_TX, T = TX.tip;
   if (topic === 'report') return S.tips[0] + (story.revealed ? '\n' + S.rogue : '');
   if (topic === 'rogue') return story.revealed ? S.rogue : S.rogueNo;
   const cam = () => {
@@ -9928,8 +9829,7 @@ function typeWatch(el, loFn) {
   if (!el || MANUAL || el._typeWatch) return;
   el._typeWatch = true;
   new MutationObserver(ms => {
-    for (const m of ms)
-      for (const n of m.addedNodes) typeQueue(n, loFn ? loFn() : false);
+    for (const m of ms) for (const n of m.addedNodes) typeQueue(n, loFn ? loFn() : false);
   }).observe(el, { childList: true });
   el.addEventListener('pointerdown', typeFlush);
 }
@@ -10062,7 +9962,7 @@ function openTalk(d0) {
     d.anim = 'talk';
   }
   const gl = d.state === 'guard' ? TX.talk.title(d.name) : greetLine(d);
-  if (d.state !== 'guard') say(d, gl, 3);
+  if (d.state !== 'guard') d.say(gl, 3);
   setTagEl($('dTag'), d.name, d.fam);
   $('dQ').textContent = gl;
   $('dHint').textContent = '';
@@ -10169,7 +10069,7 @@ function sendTalkGuard(t, d, text, topic) {
     extras,
     ps: res.playerSus
   });
-  say(d, res.reply.split('\n')[0], 3.6);
+  d.say(res.reply.split('\n')[0], 3.6);
   if (GAME.phase !== 'play') {
     closeTalk();
     return;
@@ -10187,8 +10087,7 @@ function sendTalk() {
   if (!text) return;
   tk.how = sugPicked == null ? 'free' : text === sugPicked.trim().slice(0, 100) ? 'choice' : 'edited';
   sugPicked = null;
-  const t = tk,
-    d = t.d;
+  const t = tk, d = t.d;
   t.stage = 'wait';
   showSuggestions(false);
   ta.disabled = true;
@@ -10198,13 +10097,13 @@ function sendTalk() {
   let res = null;
   if (d && d.grudge && grudge.apologize(d, text)) {
     closeTalk();
-    say(me, text, 2.4);
+    me.say(text, 2.4);
     return;
   }
-  // 「実は人間なんだ」と自分で言ったら、その場で通報される
+  // If you were to say, "Actually, I'm a human," you’d be reported to the authorities on the spot.
   if (ADMIT_RE.test(text) && !NEG_RE.test(text)) {
     closeTalk();
-    say(me, text, 2.4);
+    me.say(text, 2.4);
     admitShock(d, () => kickOut(TX.why.self, d));
     return;
   }
@@ -10223,10 +10122,7 @@ function sendTalk() {
   if (callout) {
     res.playerSus = 0;
     if (d.human) {
-      note(d, 'talk', {
-        quote: res.reply,
-        question: text
-      });
+      note(d, 'talk', { quote: res.reply, question: text });
       d.lastSlip = res.reply;
     }
   } // 問い詰めるのはAIらしい行動。人間はあわてて、さらにぼろを出す
@@ -10254,8 +10150,8 @@ function sendTalk() {
   });
   if (d.chat.length > 4) d.chat.shift();
   if (d.human) note(d, 'talk');
-  // 信頼は話の中身しだい：楽しい・相手に興味を持った・親切な話は上がり、失礼・しつこい話は下がる。ふつうの質問では動かない
-  // とても人間っぽい聞き方（2）はあやしまれる
+  // Trust depends on the content of the conversation: it increases with pleasant, engaging, or kind remarks, and decreases with rude or overly persistent ones. Neutral questions have no effect.
+  // A very human-like way of asking (2) will arouse suspicion
   const rp = Math.max(-2, Math.min(2, res.rapport | 0));
   let dTr = RAPPORT_TR[rp];
   if (res.playerSus >= 2) {
@@ -10267,13 +10163,9 @@ function sendTalk() {
   // 危険AIは話すとやたら「効率」と言う（手がかり）
   if (d.rogue && t.tic && !EFF_RE.test(res.reply)) res.reply = res.reply + ' ' + pick(tic().lines);
   if (EFF_RE.test(res.reply)) relNote(d, 'eff');
-  let gotInfo = false;
   if (!tip && res.playerSus < 2 && rp >= 0) {
     const info = freeInfo(d);
-    if (info) {
-      extras.push(info);
-      gotInfo = true;
-    }
+    if (info) extras.push(info);
   }
   playLog.add('talk', {
     to: d.name,
@@ -10285,7 +10177,7 @@ function sendTalk() {
     rp,
     dTr
   });
-  say(d, res.reply, 3.6);
+  d.say(res.reply, 3.6);
   if (GAME.phase !== 'play') {
     closeTalk();
     return;
@@ -10326,9 +10218,8 @@ let spawnT = 30;
 
 function spawnHuman() {
   const { name, f } = humanName();
-  // プレイヤーから見えにくい、離れた場所に現れる
-  let x = 0,
-    z = 0;
+  // Appears at a distant location, out of the player's line of sight
+  let x = 0, z = 0;
   for (let k = 0; k < 20; k++) {
     const q = randIn(pickArea());
     x = q.x;
@@ -10337,7 +10228,7 @@ function spawnHuman() {
   }
   const d = new Character(name, f, x, z);
   d.human = true;
-  d.acts = HUMAN_ACTS.slice().map(_v => [Math.random(), _v]).sort((_a, _b) => _a[0] - _b[0]).map(_p => _p[1]).slice(0, 3);
+  d.acts = mix(HUMAN_ACTS).slice(0, 3);
   d.tellT = 4 + Math.random() * 5;
   d.exposeT = 150 + Math.random() * 120;
   d.runT = 0;
@@ -10349,8 +10240,8 @@ function spawnHuman() {
   refreshHC();
   toast(TX.rep.newHuman, 4);
 }
-// AIたちが人間を見破った理由は、実際に起きたことから作る：だれが・どこで・何を見た（聞いた）か。
-// まだ誰にも見られていなければ、見つかるのを先にのばす（作り話の理由で見つからないように）
+// The reason the AIs saw through the humans is based on what actually happened: who saw (or heard) what, and where.
+// If it hasn't been seen by anyone yet, delay its discovery (ensuring it remains undiscovered by providing a fictional explanation).
 const FOUND_TX = {
   saw: (w, p, a) => `${w} saw it ${a} ${p}`,
   heard: (w, p, q) => `${w} heard it say "${q}" ${p}`,
@@ -10358,11 +10249,11 @@ const FOUND_TX = {
   rosterSec: 'Security checked the roster: that name does not exist.',
   copySec: 'Security noticed two identical name tags.'
 };
-// 返り値：{ text, by } か、まだ根拠がなければ null
+// Return value: { text, by }, or null if no basis exists yet
 function foundReason(d) {
-  const F = FOUND_TX,
-    T = TX.tip,
-    onRoster = onRosterName(d.name);
+  const F = FOUND_TX;
+  const T = TX.tip;
+  const onRoster = onRosterName(d.name);
   const sg = sightings.filter(x => x.d === d && x.w.some(o => !o.gone)).pop();
   if (sg) {
     const w = sg.w.filter(o => !o.gone).pop(),
@@ -10376,7 +10267,7 @@ function foundReason(d) {
   }
   return null;
 }
-// 人間役は、AI（と警備）に見られていない時、こっそり跳ねたり走ったりする。プレイヤーが少し離れて見ていれば気づける
+// When not being watched by the AI ​​(or security), the character controlled by a human might sneakily jump or run. A player observing from a short distance away could notice this.
 const SNEAK_TX = ['…nobody is watching, right?', 'Just for a second…', 'Ahh, finally some room to move.', 'Now is my chance…'];
 
 function unwatched(d) {
@@ -10437,7 +10328,7 @@ function updateHumans(dt) {
     if (d.sneakT <= 0 && (d.state === 'wander' || d.state === 'idle') && !d.convBusy && d.anim !== 'bench' && !d.slipped) {
       d.sneakT = R(9, 16);
       if (unwatched(d)) {
-        say(d, pick(SNEAK_TX), 2);
+        d.say(pick(SNEAK_TX), 2);
         if (rnd() < 0.55) {
           d.jv = 4.6;
           d.hopsLeft = 1 + Math.floor(rnd() * 2);
@@ -10475,7 +10366,7 @@ function updateHumans(dt) {
       } else if (b === 'talk') {
         const ln = pick(TX.b.hlines);
         d.lastSlip = ln;
-        say(d, ln, 2.8);
+        d.say(ln, 2.8);
         note(d, 'talk');
       } else if (b === 'bench') {
         const nb = BENCHES.filter(o => pathLen(d, o.x, o.z) < 30),
@@ -10494,7 +10385,7 @@ function updateHumans(dt) {
         d.anim = b;
         d.moving = 0;
         note(d, b);
-        if (b === 'yawn') say(d, TX.b.yawn, 2);
+        if (b === 'yawn') d.say(TX.b.yawn, 2);
       }
     }
     if (d.exposeT <= 0) {
@@ -10509,7 +10400,7 @@ function updateHumans(dt) {
           say(why.by, why.text, 4);
           faceTo(why.by, d.x, d.z, 1);
         }
-        say(d, pick(TX.b.caughtH), 3);
+        d.say(pick(TX.b.caughtH), 3);
         relNote(d, 'outHuman');
         spotHuman(d, nm);
         escortOut(d);
@@ -10936,7 +10827,7 @@ function buildSand() {
   if (++sbPress % 7 === 0) {
     const d = npcs.filter(o => !o.gone && !o.human && (o.state === 'wander' || o.state === 'idle') && dist2(o, me) < 14).sort((a, b) => dist2(a, me) - dist2(b, me))[0];
     if (d) {
-      say(d, pick(TX.sb.comments), 3.2);
+      d.say(pick(TX.sb.comments), 3.2);
       d.tx = clamp(me.x + R(-1.6, 1.6), SBX.x0 - 1, SBX.x1 + 1);
       d.tz = clamp(me.z + R(1.2, 2), SBX.z0 - 1, SBX.z1 + 1);
       d.state = 'wander';
@@ -11319,7 +11210,7 @@ function huntTalk() {
 
 function suspectLine(d, lv) {
   if (!d || trapQuietUntil > GAME.updT) return;
-  say(d, lineOf(HUNT.sus[lv]), 3.2);
+  d.say(lineOf(HUNT.sus[lv]), 3.2);
   d.watchP = me;
   faceTo(d, me.x, me.z, 1);
 }
@@ -11563,7 +11454,7 @@ function addClue(prefix, d, silent) {
   clues.push(t);
   Music.se('clue');
   if (silent) { } else if (d) {
-    say(d, (prefix || '') + t, 4.5);
+    d.say((prefix || '') + t, 4.5);
     toast(d.name + ': ' + (prefix || '') + t, 5);
   } else toast((prefix || '') + t, 5);
   if (clues.length === 3) setTimeout(() => toast(TX.rumor.ready, 5), 5200);
@@ -11893,10 +11784,10 @@ function declineQuest() {
   if (whisper) {
     d.whisper = false;
     story.whisperT = R(60, 90);
-    say(d, TX.rumor.laterSay, 2.6);
+    d.say(TX.rumor.laterSay, 2.6);
     return;
   }
-  say(d, pick(TX.rumor.declineSay), 2.6);
+  d.say(pick(TX.rumor.declineSay), 2.6);
   trust(d, -2);
   // 断った頼みごとは後回し。次は別の頼みごとが、しばらくしてから来る
   story.order.splice(story.stage, 1);
@@ -12852,7 +12743,7 @@ export const escorts = [];
 
 function escortOut(d, onDone, kind) {
   if (!d || d.gone || escorts.some(e => e.d === d)) return;
-  if (d.human) setName(d, 'HUMAN', 'SECURITY');
+  if (d.human) d.setName('HUMAN', 'SECURITY');
 
   if (d.human && !d.rogue) {
     yeetShow.start(d, null, onDone);
@@ -12929,7 +12820,7 @@ function updateEscorts(dt) {
         E.ph = 1;
         E.t = 0;
         say(E.g[0], T.seize, 3);
-        say(d, pick(T[E.kind] || T.ally), 3.4);
+        d.say(pick(T[E.kind] || T.ally), 3.4);
         d.anim = null;
       }
     } else if (E.ph === 1) {
@@ -13342,13 +13233,13 @@ function arcSend(force) {
   if (text && ADMIT_RE.test(text) && !NEG_RE.test(text)) {
     const c = B.c;
     arcEndBattle();
-    say(me, text, 2.4);
+    me.say(text, 2.4);
     admitShock(c, () => kickOut(TX.why.self, c));
     return;
   }
   const shown = text || T.timeout;
   el.querySelector('.bq').textContent = me.name + ': ' + shown;
-  say(me, shown, 3.2);
+  me.say(shown, 3.2);
   el.querySelector('.bres').textContent = T.judging;
   const { score, reaction } = text ? arcJudge(text) : { score: -1, reaction: null };
   if (arc.battle !== B) return;
@@ -13513,14 +13404,14 @@ function arcVerdict() {
     if (win && B.boss) {
       const nm = rogue.name;
       toast(A.winB(nm), 5);
-      setName(rogue, 'ZERO', 'ZERO');
+      rogue.setName('ZERO', 'ZERO');
       rogue.name = nm;
       arcFlash('rgba(255,255,255,.8)');
       escortOut(rogue, () => showEnd('clear', pv, rv));
       followers.filter(d => !d.gone).forEach((d, i) => {
         d.follower = false;
         setTimeout(() => {
-          say(d, pick(A.freed), 3);
+          d.say(pick(A.freed), 3);
           heartPop(d, 1.3);
         }, 600 + i * 300);
       });
@@ -13861,7 +13752,7 @@ function restoreGame(S) {
   S.npcs.forEach((o, i) => {
     const d = npcs[i];
     if (!d) return;
-    if (d.name !== o.n || d.fam !== o.f) setName(d, o.n, o.f);
+    if (d.name !== o.n || d.fam !== o.f) d.setName(o.n, o.f);
     const h = CITY.heightAt(o.x, o.z);
     if (h !== null) {
       d.x = o.x;
@@ -13886,7 +13777,7 @@ function restoreGame(S) {
       d.state = 'leaving';
       d.doll.root.visible = false;
       d.bubble.visible = false;
-      if (d.human) setName(d, 'HUMAN', 'SECURITY');
+      if (d.human) d.setName('HUMAN', 'SECURITY');
     }
   });
   friendSkipInit = true;
@@ -13958,7 +13849,7 @@ function restoreGame(S) {
   }
   $('bar').firstElementChild.style.width = GAME.sus + '%';
   refreshHC();
-  npcs.forEach(refreshHearts);
+  npcs.forEach(v => v.refreshHearts());
   refreshStory();
   apprCd = Math.max(apprCd, 15);
   askT = Math.max(askT, 15);
@@ -14233,11 +14124,11 @@ function trust(d, v) {
   if (v) moodIcon(d, v);
   if (d && d.human) {
     d.fakeTrust = clamp((d.fakeTrust || 0) + v, -50, 100);
-    refreshHearts(d);
+    d.refreshHearts();
   }
   if (!d || d.isPlayer || d.human) return;
   d.trust = clamp((d.trust || 0) + v, -50, 100);
-  refreshHearts(d);
+  d.refreshHearts();
   refreshStory();
 }
 const allies = () => npcs.filter(o => !o.human && !o.gone && !o.rogue && !o.follower && (o.trust || 0) >= 25).length;
@@ -14252,19 +14143,20 @@ let yaw = 0,
   vy = 0,
   camDist = 5.2;
 addEventListener('keydown', e => {
+  const EnterKey = e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.code !== 'Enter';
   if (scamOn) {
     if (e.code === 'Escape') scamAnswer(false);
     return;
   }
   if (e.target && e.target.classList && e.target.classList.contains('bin')) {
-    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) {
+    if (EnterKey) {
       e.preventDefault();
       arcSend();
     }
     return;
   }
   if (e.target && e.target.id === 'dIn') {
-    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) {
+    if (EnterKey) {
       e.preventDefault();
       rep ? sendReport() : tk ? sendTalk() : sendFree();
     }
@@ -14279,18 +14171,20 @@ addEventListener('keydown', e => {
   if (GAME.phase !== 'play') return;
   if (e.code === 'Backquote') { toggleExtraMenu(); e.preventDefault(); return; }
   const dg = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Numpad1', 'Numpad2', 'Numpad3', 'Numpad4'].indexOf(e.code);
-  if (ix && ix.kind === 'crane' && (e.code === 'Space' || e.code === 'KeyE')) {
-    craneDrop();
-    e.preventDefault();
-    return;
-  }
-  if (ix && dg >= 0) {
-    ixPick(dg % 4, true);
-    return;
-  }
-  if (ix && e.code === 'Digit5') {
-    ixPick(4);
-    return;
+  if (ix) {
+    if (ix.kind === 'crane' && (e.code === 'Space' || e.code === 'KeyE')) {
+      craneDrop();
+      e.preventDefault();
+      return;
+    }
+    if (dg >= 0) {
+      ixPick(dg % 4, true);
+      return;
+    }
+    if (e.code === 'Digit5') {
+      ixPick(4);
+      return;
+    }
   }
   if (bc && ['captcha', 'tagcheck', 'quiz', 'tally'].includes(bc.kind) && !bc.ph && dg >= 0 && dg < 4 && !dlg && !qdlg && !tk && !rep) {
     broadcast.pick(dg);
@@ -14334,12 +14228,9 @@ addEventListener('keydown', e => {
     if (actKind) doAct();
     else if (talkTarget()) openTalk();
   }
-  if (e.code === 'KeyR') openTalk();
-  if (e.code === 'KeyF') openTalk();
+  if (e.code === 'KeyR' || e.code === 'KeyF') openTalk();
 });
-addEventListener('keyup', e => {
-  keys[e.code] = false;
-});
+addEventListener('keyup', e => keys[e.code] = false);
 canvas.addEventListener('mousedown', () => dragLook = true);
 addEventListener('mouseup', () => dragLook = false);
 addEventListener('mousemove', e => {
@@ -14869,7 +14760,7 @@ function enter(name, fam) {
       d.wait = 1;
     }
   }
-  setName(me, name, fam);
+  me.setName(name, fam);
   setTagEl($('myTag'), name, fam);
   $('gate').style.display = 'none';
   $('hud').style.display = 'flex';
@@ -16236,7 +16127,7 @@ function spotHuman(d, nm, byMe) {
     o.moving = 0;
     o.state = 'idle';
     o.wait = 3;
-    faceTo(o, d.x, d.z, 1);
+    o.faceTo(d.x, d.z, 1);
     say(o, pickItem(SHOUT_TX, 'shout'), 3 + i * 0.5);
   });
   // 大型ビジョンには必ず流す（きみが通報した時も）。目の前の時は、隅の小窓だけ出さない
@@ -16344,12 +16235,9 @@ function battleLive(dt) {
         v.state = 'idle';
         v.wait = 5;
         v.moving = 0;
-        v.faceP = {
-          x: S.x,
-          z: S.z
-        };
-        faceTo(v, S.x, S.z, 1);
-        say(v, pickItem(T.watch, 'lw'), 3);
+        v.faceP = { x: S.x, z: S.z };
+        v.faceTo(S.x, S.z, 1);
+        v.say(pickItem(T.watch, 'lw'), 3);
       }
     }
   }
@@ -16732,7 +16620,7 @@ function step(dt, t) {
     gd.moving = 0;
     const tg = GAME.phase === 'gate' ? camP : me;
     gd.watchP = tg;
-    faceTo(gd, tg.x, tg.z, dt * 0.3);
+    gd.faceTo(tg.x, tg.z, dt * 0.3);
   }
   for (const d of npcs) {
     if (d.gone) continue;
@@ -16752,7 +16640,7 @@ function step(dt, t) {
       d.anim = null;
       if (gateStareT > 0) {
         d.watchP = camP;
-        faceTo(d, camP.x, camP.z, dt * 1.6);
+        d.faceTo(camP.x, camP.z, dt * 1.6);
         if (GAME.phase === 'gate' && (d.bcv || (d.bcj || 0) > 0)) {
           d.bcv = (d.bcv || 0) - 16 * dt;
           d.bcj = (d.bcj || 0) + d.bcv * dt;
@@ -16775,14 +16663,14 @@ function step(dt, t) {
     } else if (d.state === 'idle') {
       d.moving = 0;
       d.wait -= dt;
-      if (d.mate) faceTo(d, d.mate.x, d.mate.z, dt);
-      else if (d.faceP) faceTo(d, d.faceP.x, d.faceP.z, dt);
+      if (d.mate) d.faceTo(d.mate.x, d.mate.z, dt);
+      else if (d.faceP) d.faceTo(d.faceP.x, d.faceP.z, dt);
       if (d.wait <= 0) newTarget(d);
       if (banter && d.bubbleT <= 0 && !d.convBusy && dist2(d, me) < 22) {
         banter = false;
         const near = npcs.find(o => o !== d && !o.gone && dist2(o, d) < 3);
-        say(d, d.rogue && !near && rnd() < (arc.hint1 ? 0.85 : 0.45) && (!onScreen(d, 14) || (relNote(d, 'mutter'), true)) ? pick(CLUE2_TX.mutter) : (!near ? pickItem(LINES.solo, 'ls') : near.fam === d.fam ? pickItem(LINES.mate, 'lm') : pickItem(LINES.rival, 'lr')));
-        if (near) faceTo(d, near.x, near.z, 1);
+        d.say(d.rogue && !near && rnd() < (arc.hint1 ? 0.85 : 0.45) && (!onScreen(d, 14) || (relNote(d, 'mutter'), true)) ? pick(CLUE2_TX.mutter) : (!near ? pickItem(LINES.solo, 'ls') : near.fam === d.fam ? pickItem(LINES.mate, 'lm') : pickItem(LINES.rival, 'lr')));
+        if (near) d.faceTo(near.x, near.z, 1);
       }
     } else if (d.state === 'ask') {
       d.stT += dt;
@@ -16884,8 +16772,7 @@ function step(dt, t) {
       }
     }
   // CITY: crowd pushes must obey deck boundaries too.
-  for (const d of all)
-    if (!d.fixed && !d.gone) confine(d);
+  for (const d of all) if (!d.fixed && !d.gone) d.confine();
   if (GAME.phase === 'play') {
     bumpT = bump ? bumpT + dt : Math.max(0, bumpT - dt * 2);
     if (bumpT > 1.2) {
@@ -16907,7 +16794,7 @@ function step(dt, t) {
       else {
         const d = dlg.npc;
         closeDialog();
-        say(d, TX.b.freeze);
+        d.say(TX.b.freeze);
         addSus(18, TX.why.slow, d);
         note(me, 'slow');
       }
@@ -16918,7 +16805,7 @@ function step(dt, t) {
     GAME.outT += dt;
     if (GAME.outT > 0.5 && GAME.outT - dt <= 0.5)
       for (const d of npcs)
-        if (d !== GAME.outBy && dist2(d, me) < 16) say(d, TX.b.out, 4);
+        if (d !== GAME.outBy && dist2(d, me) < 16) d.say(TX.b.out, 4);
     if (ofx) updateOutFx(dt);
     else if (GAME.outT > 2.2 && $('out').style.display !== 'flex') showOut();
   }
@@ -17000,7 +16887,7 @@ function step(dt, t) {
     camera.rotation.set(pitch - 0.08 - dlgK * 0.34, yaw, 0);
   }
   // CITY: near/far stairs and city animations.
-  CITY_VIEW.update(camera, t);
+  CITY_VIEW.update(t);
   camera.updateMatrixWorld();
   // ---- 姿勢・遊具・空 ----
   for (const d of all) pose(d, dt, t);

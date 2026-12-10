@@ -739,32 +739,38 @@ export function generateCity(seed = 0) {
     findPath,
     areaOf,
     nearest,
+
     pathLen(from, to) {
       const p = findPath(from, to);
       if (!p.length) return Infinity;
       return p.reduce((a, b, i) => a + distance(i ? p[i - 1] : from, b), 0);
     },
+
     camClear(x, y, z) {
       const i = idAt(x, z);
       if (i < 0) return false;
       const t = tiles[i];
       return t.type === 'blocked' ? y >= (t.solid || 0) + .3 : y >= heightAt(x, z) + .3;
     },
+
     randIn(zoneId) {
       const cells = walkableCells(zoneId);
       if (!cells.length) return nearest(HUB);
       const p = point(cells[Math.floor(random() * cells.length)]);
       return { ...p, y: heightAt(p.x, p.z) };
     },
+
     pickZone() {
       return random() < .36 ? 'park' : zones[1 + Math.floor(random() * (zones.length - 1))].id;
     },
+
     setObstacles(list) {
       circles.length = 0;
       for (const o of list) circles.push(o);
       rebuild();
       refreshSpots();
     },
+
     sealZone(id) {
       const zone = zones.find(o => o.id === id);
       if (!zone || id === 'park' || zone.sealed) return false;
@@ -776,6 +782,7 @@ export function generateCity(seed = 0) {
       refreshSpots();
       return true;
     },
+
     lineClear: trace
   };
 }

@@ -121,9 +121,9 @@ export default class BoxYeet extends YeetKind {
     this.flapSet(Y);
   }
 
-  act(Y, _dt, T) {
-    const t = Y.tt,
-      who = Y.crew[0] || Y.drag[0];
+  act(Y, _, T) {
+    const t = Y.tt;
+    const who = Y.crew[0] || Y.drag[0];
     if (!Y.stamped) {
       Y.stamped = true;
       for (const m of Y.stamps) m.visible = true;

@@ -47,7 +47,7 @@ export default class Hammer extends YeetKind {
     }
     if (Y.tt > 1.8) {
       if (g) {
-        say(g, T.hammerGo, 1.6);
+        g.say(T.hammerGo, 1.6);
         g.anim = 'throw';
       }
       this.launch(Y, -Math.sin(Y.th) * 14, 11, Math.cos(Y.th) * 14);

@@ -659,9 +659,7 @@ export default class Band {
   playMainStyle(i, t, e, S) {
     const bar = Math.floor(i / 8);
     const slow = this.style === 'slowburn';
-    const [root0, q] = slow
-      ? [40 + this.key + SLOWBURN_PROG[bar % 8][0], SLOWBURN_PROG[bar % 8][1]]
-      : this.prog[bar % 12];
+    const [root0, q] = slow ? [40 + this.key + SLOWBURN_PROG[bar % 8][0], SLOWBURN_PROG[bar % 8][1]] : this.prog[bar % 12];
     const root = root0 + this.lift;
     const third = q === 'm' ? 3 : 4;
     const swings = (this.style === 'shuffle' || this.style === 'night') && e % 2;

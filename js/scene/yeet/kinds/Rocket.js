@@ -38,7 +38,7 @@ export default class Rocket extends YeetKind {
     Y.py = Y.gy + 0.6 * k;
   }
 
-  act(Y, _dt, T) {
+  act(Y, _, T) {
     const g = Y.rocket;
     if (Y.tt < 1.2) {
       g.position.x = Y.S.x + R(-0.04, 0.04);

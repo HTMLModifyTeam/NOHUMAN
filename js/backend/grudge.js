@@ -1,4 +1,4 @@
-import { CITY, Music, locomote, npcs, store } from '../../main.js';
+import { CITY, Music, guards, locomote, npcs, store } from '../../main.js';
 import { GAME } from '../data/GAME.js';
 import { GRUDGE_TX } from '../data/GRUDGE.js';
 import { dist2, faceTo } from '../utils/utils.js';
@@ -113,12 +113,12 @@ export default class Grudge {
     const npc = this.findSpawnCandidate(entry);
     if (!npc) return;
 
-    setName(npc, entry.name, entry.fam);
+    npc.setName(entry.name, entry.fam);
     npc.grudge = entry;
     this.placeNearPlayer(npc);
     npc.state = 'grudge';
     npc.moving = 0;
-    faceTo(npc, me.x, me.z, 1);
+    npc.faceTo(me.x, me.z, 1);
 
     this.current = { d: npc, g: entry, ph: 'greet', t: 0 };
   }
@@ -145,11 +145,11 @@ export default class Grudge {
   tickGreet(state, dt) {
     const npc = state.d;
     npc.moving = 0;
-    faceTo(npc, me.x, me.z, dt * 3);
+    npc.faceTo(me.x, me.z, dt * 3);
 
     if (state.t > Grudge.GREET_SAY_AT && !state.said) {
       state.said = true;
-      say(npc, GRUDGE_TX.welcome, 3.2);
+      npc.say(GRUDGE_TX.welcome, 3.2);
     }
     if (state.t > Grudge.GREET_END) {
       this.enter('wait');
@@ -169,9 +169,9 @@ export default class Grudge {
     const arrived = locomote(npc, me.x, me.z, Grudge.COME_RADIUS, dt, Grudge.COME_SPEED);
     if (!arrived && state.t <= Grudge.COME_LIMIT) return;
 
-    faceTo(npc, me.x, me.z, 1);
+    npc.faceTo(me.x, me.z, 1);
     npc.moving = 0;
-    say(npc, GRUDGE_TX.remember, 4.4);
+    npc.say(GRUDGE_TX.remember, 4.4);
     toast(GRUDGE_TX.toast(npc.name), 4);
     Music.se('rumor');
     this.enter('follow');
@@ -184,12 +184,12 @@ export default class Grudge {
       locomote(npc, me.x, me.z, Grudge.FOLLOW_SPEED, dt, Grudge.FOLLOW_ACCEL);
     } else {
       npc.moving = 0;
-      faceTo(npc, me.x, me.z, dt * 4);
+      npc.faceTo(me.x, me.z, dt * 4);
     }
 
     if (state.t > state.nf && state.t < Grudge.FOLLOW_LINE_END) {
       state.nf += Grudge.FOLLOW_LINE_GAP;
-      say(npc, pick(GRUDGE_TX.follow), 2.4);
+      npc.say(pick(GRUDGE_TX.follow), 2.4);
     }
     if (state.t > Grudge.FOLLOW_END) {
       this.enter('toGuard');
@@ -209,10 +209,10 @@ export default class Grudge {
     if (!arrived && state.t <= Grudge.GUARD_LIMIT) return;
 
     npc.moving = 0;
-    faceTo(npc, guard.x, guard.z, 1);
+    npc.faceTo(guard.x, guard.z, 1);
     const hours = 1 + Math.floor(Math.random() * 11);
     const minutes = 10 + Math.floor(Math.random() * 50);
-    say(npc, GRUDGE_TX.report(hours, minutes, pick(GRUDGE_TX.acts)), 4.2);
+    npc.say(GRUDGE_TX.report(hours, minutes, pick(GRUDGE_TX.acts)), 4.2);
     this.enter('judge');
   }
 
@@ -221,7 +221,7 @@ export default class Grudge {
 
     const level = state.g.lv || 1;
     const suspicion = Math.min(Grudge.SUSPICION_CAP, Grudge.SUSPICION_BASE + Grudge.SUSPICION_PER_LEVEL * level);
-    say(state.gd, GRUDGE_TX.guard, 3.4);
+    state.gd.say(GRUDGE_TX.guard, 3.4);
     Music.se('alarm', true);
     addSus(suspicion, GRUDGE_TX.why, state.d);
     this.drop(state.g.name);
@@ -232,8 +232,8 @@ export default class Grudge {
     const npc = state.d;
     if (state.t > Grudge.SMUG_SAY_AT && !state.sm) {
       state.sm = true;
-      faceTo(npc, me.x, me.z, 1);
-      say(npc, GRUDGE_TX.smug, 3);
+      npc.faceTo(me.x, me.z, 1);
+      npc.say(GRUDGE_TX.smug, 3);
     }
     if (state.t > Grudge.SMUG_END) {
       this.settle(npc);
@@ -248,7 +248,7 @@ export default class Grudge {
     if (!Grudge.APOLOGY_RE.test(text)) return false;
     if (state.ph === 'judge' || state.ph === 'smug') return false;
 
-    say(npc, GRUDGE_TX.forgive, 3.6);
+    npc.say(GRUDGE_TX.forgive, 3.6);
     trust(npc, Grudge.FORGIVE_TRUST);
     this.drop(state.g.name);
     npc.grudge = null;

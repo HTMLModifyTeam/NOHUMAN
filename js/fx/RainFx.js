@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { sceneSpr } from '../../main.js';
+import { sceneSpr, camera } from '../../main.js';
 import { R } from '../utils/Random.js';
 
 const FLOATS_PER_DROP = 6;
@@ -11,8 +11,7 @@ const DROP_LENGTH = 0.45;
 const DROP_SLANT = 0.05;
 
 export default class RainFx {
-  constructor(camera, amount = 700) {
-    this.camera = camera;
+  constructor(amount = 700) {
     this.amount = amount;
     this.positions = new Float32Array(amount * FLOATS_PER_DROP);
     this.mesh = null;
@@ -50,15 +49,15 @@ export default class RainFx {
     return mesh;
   }
 
-  isOutOfRange(index, camera) {
+  isOutOfRange(index, pos) {
     const P = this.positions;
-    return P[index + 1] < 0 || Math.abs(P[index] - camera.x) > AREA_RADIUS || Math.abs(P[index + 2] - camera.z) > AREA_RADIUS;
+    return P[index + 1] < 0 || Math.abs(P[index] - pos.x) > AREA_RADIUS || Math.abs(P[index + 2] - pos.z) > AREA_RADIUS;
   }
 
-  spawn(index, camera) {
+  spawn(index, pos) {
     const P = this.positions;
-    const x = camera.x + R(-AREA_RADIUS, AREA_RADIUS);
-    const z = camera.z + R(-AREA_RADIUS, AREA_RADIUS);
+    const x = pos.x + R(-AREA_RADIUS, AREA_RADIUS);
+    const z = pos.z + R(-AREA_RADIUS, AREA_RADIUS);
     const y = this.seeded ? R(RESPAWN_MIN_HEIGHT, SPAWN_HEIGHT) : R(0, SPAWN_HEIGHT);
     P[index] = x;
     P[index + 1] = y;
@@ -71,12 +70,12 @@ export default class RainFx {
   update(dt) {
     if (!this.visible) return;
     const P = this.positions;
-    const camera = this.camera.position;
+    const camPos = camera.position;
     const fall = FALL_SPEED * dt;
     for (let i = 0; i < this.amount; i++) {
       const index = i * FLOATS_PER_DROP;
-      if (!this.seeded || this.isOutOfRange(index, camera)) {
-        this.spawn(index, camera);
+      if (!this.seeded || this.isOutOfRange(index, camPos)) {
+        this.spawn(index, camPos);
       } else {
         P[index + 1] -= fall;
         P[index + 4] -= fall;

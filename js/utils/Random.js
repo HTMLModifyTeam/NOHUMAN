@@ -16,7 +16,6 @@ export function shuffle(arr) {
   return arr;
 }
 
-export const shuffled = (arr) => shuffle([...arr]);
 export const R = (a, b) => a + (b - a) * rnd();
 export const pick = a => a[Math.floor(rnd() * a.length)];
 

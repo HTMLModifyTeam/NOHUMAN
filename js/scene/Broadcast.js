@@ -1,11 +1,11 @@
-import { bcBusy, bcHold, CITY, Music, npcs, escorts, say } from '../../main.js';
+import { bcBusy, bcHold, camera, CITY, escorts, guards, Music, npcs, say } from '../../main.js';
 import { arc } from '../data/ARC.js';
 import { BC_TX } from '../data/BROADCAST.js';
 import { CAPTCHA } from '../data/CAPTCHA.js';
 import { GAME } from '../data/GAME.js';
 import RainFx from '../fx/RainFx.js';
 import ScanBeam from '../objects/ScanBeam.js';
-import { pick, R, rnd, pickItem } from '../utils/Random.js';
+import { pick, pickItem, R, rnd } from '../utils/Random.js';
 import { $ } from '../utils/utils.js';
 
 const SWEEP_TEXT = {
@@ -58,18 +58,15 @@ function tagVariants(n) {
 export default class Broadcast {
   #jumpBtn = $('jump');
 
-  constructor(o) {
-    Object.assign(this, {
-      camera: null,
-      playLog: null,
-    }, o);
+  constructor(playLog) {
+    this.playLog = playLog;
 
     this.current = null;
     this.visible = null;
     this.sweepQueue = null;
     this.timer = COOLDOWN();
     this.order = 0;
-    this.rainFx = new RainFx(this.camera);
+    this.rainFx = new RainFx(camera);
     this.scanBeam = new ScanBeam();
   }
 
@@ -137,7 +134,7 @@ export default class Broadcast {
     const guard = guards.filter(o => o.state === 'guard').sort((a, b) => dist2(a, npc) - dist2(b, npc))[0];
     missed++;
     if (guard) say(guard, line, 4);
-    say(npc, pick(TX.b.caughtH), 3);
+    npc.say(pick(TX.b.caughtH), 3);
     relNote(npc, 'outHuman');
     spotHuman(npc, name);
     escortOut(npc);
@@ -351,7 +348,7 @@ export default class Broadcast {
       if (d.gone || d.slipped || cur.t <= 6.5 + rnd() * 3) continue;
       d.slipped = true;
       this.markFail(d);
-      say(d, pick(B.slip), 2.4);
+      d.say(pick(B.slip), 2.4);
       note(d, 'scratch');
       d.anim = 'scratch';
     }
@@ -381,7 +378,7 @@ export default class Broadcast {
       d.flinched = true;
       if (rnd() >= 0.55) continue;
       this.markFail(d);
-      say(d, pick(B.flinch), 2.4);
+      d.say(pick(B.flinch), 2.4);
       note(d, 'nervous');
       d.anim = 'scratch';
     }
@@ -421,7 +418,7 @@ export default class Broadcast {
       d.wetT -= dt;
       if (d.wetT > 0) continue;
       this.markFail(d);
-      say(d, pick(B.wet), 2.6);
+      d.say(pick(B.wet), 2.6);
       note(d, 'run');
       d.runT = 6;
     }

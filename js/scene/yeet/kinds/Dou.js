@@ -27,7 +27,7 @@ export default class Dou extends YeetKind {
     });
   }
 
-  act(Y, _dt, T) {
+  act(Y, _, T) {
     const kk = Math.floor(Y.tt / 0.75);
     const f = (Y.tt % 0.75) / 0.75;
     if (kk !== Y.n && kk < 2) {

@@ -1,12 +1,12 @@
 import * as THREE from 'three';
+import { board, camera, CITY } from '../../main.js';
 import { CITY_TX as CTX } from '../data/city_tx.js';
 import { AREA_TX as TXA } from '../data/TX.js';
-import { bakeCity, dressCity } from './city_dress.js';
-import { box, cyl, mat, sceneGeo } from '../utils/GeoUtils.js';
-import { boardTexture } from '../textures/Board.js';
-import { ob, bench, chair, crowns } from './objects.js';
 import { secCam } from '../objects/Basics.js';
-import { board, CITY } from '../../main.js';
+import { boardTexture } from '../textures/Board.js';
+import { box, cyl, mat, sceneGeo } from '../utils/GeoUtils.js';
+import { bakeCity, dressCity } from './city_dress.js';
+import { bench, chair, crowns, ob } from './objects.js';
 
 const GRID = 60;
 const CELL_COUNT = GRID * GRID;
@@ -322,7 +322,7 @@ export function buildCity(signs) {
 
   const furnishAlley = zone => {
     sign([...CTX.graffiti, CTX.header], zone.x1 - 1, 1.8, zone.z1 - 9, -Math.PI / 2, 4, true);
-    secCam([zone.x0 + 1, zone.z1 - 5], {height: 3.4, broken: true});
+    secCam([zone.x0 + 1, zone.z1 - 5], { height: 3.4, broken: true });
     for (let k = 0; k < 3; k++) {
       const x = zone.x0 + .3;
       const z = zone.z1 - 4 - k * 3;
@@ -399,7 +399,7 @@ export function buildCity(signs) {
       cyl(.05, .05, .72, COLORS.grey, x, 0, z, 8);
       cyl(.5, .5, .06, COLORS.white, x, .72, z, 20);
     }],
-    ['bar', () => {}]
+    ['bar', () => { }]
   ]);
 
   const propExtras = new Map([
@@ -471,7 +471,7 @@ export function buildCity(signs) {
   bakeCity(sceneGeo, originalChildren, o => animated.has(o) || seasonal.has(o.material));
 
   return {
-    update(camera, t) {
+    update(t) {
       for (const r of lod) {
         const close = Math.hypot(camera.position.x - r.x, camera.position.z - r.z) < LOD_DISTANCE;
         r.near.visible = close;

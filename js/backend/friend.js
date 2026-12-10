@@ -128,7 +128,7 @@ export default class Friend {
     if (!npc) return;
 
     const level = Math.max(1, Math.min(Friend.MAX_SAVED, entry.lv || 1));
-    setName(npc, entry.name, entry.fam);
+    npc.setName(entry.name, entry.fam);
     npc.trust = Friend.TRUST_BY_LEVEL[level];
     npc.friendWhy = entry.why;
     refreshHearts(npc);
@@ -136,7 +136,7 @@ export default class Friend {
     this.place(npc, this.offsetFromPlayer(7, 2.5));
     npc.state = 'friend';
     npc.moving = 0;
-    faceTo(npc, me.x, me.z, 1);
+    npc.faceTo(me.x, me.z, 1);
 
     this.run.idx = npcs.indexOf(npc);
     this.run.greetT = G ? Friend.GREET_DELAY_WITH_GUI : Friend.GREET_DELAY;
@@ -157,10 +157,10 @@ export default class Friend {
   }
 
   speakGreeting(npc) {
-    say(npc, FRIEND_TX.hello, 3);
+    npc.say(FRIEND_TX.hello, 3);
 
     setTimeout(() => {
-      if (!npc.gone) say(npc, FRIEND_TX[npc.friendWhy || 'trust'], 3.4);
+      if (!npc.gone) npc.say(FRIEND_TX[npc.friendWhy || 'trust'], 3.4);
 
       setTimeout(() => {
         if (npc.state === 'friend') {
@@ -199,7 +199,7 @@ export default class Friend {
     }
 
     npc.moving = 0;
-    faceTo(npc, me.x, me.z, 1);
+    npc.faceTo(me.x, me.z, 1);
     this.speakGreeting(npc);
     run.greeted = true;
     playLog('friend', { k: 'hello', name: npc.name });
@@ -217,7 +217,7 @@ export default class Friend {
     npc.warnT = playT + Friend.PROTECT_WARN_SECONDS;
     $('bar').firstElementChild.style.width = `${Friend.PROTECT_SUSPICION}%`;
 
-    say(npc, FRIEND_TX.save, 5);
+    npc.say(FRIEND_TX.save, 5);
     toast(FRIEND_TX.toast(npc.name), 4);
     Music.se('rumor');
     playLog('friend', { k: 'save', name: npc.name });

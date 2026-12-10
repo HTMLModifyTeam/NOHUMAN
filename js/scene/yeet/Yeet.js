@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { camera, CITY, guards, isOpenAtLevel, locomote, me, Music, npcs, ofx, refreshHC, say, sceneSpr, starPop, newTarget } from '../../../main.js';
+import { camera, CITY, guards, isOpenAtLevel, locomote, me, Music, npcs, ofx, refreshHC, sceneSpr, starPop, newTarget } from '../../../main.js';
 import { GUARD_POST } from '../../data/data.js';
 import { GRUDGE_TX } from '../../data/GRUDGE.js';
 import { JEER_TX, YEET_KINDS, YEET_SHOW_TX, YEET_TX } from '../../data/YEET.js';
@@ -201,10 +201,10 @@ export default class YeetShow {
       }
     }
     for (const m of Y.grow) m.scale.multiplyScalar(0.01);
-    say(d, pick(YEET_SHOW_TX.grab), 1.8);
+    d.say(pick(YEET_SHOW_TX.grab), 1.8);
     this.se('alarm', Y);
     for (const o of npcs) {
-      if (o !== d && !o.gone && !o.yeeting && o.state !== 'event' && dist2(o, d) < 9 && Math.random() < 0.4) say(o, pickItem(JEER_TX, 'jeer'), 2.4);
+      if (o !== d && !o.gone && !o.yeeting && o.state !== 'event' && dist2(o, d) < 9 && Math.random() < 0.4) o.say(pickItem(JEER_TX, 'jeer'), 2.4);
     }
     this.yeets.push(Y);
     refreshHC();
@@ -214,13 +214,13 @@ export default class YeetShow {
   launch(Y, vx, vy, vz) {
     if (Y.d === me) Music.out();
     Object.assign(Y, { st: 'fly', ph: 9, ft: 0, vx, vy, vz, fx: Y.px, fy: Y.py, fz: Y.pz });
-    say(Y.d, pick(YEET_TX.fly), 2.4);
+    Y.d.say(pick(YEET_TX.fly), 2.4);
     if (!Y.float) this.se('whoosh', Y);
     this.caption(Y, 'go');
     Y.crew.forEach((o, i) => {
       o.anim = 'cheer';
       o.jump = 0;
-      if (i < 2) say(o, pick(YEET_TX.cheer), 2.2);
+      if (i < 2) o.say(pick(YEET_TX.cheer), 2.2);
     });
   }
 
@@ -324,7 +324,7 @@ export default class YeetShow {
     this.gatherCrew(Y, dt);
     if ((arrived && Y.tt > 0.9) || Y.tt > 1.4) {
       Y.next('drag');
-      say(Y.d, pick(YEET_SHOW_TX.drag), 2.2);
+      Y.d.say(pick(YEET_SHOW_TX.drag), 2.2);
       this.caption(Y, 'drag');
     }
   }
@@ -345,7 +345,7 @@ export default class YeetShow {
     Y.d.anim = 'nervous';
     if (Y.tt > 1.6 && !Y.said2) {
       Y.said2 = true;
-      say(Y.d, pick(YEET_SHOW_TX.drag), 1.8);
+      Y.d.say(pick(YEET_SHOW_TX.drag), 1.8);
     }
     this.hold(Y, dt, Y.ry, true);
     const grown = Math.max(0.01, Math.min(1, Y.tt / 0.8));
@@ -380,7 +380,7 @@ export default class YeetShow {
     if (Y.tt >= 0.5 && !Y.belted) {
       Y.belted = true;
       this.se('tick', Y);
-      say(Y.d, YEET_SHOW_TX.belt, 1.6);
+      Y.d.say(YEET_SHOW_TX.belt, 1.6);
     }
     if (Y.tt > 1.4) {
       Y.next('plea');
@@ -407,7 +407,7 @@ export default class YeetShow {
       Y.pl = n;
       const speakers = [Y.d, Y.drag[0] || Y.crew[0], Y.d, Y.crew[1] || Y.crew[0] || Y.drag[1]];
       const who = speakers[n];
-      if (who) say(who, this.pleaLine(Y, n), 1.6);
+      if (who) who.say(this.pleaLine(Y, n), 1.6);
     }
     if (Y.kind !== 'dou') {
       Y.crew.forEach(o => {
@@ -419,7 +419,7 @@ export default class YeetShow {
       Y.askLast = Y.tt;
       Y.lwN0 = lwCount;
       const who = Y.crew[0] || Y.drag[0];
-      if (who) say(who, LW_TX.ask, 3.2);
+      if (who) who.say(LW_TX.ask, 3.2);
       lastWordsNudge();
     }
     const done = Y.d !== me
@@ -439,7 +439,7 @@ export default class YeetShow {
     const n = Math.floor(Y.tt / 0.65);
     if (n !== Y.cn && n < 3) {
       Y.cn = n;
-      Y.crew.slice(0, 3).forEach(o => say(o, YEET_SHOW_TX.count[n], 0.6));
+      Y.crew.slice(0, 3).forEach(o => o.say(YEET_SHOW_TX.count[n], 0.6));
       this.se('tick', Y);
       this.caption(Y, 'count', 3 - n);
     }

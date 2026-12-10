@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { camera, me, say, sceneSpr } from '../../../../main.js';
+import { camera, me, sceneSpr } from '../../../../main.js';
 import { YEET_TX } from '../../../data/YEET.js';
 import { trashCurTex, trashDlgTex } from '../../../textures/Trash.js';
 import { mat, sceneGeo } from '../../../utils/GeoUtils.js';
@@ -103,7 +103,7 @@ export default class Trash extends YeetKind {
     Y.cur.position.set(Y.S.x + 0.2 * (1 - f), Y.gy + 3.0 - f * 2.25, Y.S.z);
   }
 
-  act(Y, _dt, T) {
+  act(Y, _, T) {
     const t = Y.tt;
     const f = Y.dir;
     const B = Y.bin;
@@ -179,7 +179,7 @@ export default class Trash extends YeetKind {
       }
       if (t > 2.65) {
         const o = Y.crew[0] || Y.drag[0];
-        if (o) say(o, T.trashDone, 2.0);
+        if (o) o.say(T.trashDone, 2.0);
         Y.py = Y.gy + 2.1;
         Y.px = B.x;
         Y.pz = B.z;

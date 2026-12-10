@@ -31,7 +31,7 @@ export default class Tramp extends YeetKind {
     Y.py = Y.gy + 0.62 * k;
   }
 
-  act(Y, _dt, T) {
+  act(Y, _, T) {
     const H = [1.4, 3.0, 5.0];
     const P = [0.55, 0.75, 0.95];
 

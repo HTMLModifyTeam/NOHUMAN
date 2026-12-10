@@ -66,7 +66,7 @@ export default class Ufo extends YeetKind {
     this.claw(Y);
   }
 
-  act(Y, _dt, T) {
+  act(Y, _, T) {
     const t = Y.tt;
     const low = 1.35;
     const F = Y.ufoF || (Y.ufoF = {});
@@ -91,7 +91,7 @@ export default class Ufo extends YeetKind {
         F.top = Y.py;
         Y.open = 0.3;
         this.se('boing', Y);
-        if (who) say(who, T.ufoMiss, 1.2);
+        if (who) who.say(T.ufoMiss, 1.2);
       }
       const f = Math.min(1, (t - 1.4) / 0.42);
       Y.py = F.top - (F.top - Y.gy - 0.25) * f * f;
@@ -113,7 +113,7 @@ export default class Ufo extends YeetKind {
       }
     } else {
       this.claw(Y);
-      if (who) say(who, T.ufoGot, 1.6);
+      if (who) who.say(T.ufoGot, 1.6);
       this.se('ok', Y);
       this.attach(Y, Y.claw, 'carry');
       Y.acc = 9;

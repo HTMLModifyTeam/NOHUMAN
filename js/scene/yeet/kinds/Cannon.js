@@ -42,7 +42,7 @@ export default class Cannon extends YeetKind {
     Y.pz = Y.S.z + a.z * s;
   }
 
-  act(Y, _dt, T) {
+  act(Y, _, T) {
     if (Math.floor(Y.tt / 0.3) !== Y.fz2) {
       Y.fz2 = Math.floor(Y.tt / 0.3);
       this.se('tick', Y);

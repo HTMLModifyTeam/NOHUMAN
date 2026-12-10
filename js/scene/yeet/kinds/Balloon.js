@@ -66,7 +66,7 @@ export default class Balloon extends YeetKind {
     }
   }
 
-  act(Y, _dt, T) {
+  act(Y, _, T) {
     if (!Y.saidGo) {
       Y.saidGo = true;
       Y.crew.forEach((o, j) => {

@@ -22,7 +22,7 @@ export default class Catapult extends YeetKind {
     Y.pz = Y.S.z + 0.75;
   }
 
-  act(Y, _dt, T) {
+  act(Y, _, T) {
     const k = Math.min(1, Y.tt / 0.45);
     Y.board.position.y = Y.gy + 0.5 - k * 0.25;
     Y.py = Y.board.position.y + 0.06;

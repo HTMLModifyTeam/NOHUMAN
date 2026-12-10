@@ -59,7 +59,6 @@ export function tree(x, z, s = 1) {
   if (Math.abs(x) < 22 && Math.abs(z) < 17) ob(x, z, 0.4);
 }
 
-// ベンチ
 export function bench(x, z, ry) {
   const g = new THREE.Group();
   g.position.set(x, 0, z);

@@ -66,7 +66,7 @@ export default class GolfYeet extends YeetKind {
     this.club(Y);
   }
 
-  act(Y, _dt, T) {
+  act(Y, _, T) {
     Y.swing = true;
     const t = Y.tt;
     const g = Y.drag[0];
