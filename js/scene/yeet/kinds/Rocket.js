@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { say } from '../../../../main.js';
-import { sceneGeo } from '../../../utils/GeoUtils.js';
+import { mat, sceneGeo } from '../../../utils/GeoUtils.js';
 import YeetKind from '../YeetKind.js';
 
 export default class Rocket extends YeetKind {

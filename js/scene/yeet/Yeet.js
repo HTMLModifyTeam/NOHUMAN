@@ -1,9 +1,10 @@
 import * as THREE from 'three';
-import { clamp } from 'three/src/math/MathUtils.js';
-import { CITY, isOpenAtLevel, say, sceneSpr } from '../../../main.js';
+import { camera, CITY, guards, isOpenAtLevel, locomote, me, Music, npcs, ofx, refreshHC, say, sceneSpr, starPop } from '../../../main.js';
 import { GRUDGE_TX } from '../../data/GRUDGE.js';
-import { YEET_KINDS, YEET_SHOW_TX, YEET_TX } from '../../data/YEET.js';
+import { JEER_TX, YEET_KINDS, YEET_SHOW_TX, YEET_TX } from '../../data/YEET.js';
 import { textTex } from '../../utils/CanvasUtils.js';
+import { pick, pickItem, R } from '../../utils/Random.js';
+import { clamp, dist2, faceTo } from '../../utils/utils.js';
 import { Balloon, Box, Cannon, Catapult, Dou, Fan, Golf, Hammer, Rocket, Seesaw, Sling, Tramp, Trash, Ufo } from './kinds/Kinds.js';
 
 class Yeet {

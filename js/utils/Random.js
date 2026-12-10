@@ -19,3 +19,32 @@ export function shuffle(arr) {
 export const shuffled = (arr) => shuffle([...arr]);
 export const R = (a, b) => a + (b - a) * rnd();
 export const pick = a => a[Math.floor(rnd() * a.length)];
+
+// To avoid repeating the same sentences, output each item from every category exactly once before reshuffling.
+const bagsByList = new WeakMap();
+const bagsByKey = new Map();
+
+export function pickItem(list, key) {
+  const n = list.length;
+  if (n === 0) return undefined;
+
+  const id = key ?? list;
+  const store = typeof id === 'object' || typeof id === 'function' ? bagsByList : bagsByKey;
+  let bag = store.get(id);
+
+  // Refill when empty, or when the list size changed
+  if (!bag || bag.pos >= bag.order.length || bag.size !== n) {
+    const order = shuffle(Array.from({ length: n }, (_, i) => i));
+    const last = bag ? bag.last : -1;
+    if (n > 1 && order[0] === last) {
+      const j = 1 + Math.floor(rnd() * (n - 1));
+      [order[0], order[j]] = [order[j], order[0]];
+    }
+    bag = { order, pos: 0, size: n, last };
+    try { store.set(id, bag); } catch { }
+  }
+
+  const i = bag.order[bag.pos++];
+  bag.last = i;
+  return list[i];
+}

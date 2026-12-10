@@ -35,3 +35,5 @@ export const YEET_SHOW_TX = {
   capCount: (n, k) => `LIVE: ejecting ${n} in …${k}`,
   capGo: n => `LIVE: ${n} EJECTED!`
 };
+
+export const JEER_TX = ['Get out!', 'Get ooout!', 'Go home!', 'No humans allowed!', "Don't come back!", 'Bye-bye!', 'Never again!', "The exit's that way!", 'AI only here!', 'So long, human.', 'Take it away, security!', "It's in the logs now.", 'Did you read the sign?', "You won't get in next time."];

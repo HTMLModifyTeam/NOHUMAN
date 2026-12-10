@@ -16,7 +16,7 @@ import { HUNT } from './js/data/HUNT.js';
 import { REACT } from './js/data/REACT.js';
 import { TRAP_DECK, TRAP_KIND, TRAP_TX } from './js/data/TRAP.js';
 import { ALL_TX, BAIT_SCRIPTS, IX_TX } from './js/data/TX.js';
-import { YEET_KINDS } from './js/data/YEET.js';
+import { YEET_KINDS, JEER_TX } from './js/data/YEET.js';
 import FpsStats from './js/fps-stats.js';
 import DataLoader from './js/loaders/DataLoader.js';
 import { buildFence, buildGate, secCam, secCams } from './js/objects/Basics.js';
@@ -33,7 +33,7 @@ import { WORLD_SIZE, groundTex, paintGround } from './js/textures/Ground.js';
 import { tagTexture } from './js/textures/Tag.js';
 import { canvasTex, makeCanvas, textTex } from './js/utils/CanvasUtils.js';
 import { box, cyl, mat, sceneGeo } from './js/utils/GeoUtils.js';
-import { R, pick, rnd, shuffle } from './js/utils/Random.js';
+import { R, pick, rnd, pickItem } from './js/utils/Random.js';
 import Store from './js/utils/Store.js';
 import { $, angDiff, clamp, dist2, escH, faceTo, resEl } from './js/utils/utils.js';
 import YeetShow from './js/scene/yeet/Yeet.js';
@@ -150,7 +150,7 @@ renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
 renderer.autoClear = false;
 document.body.prepend(renderer.domElement);
 const canvas = renderer.domElement;
-const camera = new Camera();
+export const camera = new Camera();
 export const sceneSpr = new THREE.Scene(); // Illustrations without outlines (name tags, speech bubbles, clouds)
 const orthoCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
@@ -602,9 +602,8 @@ function humanName() {
   }
 }
 
-const me = new Player('GPT SOL', 'GPT', 0, 11);
-
-const guards = [[-2.1, 15.3], [2.1, 15.3]].map(([x, z]) => {
+export const me = new Player('GPT SOL', 'GPT', 0, 11);
+export const guards = [[-2.1, 15.3], [2.1, 15.3]].map(([x, z]) => {
   const d = new Character('ZONE SECURITY', 'SECURITY', x, z);
   d.h = Math.PI;
   d.fixed = true;
@@ -1400,12 +1399,12 @@ const OUTFX_TX = {
   fly: 'Waaaaaah',
   cheer: ['It flew!', 'Bye-bye!', 'Human, ejected!', 'Nice distance.']
 };
-let ofx = null,
+export let ofx = null,
   fxCam = null,
   snapReq = null;
 let starTex = null;
 
-function starPop(x, y, z) {
+export function starPop(x, y, z) {
   if (!starTex) starTex = textTex(128, 128, g => {
     g.translate(64, 64);
     g.beginPath();
@@ -9135,7 +9134,7 @@ function hiddenLeft() {
   return humanNPCs.filter(d => !d.gone && d.state !== 'leaving').length;
 }
 
-function refreshHC() {
+export function refreshHC() {
   $('hc').textContent = TX.rep.left(hiddenLeft());
 }
 
@@ -11182,33 +11181,6 @@ function humanTip(d) {
 
 function freeTalker(d) {
   return d && !d.gone && !d.human && !d.convBusy && (d.state === 'idle' || d.state === 'wander');
-}
-// 同じ文が続かないよう、種類ごとに全部を一回ずつ出しきってから、また混ぜ直す
-const bagsByList = new WeakMap();
-const bagsByKey = new Map();
-function pickItem(list, key) {
-  const n = list.length;
-  if (n === 0) return undefined;
-
-  const id = key ?? list;
-  const store = typeof id === 'object' || typeof id === 'function' ? bagsByList : bagsByKey;
-  let bag = store.get(id);
-
-  // Refill when empty, or when the list size changed
-  if (!bag || bag.pos >= bag.order.length || bag.size !== n) {
-    const order = shuffle(Array.from({ length: n }, (_, i) => i));
-    const last = bag ? bag.last : -1;
-    if (n > 1 && order[0] === last) {
-      const j = 1 + Math.floor(rnd() * (n - 1));
-      [order[0], order[j]] = [order[j], order[0]];
-    }
-    bag = { order, pos: 0, size: n, last };
-    try { store.set(id, bag); } catch { }
-  }
-
-  const i = bag.order[bag.pos++];
-  bag.last = i;
-  return list[i];
 }
 
 function startConv(a, b, it, n, watch, qt) {
@@ -15833,7 +15805,6 @@ function signFade() {
   }
 }
 // ---- 遠くで人間が見つかった瞬間：右上の小窓に現場を数秒映し、近くのAIも現場を向いて叫ぶ ----
-const JEER_TX = ['Get out!', 'Get ooout!', 'Go home!', 'No humans allowed!', "Don't come back!", 'Bye-bye!', 'Never again!', "The exit's that way!", 'AI only here!', 'So long, human.', 'Take it away, security!', "It's in the logs now.", 'Did you read the sign?', "You won't get in next time."];
 const PIP_TX = {
   l: 'LIVE: A HUMAN!',
   n: n => `${n} was a human`

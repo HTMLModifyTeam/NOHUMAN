@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { me } from '../../../main.js';
+import { sceneGeo } from '../../utils/GeoUtils.js';
 
 export default class YeetKind {
   constructor(show) {
@@ -24,10 +26,7 @@ export default class YeetKind {
   fly() { }
 
   offset(Y, distance) {
-    return {
-      x: Y.S.x + Y.dir.x * distance,
-      z: Y.S.z + Y.dir.z * distance
-    };
+    return { x: Y.S.x + Y.dir.x * distance, z: Y.S.z + Y.dir.z * distance };
   }
 
   ring(Y, color) {

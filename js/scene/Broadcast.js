@@ -5,7 +5,7 @@ import { CAPTCHA } from '../data/CAPTCHA.js';
 import { GAME } from '../data/GAME.js';
 import RainFx from '../fx/RainFx.js';
 import ScanBeam from '../objects/ScanBeam.js';
-import { pick, R, rnd } from '../utils/Random.js';
+import { pick, R, rnd, pickItem } from '../utils/Random.js';
 import { $ } from '../utils/utils.js';
 
 const SWEEP_TEXT = {

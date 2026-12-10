@@ -1,8 +1,9 @@
 import * as THREE from 'three';
-import { say } from '../../../../main.js';
+import { camera, me, say, sceneSpr } from '../../../../main.js';
 import { YEET_TX } from '../../../data/YEET.js';
 import { trashCurTex, trashDlgTex } from '../../../textures/Trash.js';
-import { sceneGeo } from '../../../utils/GeoUtils.js';
+import { mat, sceneGeo } from '../../../utils/GeoUtils.js';
+import { R } from '../../../utils/Random.js';
 import YeetKind from '../YeetKind.js';
 
 export default class Trash extends YeetKind {
@@ -77,10 +78,7 @@ export default class Trash extends YeetKind {
   }
 
   spot(Y) {
-    return {
-      x: Y.S.x - Y.dir.x * 0.85,
-      z: Y.S.z - Y.dir.z * 0.85
-    };
+    return { x: Y.S.x - Y.dir.x * 0.85, z: Y.S.z - Y.dir.z * 0.85 };
   }
 
   set(Y, k) {
