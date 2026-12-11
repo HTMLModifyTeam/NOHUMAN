@@ -42,7 +42,7 @@ export default class Dou extends YeetKind {
       o.jump = Math.sin(f * Math.PI) * 0.12;
     });
     if (Y.tt >= 1.5) {
-      say(Y.crew[0] || Y.d, T.douGo, 1.6);
+      (Y.crew[0] || Y.d).say(T.douGo, 1.6);
       this.launch(Y, Y.dir.x * 8, 15, Y.dir.z * 8);
       return true;
     }

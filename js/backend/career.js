@@ -97,7 +97,7 @@ export default class Career {
     const current = {
       sec: Math.floor(GAME.playT),
       quests: this.questsThisRun,
-      _found,
+      found: _found,
       clears: clear ? 1 : 0,
       runs: end ? 1 : 0
     };

@@ -1,15 +1,18 @@
 import * as THREE from 'three';
 import { CITY, sceneSpr } from '../../main.js';
-import { obstacles } from '../city/objects.js';
 import bubbleTexture from '../textures/Bubble.js';
 import { tagTexture } from '../textures/Tag.js';
 import { R } from '../utils/Random.js';
-import { angDiff, clamp, dist2 } from '../utils/utils.js';
+import { angDiff, clamp } from '../utils/utils.js';
 import DollFactory from './Doll.js';
 
 const doll = new DollFactory();
 const TAU = Math.PI * 2;
+const GRAVITY = 16;
+const MOVE_THRESHOLD = 0.1;
+
 const heartLevel = v => v >= 35 ? 3 : v >= 20 ? 2 : v >= 8 ? 1 : 0;
+const hidesHearts = name => name === 'HUMAN' || name === 'ZERO';
 
 export class Character {
   constructor(name, fam, x, z) {
@@ -18,9 +21,12 @@ export class Character {
     this.doll = doll.create();
 
     this.x = x;
-    this.z = z;
     this.y = 0;
+    this.z = z;
     this.gy = CITY.heightAt(x, z) ?? 0;
+    this.tx = x;
+    this.tz = z;
+    this._citySafe = { x: 0, z: 0 };
 
     this.h = R(0, TAU);
     this.ph = R(0, TAU);
@@ -30,15 +36,11 @@ export class Character {
     this.moving = 0;
     this.jump = 0;
     this.fixed = false;
-
-    this.runT = 0;
     this.run = false;
-
-    this.heartLv = 0;
+    this.runT = 0;
 
     this.human = false;
     this.acts = [];
-
     this.anim = null;
     this.state = 'idle';
     this.act = 'look';
@@ -47,11 +49,9 @@ export class Character {
     this.bubbleT = 0;
     this.gone = false;
 
-    this.fakeTrust = 0;
     this.trust = 0;
-
-    this.tx = x;
-    this.tz = z;
+    this.fakeTrust = 0;
+    this.heartLv = 0;
 
     this.tag = Character.#createSprite({ map: tagTexture(name, fam) });
     this.bubble = Character.#createSprite({}, { center: [0.5, 0], visible: false });
@@ -68,10 +68,14 @@ export class Character {
   }
 
   say(text, dur = 2.6) {
-    if (typeof text === undefined) console.warn("WARN: " + text);
-    if (!this.rogue) text = String(text);
-    this.bubble.material.map = bubbleTexture(text);
-    this.bubble.material.needsUpdate = true;
+    if (text === undefined) {
+      console.warn(`Character "${this.name}" tried to say undefined`);
+      return;
+    }
+    const { material } = this.bubble;
+    material.map?.dispose();
+    material.map = bubbleTexture(this.rogue ? text : String(text));
+    material.needsUpdate = true;
     this.bubble.visible = true;
     this.bubbleT = dur;
   }
@@ -79,44 +83,94 @@ export class Character {
   setName(name, fam) {
     this.name = name;
     this.fam = fam;
-    if (name === 'HUMAN' || name === 'ZERO') this.heartLv = 0;
-    const mat = this.tag.material;
-    if (mat !== null) {
-      mat.map?.dispose();
-      mat.map = tagTexture(name, fam, this.heartLv || 0);
-      mat.needsUpdate = true;
-    }
+    if (hidesHearts(name)) this.heartLv = 0;
+
+    const { material } = this.tag;
+    material.map?.dispose();
+    material.map = tagTexture(name, fam, this.heartLv);
+    material.needsUpdate = true;
+  }
+
+  turnTo(dx, dz, rate, dt) {
+    const step = rate * dt;
+    this.h += clamp(angDiff(Math.atan2(-dx, -dz), this.h), -step, step);
   }
 
   faceTo(x, z, dt) {
-    this.h += clamp(angDiff(Math.atan2(-(x - this.x), -(z - this.z)), this.h), -8 * dt, 8 * dt);
+    this.turnTo(x - this.x, z - this.z, 8, dt);
   }
 
   refreshHearts() {
-    const lv = this.gone || this.state === 'leaving' ? 0 : heartLevel(this.human ? (this.fakeTrust || 0) : (this.trust || 0));
-    if (lv !== (this.heartLv || 0)) {
-      this.heartLv = lv;
-      this.setName(this.name, this.fam);
-    }
-  }
-
-  confine() {
-    let p = CITY.nearest(this);
-    if (this._citySafe && dist2(this, d._citySafe) < 3) p = CITY.move(this._citySafe, p.x, p.z, d === me);
-    this.x = p.x;
-    this.z = p.z;
-    this.gy = p.y;
-    this._citySafe = { x: this.x, z: this.z };
+    const hidden = this.gone || this.state === 'leaving' || hidesHearts(this.name);
+    const level = hidden ? 0 : heartLevel(this.human ? this.fakeTrust : this.trust);
+    if (level === this.heartLv) return;
+    this.heartLv = level;
+    this.setName(this.name, this.fam);
   }
 }
 
 export class Player extends Character {
+  RUN_SPEED = 10.6;
+  WALK_SPEED = 4.4;
+
   constructor(name, fam, x, z) {
     super(name, fam, x, z);
-    this.animT = 0;
 
     this.isPlayer = true;
-    this.h = 0;
     this.state = 'player';
+    this.h = 0;
+    this.animT = 0;
+
+    this.infiniteJump = true;
+    this.running = false;
+    this.speed = 0;
+
+    this.vx = 0;
+    this.vy = 0;
+    this.vz = 0;
+
+    this.sy = 0;
+    this.cy = 0;
+
+    this.moveLeft = 0;
+  }
+  /**
+   * @param {number} dt - deltatime
+   * @param {{mf, mr, ml, yaw}} moves 
+  */
+  updateMovement(dt, moves) {
+    this.run = this.running && moves.ml > MOVE_THRESHOLD;
+    this.speed = this.run ? this.RUN_SPEED : this.WALK_SPEED;
+    this.moveLeft = moves.ml;
+
+    this.sy = Math.sin(moves.yaw);
+    this.cy = Math.cos(moves.yaw);
+
+    this.vx = this.cy * moves.mr - this.sy * moves.mf;
+    this.vz = -this.cy * moves.mf - this.sy * moves.mr;
+  }
+
+  updateJump(dt) {
+    if (this.infiniteJump || (this.vy !== 0 || this.jump > 0)) {
+      this.vy -= GRAVITY * dt;
+      this.jump += this.vy * dt;
+      if (this.jump <= 0) {
+        this.jump = 0;
+        this.vy = 0;
+      }
+    }
+  }
+
+  update(dt) {
+    if (this.moveLeft > MOVE_THRESHOLD) {
+      this.turnTo(this.vx, this.vz, 12, dt);
+      this.ph += dt * (4 + this.speed * this.moveLeft * 2.2);
+      this.anim = null;
+    }
+    if (this.animT > 0) {
+      this.animT -= dt;
+      if (this.animT <= 0) this.anim = null;
+    }
+    this.mv += (this.moveLeft - this.mv) * Math.min(1, dt * 10);
   }
 }

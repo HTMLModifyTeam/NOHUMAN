@@ -1,12 +1,13 @@
 import * as THREE from 'three';
+import { CITY, sceneSpr } from '../../main.js';
 import { shadowMat } from '../data/Materials.js';
 import { TRAP_TX } from '../data/TRAP.js';
+import bubbleTexture from '../textures/Bubble.js';
+import { textTex } from '../utils/CanvasUtils.js';
 import { mat, sceneGeo, shadowGeo } from '../utils/GeoUtils.js';
 import { pick, R } from '../utils/Random.js';
 import { faceTo } from '../utils/utils.js';
 import DollFactory from './Doll.js';
-import { textTex } from '../utils/CanvasUtils.js';
-import { CITY, sceneSpr } from '../../main.js';
 
 const COLORS = Object.freeze({
   fur: 0xF4F1EA,
@@ -64,7 +65,6 @@ export default class RoboCat {
   }
 
   build(g) {
-    const bubbleTexture = this.#dep('bubbleTexture');
     const place = this.#place;
     const mesh = (geometry, material) => new THREE.Mesh(geometry, material);
 

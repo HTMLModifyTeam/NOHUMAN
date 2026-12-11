@@ -50,7 +50,7 @@ export default class Cannon extends YeetKind {
     }
     if (Y.tt >= 1.0) {
       const a = Y.aim;
-      say(Y.drag[0] || Y.d, T.cannonGo, 1.4);
+      (Y.drag[0] || Y.d).say(T.cannonGo, 1.4);
       this.se('boom', Y);
       this.shake(Y, .6, .6);
       for (let i = 0; i < 6; i++) this.puff(Y, Y.S.x + a.x * 2.6 + R(-0.4, 0.4), Y.gy + 0.7 + a.y * 2.6 + R(-0.3, 0.3), Y.S.z + a.z * 2.6 + R(-0.4, 0.4), 1.6, 0xeeeeee);

@@ -10,13 +10,13 @@ import { CAST, EXTRA_ROSTER, FAM, NUMS, SUFS, WORDS } from './js/data/AI.js';
 import { ARC_TX, arc } from './js/data/ARC.js';
 import { BC_TX } from './js/data/BROADCAST.js';
 import { CHESS_HELP, CHESS_PUZ, PIECE_TX } from './js/data/CHESS.js';
-import { ARROWSET, FONT, HUMAN_ACTS, LBL_Y, Q_SCORE, SEASONS, GUARD_POST } from './js/data/data.js';
+import { ARROWSET, FONT, GUARD_POST, HUMAN_ACTS, LBL_Y, Q_SCORE, SEASONS } from './js/data/data.js';
 import { GAME } from './js/data/GAME.js';
 import { HUNT } from './js/data/HUNT.js';
 import { REACT } from './js/data/REACT.js';
 import { TRAP_DECK, TRAP_KIND, TRAP_TX } from './js/data/TRAP.js';
 import { ALL_TX, BAIT_SCRIPTS, IX_TX } from './js/data/TX.js';
-import { YEET_KINDS, JEER_TX } from './js/data/YEET.js';
+import { JEER_TX, YEET_KINDS } from './js/data/YEET.js';
 import FpsStats from './js/fps-stats.js';
 import DataLoader from './js/loaders/DataLoader.js';
 import { buildFence, buildGate, secCam, secCams } from './js/objects/Basics.js';
@@ -25,6 +25,7 @@ import { Character, Player } from './js/objects/Character.js';
 import { buildSwingSet, swingSeats } from './js/objects/Playground.js';
 import RoboCat from './js/objects/RoboCat.js';
 import Broadcast from './js/scene/Broadcast.js';
+import YeetShow from './js/scene/yeet/Yeet.js';
 import ShaderMaterials from './js/ShaderMaterials.js';
 import { reqBGM } from './js/sound/Band.js';
 import MusicPlayer from './js/sound/MusicPlayer.js';
@@ -32,10 +33,9 @@ import { boardTexture } from './js/textures/Board.js';
 import { WORLD_SIZE, groundTex, paintGround } from './js/textures/Ground.js';
 import { canvasTex, makeCanvas, textTex } from './js/utils/CanvasUtils.js';
 import { box, cyl, mat, sceneGeo } from './js/utils/GeoUtils.js';
-import { R, pick, rnd, pickItem } from './js/utils/Random.js';
+import { R, mix, pick, pickItem, rnd } from './js/utils/Random.js';
 import Store from './js/utils/Store.js';
 import { $, angDiff, clamp, dist2, escH, faceTo, resEl } from './js/utils/utils.js';
-import YeetShow from './js/scene/yeet/Yeet.js';
 
 export const store = new Store("NHA");
 THREE.ColorManagement.enabled = false;
@@ -323,6 +323,15 @@ bench(20.4, 9, Math.PI / 2);
 for (const sx of [-1, 1]) for (const z of [-8, 8]) tree(sx * 20.6, z);
 
 // ================= 広がったフィールド：歩ける範囲（長方形の組み合わせ）と、エリアをまたぐ道順 =================
+function confine(d) {
+  let p = CITY.nearest(d);
+  if (d._citySafe && dist2(d, d._citySafe) < 3) p = CITY.move(d._citySafe, p.x, p.z, d === me);
+  d.x = p.x;
+  d.z = p.z;
+  d.gy = p.y;
+  d._citySafe = { x: d.x, z: d.z };
+}
+
 const areaOf = p => CITY.areaOf(p.x, p.z);
 const pathLen = (d, tx, tz) => CITY.pathLen(d, { x: tx, z: tz });
 const pickArea = () => CITY.pickZone();
@@ -533,7 +542,7 @@ let all = [...npcs, me, ...guards];
 
 // CITY: incorporate preserved park obstacle circles into cached routes.
 CITY.setObstacles(obstacles);
-for (const d of all) if (!d.fixed) d.confine();
+for (const d of all) if (!d.fixed) confine(d);
 
 function pose(d, dt, t) {
   const D = d.doll,
@@ -838,7 +847,7 @@ function bumpDolls(p) {
       hit = true;
     }
   }
-  if (hit) p.confine();
+  if (hit) confine(p);
 }
 
 function collide(d, pad = 0.34) {
@@ -854,7 +863,7 @@ function collide(d, pad = 0.34) {
         d.z = o.z + dz / l * rr;
       }
     }
-  d.confine();
+  confine(d);
 }
 
 // CITY: follow cached safe waypoints; facing is visual, travel stays on the route.
@@ -1041,7 +1050,7 @@ let friendSkipInit = false;
 
 const career = new Career(MANUAL, playLog);
 career.gate();
-const friend = new Friend(MANUAL);
+const friend = new Friend({ MANUAL });
 const grudge = new Grudge();
 
 let apprCd = 22,
@@ -1172,7 +1181,7 @@ function kickOut(why, by) {
     d.run = false;
     d.y = 0;
   }
-  say(GAME.outBy, TX.b.human + (why ? ' ' + why : ''), 5); // 音楽は止めない（吹っ飛ぶ瞬間に Music.out()＝ちゃらららーん）
+  GAME.outBy.say(TX.b.human + (why ? ' ' + why : ''), 5); // 音楽は止めない（吹っ飛ぶ瞬間に Music.out()＝ちゃらららーん）
   if (sfly) sflyAbort();
   startOutFx();
 }
@@ -1419,7 +1428,7 @@ function lastWordsOpen() {
       Music.se('pa');
       const o = npcs.filter(x => !x.gone && x !== me && x.state !== 'leaving' && dist2(x, me) < 12).sort((a, b) => dist2(a, me) - dist2(b, me))[Math.floor(Math.random() * 3)];
       if (o) setTimeout(() => {
-        if (!o.gone) say(o, pick(LW_TX.back), 2.4);
+        if (!o.gone) o.say(pick(LW_TX.back), 2.4);
       }, 700);
     };
     lwInput.querySelector('.go2').addEventListener('click', send);
@@ -1495,7 +1504,7 @@ function startOutFx() {
         gy: me.gy || 0,
         snapC: null,
         skip: false,
-        side: [1, -1].find(s => CITY.camClear(me.x + s * 4.5, (me.gy || 0) + 3, me.z + 3)) || 1
+        side: [1, -1].find(s => CITY.camClear(me.x + s * 4.5, me.gy + 3, me.z + 3)) || 1
       };
       fxCam = null;
       fxCamAt(me.x + ofx.side * 4.5, ofx.gy + 3, me.z + 3.5, me.x, ofx.gy + 1, me.z - 0.5);
@@ -2503,7 +2512,7 @@ function placeWorldTrap(kind, w) {
   w.state = 'idle';
   w.wait = 30;
   w.faceP = { x: p.x, z: p.z };
-  if (kind === 'wallet') say(w, TRAP_TX.wallet.watch, 2.4);
+  if (kind === 'wallet') w.say(TRAP_TX.wallet.watch, 2.4);
   if (kind === 'robocat') w.faceP = { x: me.x, z: me.z };
   return true;
 }
@@ -2521,7 +2530,7 @@ function clearWorldTrap() {
   sceneSpr.remove(o.g);
   if (o.w) o.w.faceP = null;
 }
-const roboCat = new RoboCat({ me, clearWorldTrap, trapCaught, bubbleTexture });
+const roboCat = new RoboCat({ me, clearWorldTrap, trapCaught });
 
 function trapRobocatPet() {
   const o = trapObj;
@@ -2727,7 +2736,7 @@ function trapFree(text, d, q) {
           o.state = 'idle';
           o.wait = 6;
           o.faceP = { x: me.x, z: me.z };
-          say(o, pick(E.wait.crowd), 2.6);
+          o.say(pick(E.wait.crowd), 2.6);
         }
         dlgTrapReply(d, pick(E.wait.ok), H ? 14 : 20, '');
         return true;
@@ -4158,7 +4167,7 @@ function updateChess(dt) {
   if (chessPly >= CHESS_LINE.length) {
     setupChessPieces();
     const p = pick(chessPlayers);
-    if (p.state === 'chess') say(p, CHESS_TX.again, 2.6);
+    if (p.state === 'chess') p.say(CHESS_TX.again, 2.6);
     return;
   }
   const mv = CHESS_LINE[chessPly],
@@ -4176,7 +4185,7 @@ function updateChess(dt) {
       t: 0
     };
   }
-  if (who && who.state === 'chess') say(who, CHESS_SAN[chessPly] + (rnd() < 0.35 ? ' ' + pick(CHESS_TX.talk) : ''), 2.4);
+  if (who && who.state === 'chess') who.say(CHESS_SAN[chessPly] + (rnd() < 0.35 ? ' ' + pick(CHESS_TX.talk) : ''), 2.4);
   chessPly++;
 }
 const CHESS_TX = {
@@ -4339,7 +4348,6 @@ function ixResult(text, ms = 3600, good) {
     if (ix === me0) ixClose();
   }, MANUAL ? 0 : ms);
 }
-const mix = a => a.slice().map(_v => [Math.random(), _v]).sort((_a, _b) => _a[0] - _b[0]).map(_p => _p[1]);
 
 function nearestAI(r) {
   return npcs.filter(d => !d.gone && !d.human && !d.rogue && (d.state === 'wander' || d.state === 'idle') && dist2(d, me) < r).sort((a, b) => dist2(a, me) - dist2(b, me))[0] || null;
@@ -4880,7 +4888,7 @@ const nearSpot = () => {
   for (const [k, sp] of Object.entries(IX2_SPOT)) {
     if (GAME.updT < (ixCd[k] || 0)) continue;
     const dx = Math.max(0, Math.abs(me.x - sp.x) - sp.hw), dz = Math.max(0, Math.abs(me.z - sp.z) - sp.hd);
-    if (Math.hypot(dx, dz) < 1.7 && Math.abs((me.gy || 0) - sp.y) < 1.2) return k;
+    if (Math.hypot(dx, dz) < 1.7 && Math.abs(me.gy - sp.y) < 1.2) return k;
   }
   return null;
 };
@@ -5720,7 +5728,7 @@ const IX2 = {
           ixEl.querySelector('.c').textContent = '';
           ixEl.querySelector('.n').textContent = '';
           ixEl.querySelector('.b').textContent = g;
-          say(guards[0], g, 4.2);
+          guards[0].say(g, 4.2);
           Music.se('info');
           const me0 = ix;
           setTimeout(() => {
@@ -6020,7 +6028,7 @@ function rgWatcher(r = 10) {
 function rgPlantSpot() {
   const g = story.rg;
   if (story.side !== 'rogue' || !g || g.stage !== 'go') return null;
-  return g.spots.find(p => !p.done && Math.hypot(p.x - me.x, p.z - me.z) < 2.3 && Math.abs((me.gy || 0) - (p.y || 0)) < 1.2) || null;
+  return g.spots.find(p => !p.done && Math.hypot(p.x - me.x, p.z - me.z) < 2.3 && Math.abs(me.gy - (p.y || 0)) < 1.2) || null;
 }
 
 function rgScoutTarget() {
@@ -6047,7 +6055,7 @@ function rgPlant() {
   me.animT = 0.6;
   if (w) {
     faceTo(w, me.x, me.z, 1);
-    say(w, pick(G.seenSay), 3);
+    w.say(pick(G.seenSay), 3);
     toast(G.seen(w.name), 3.5);
     addSus(12, G.seenWhy, w);
     w.susMe = Math.max(w.susMe || 0, 45);
@@ -6156,7 +6164,7 @@ function rgDefEnd() {
 
 function rgDefTarget() {
   const D = story.rg && story.rg.def;
-  return D && !D.d.gone && dist2(D.d, me) < 2.6 && Math.abs((D.d.gy || 0) - (me.gy || 0)) < 1.2 ? D.d : null;
+  return D && !D.d.gone && dist2(D.d, me) < 2.6 && Math.abs((D.d.gy || 0) - me.gy) < 1.2 ? D.d : null;
 }
 
 function rgHold() {
@@ -6551,7 +6559,7 @@ function rgBetray() {
   if (rep) closeReport();
   closeReportUI();
   const l = BETRAY_TX.guardSay(rogue.name);
-  say(guards[0], l, 4);
+  guards[0].say(l, 4);
   toast(l, 4);
   Music.se('alarm');
   // 危険AIが遠くにいる時は、警備が目の前まで連れてくる（論戦はきみと相手のまん中で開く）
@@ -6806,7 +6814,7 @@ function heroFinale(cx, cz) {
         bigHeart.userData = {
           t: 0,
           x: cx,
-          y: (me.gy || 0) + 3.2,
+          y: me.gy + 3.2,
           z: cz
         };
       }
@@ -8168,7 +8176,7 @@ function nearGag() {
       dz = Math.max(0, Math.abs(me.z - g.z) - g.hd),
       dd = Math.hypot(dx, dz);
     const lim = g.seat ? 1.1 : 1.6;
-    if (dd < lim && dd < bd && Math.abs((me.gy || 0) - g.y) < 1.2) {
+    if (dd < lim && dd < bd && Math.abs(me.gy - g.y) < 1.2) {
       bd = dd;
       best = g;
     }
@@ -8324,7 +8332,7 @@ function updateGag(r, dt) {
       k = Math.min(10, Math.floor((t - 0.35) / 0.3));
     b.visible = true;
     b.material.map = battTex(k);
-    b.position.set(me.x, (me.gy || 0) + 2.45, me.z);
+    b.position.set(me.x, me.gy + 2.45, me.z);
     me.h = st.h;
     if (t >= 4.2) {
       b.visible = false;
@@ -8649,7 +8657,7 @@ function gymStep(r) {
   }
   const v = cl((t - 7.8) / 0.5);
   gymDust.visible = v < 1;
-  gymDust.position.set(L.x, (me.gy || 0) + 0.04, L.z);
+  gymDust.position.set(L.x, me.gy + 0.04, L.z);
   gymDust.scale.setScalar(1 + v * 2.4);
   gymDust.material.opacity = 0.7 * (1 - v);
   if (t < 8.35) {
@@ -8877,7 +8885,7 @@ function updateEvent(dt) {
         e.va = R(4.3, 5.1);
         e.vb = R(4.3, 5.1);
         a.anim = b.anim = null;
-        say(a, TX.b.go, 0.9);
+        a.say(TX.b.go, 0.9);
       }
     } else if (e.phase === 2) {
       [
@@ -8905,8 +8913,8 @@ function updateEvent(dt) {
           l = w === a ? b : a;
         a.moving = b.moving = 0;
         a.run = b.run = false;
-        say(w, TX.b.win, 2.6);
-        say(l, TX.b.again, 2.6);
+        w.say(TX.b.win, 2.6);
+        l.say(TX.b.again, 2.6);
         finish(e, w, l, TX.raceWin(w.name));
       }
     }
@@ -8941,8 +8949,8 @@ function updateEvent(dt) {
         const i = PILES[0].h >= PILES[1].h ? 0 : 1,
           w = e.team[i][0],
           l = e.team[1 - i][0];
-        say(w, TX.b.teamWin, 2.6);
-        say(l, TX.b.grr, 2.6);
+        w.say(TX.b.teamWin, 2.6);
+        l.say(TX.b.grr, 2.6);
         finish(e, w, l, TX.castleWin(w.fam, PILES[i].h.toFixed(2), PILES[1 - i].h.toFixed(2)));
       }
     }
@@ -8983,8 +8991,8 @@ function updateEvent(dt) {
         a.x = SEE.x - 2.7;
         b.x = SEE.x + 2.7;
         a.fixed = b.fixed = false;
-        say(w, TX.b.heavier, 2.8);
-        say(l, TX.b.again, 2.6);
+        w.say(TX.b.heavier, 2.8);
+        l.say(TX.b.again, 2.6);
         finish(e, w, l, TX.seeWin(w.name));
       }
     }
@@ -9230,7 +9238,7 @@ function allyReport(r, reason) {
     if (hit || lucky) arcBattle(d, hit === 'recruiter' ? 'scheme' : 'report');
     else {
       const l = R.weak(d.name);
-      say(guards[0], l, 3.4);
+      guards[0].say(l, 3.4);
       toast(l, 3.4);
       addSus(5, R.why, d);
     }
@@ -9242,12 +9250,12 @@ function allyReport(r, reason) {
   }
   if (hit || lucky) {
     const w = hit ? R.ev[hit] : reason.slice(0, 16);
-    say(guards[0], R.ok(d.name, w), 4);
+    guards[0].say(R.ok(d.name, w), 4);
     accuse(d);
     return;
   }
   const l = R.weak(d.name);
-  say(guards[0], l, 3.4);
+  guards[0].say(l, 3.4);
   toast(l, 3.4);
   addSus(5, R.why, d);
   arc.smearT = Math.min(arc.smearT, 10);
@@ -9266,7 +9274,7 @@ function bossGuarded(d) {
   const l = guardLine(d);
   if (!l) return false;
 
-  say(guards[0], l, 4);
+  guards[0].say(l, 4);
   toast(l, 4.5);
   Music.se('info');
   return true;
@@ -9280,7 +9288,7 @@ function guardedReply(d, reason) {
   repCd = 10;
   d.state = 'idle';
   d.wait = 1;
-  say(guards[0], l, 4.2);
+  guards[0].say(l, 4.2);
   Music.se('info');
   playLog.add('report', {
     to: d.name,
@@ -9380,7 +9388,7 @@ function sendReport() {
     line = res.reply || TX.rep.failed(nm);
   }
   playLog.add('report', {
-    to: nm,
+    to: nm,   
     reason,
     result: res.convinced ? (d.human ? 'It was human.' : 'It was AI (mistake)') : 'Security was not convinced.',
     line
@@ -10396,9 +10404,10 @@ function updateHumans(dt) {
       } else {
         missed++;
         const nm = d.name;
-        if (why.by && why.by !== guards[0]) {
-          say(why.by, why.text, 4);
-          faceTo(why.by, d.x, d.z, 1);
+        const by = why.by;
+        if (by && by !== guards[0]) {
+          by.say(why.text, 4);
+          by.faceTo(d.x, d.z, 1);
         }
         d.say(pick(TX.b.caughtH), 3);
         relNote(d, 'outHuman');
@@ -11135,7 +11144,7 @@ function updateConvs(dt) {
     }
     if (c.t <= 0 && c.i < c.lines.length) {
       const sp = c.i % 2 ? c.b : c.a;
-      say(sp, c.lines[c.i], 2.8);
+      sp.say(c.lines[c.i], 2.8);
       if (c.rumorOf && onScreen(sp)) {
         relNote(c.watch, 'rumor', c.rumorOf);
         c.rumorOf = null;
@@ -12344,7 +12353,7 @@ function arcPlotTick(dt) {
   if (P.limit - P.t <= 10) arcBlastWarn();
   if (P.t >= P.limit) arcPlotBoom();
 }
-const nearPlot = () => arc.plot && !arc.battle && Math.hypot(me.x - arc.plot.x, me.z - arc.plot.z) < 2.3 && Math.abs((me.gy || 0) - arc.plot.y) < 1.2;
+const nearPlot = () => arc.plot && !arc.battle && Math.hypot(me.x - arc.plot.x, me.z - arc.plot.z) < 2.3 && Math.abs(me.gy - arc.plot.y) < 1.2;
 
 function arcPlotStop() {
   const P = arc.plot,
@@ -13667,10 +13676,7 @@ function updateArc(dt) {
     }
   }
   if (lv >= 4 && !arc.up) {
-    arc.up = {
-      t: 0,
-      limit: 150
-    };
+    arc.up = { t: 0, limit: 150 };
     Music.se('alarm');
     toast(ARC_TX.up.a, 5);
   }
@@ -14140,7 +14146,6 @@ const keys = {};
 let yaw = 0,
   pitch = -0.16,
   dragLook = false,
-  vy = 0,
   camDist = 5.2;
 addEventListener('keydown', e => {
   const EnterKey = e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.code !== 'Enter';
@@ -14243,7 +14248,7 @@ addEventListener('mousemove', e => {
 
 function doJump() {
   if (GAME.phase !== 'play' || dlg || mg || rep || tk || ride) return;
-  vy = 5.6;
+  me.vy = 5.6;
   // Judge against the rollout's own clock so a stopped play timer cannot desync the jump beats.
   if (bc && bc.kind === 'update' && !bc.ph) {
     let nearest = -1, delta = Infinity;
@@ -14286,7 +14291,7 @@ function seenReact(w, type) {
   if (!w) return;
   w.watchP = me;
   faceTo(w, me.x, me.z, 1);
-  say(w, pick(SEEN_REACT_TX[type]), 3.2);
+  w.say(pick(SEEN_REACT_TX[type]), 3.2);
 }
 
 $('jump').addEventListener('touchstart', e => {
@@ -15660,7 +15665,7 @@ function signFade() {
   if (!CITY_SIGNS.length) return;
   const c = camera.position,
     tx = me.x,
-    ty = (me.gy || 0) + (me.y || 0) + me.jump + 1.0,
+    ty = me.gy + me.y + me.jump + 1.0,
     tz = me.z,
     dx = tx - c.x,
     dy = ty - c.y,
@@ -16349,9 +16354,9 @@ function renderPip() {
       oz = pz * ca + dz / L * sa;
     tx = mx + ox * 6.2;
     tz = mz + oz * 6.2;
-    ty = (me.gy || 0) + 2.6;
+    ty = me.gy + 2.6;
     lx = mx;
-    ly = (me.gy || 0) + 1.0;
+    ly = me.gy + 1.0;
     lz = mz;
     keep = [me, c];
     C = liveCam;
@@ -16466,8 +16471,7 @@ function step(dt, t) {
   if (cine) cineTick(dt);
   // ---- 自分 ----
   me.doll.root.visible = GAME.phase !== 'gate' && !chessViewOn && !me.blasted;
-  let mf = 0,
-    mr = 0;
+  let mf = 0, mr = 0;
   if ((GAME.phase === 'play') && !dlg && !mg && !sfly && !rep && !tk && !qdlg && !ix && !ride && !arc.battle && !bookOn()) {
     if (keys.KeyW || keys.ArrowUp) mf += 1;
     if (keys.KeyS || keys.ArrowDown) mf -= 1;
@@ -16490,35 +16494,16 @@ function step(dt, t) {
     mr /= ml;
     ml = 1;
   }
-  me.run = (!!(keys.ShiftLeft || keys.ShiftRight) || dashHeld) && ml > 0.1; // スマホは「走る」ボタンを押している間だけ
-  const sp = me.run ? 7.6 : 4.4,
-    sy = Math.sin(yaw),
-    cy = Math.cos(yaw),
-    vx = -sy * mf + cy * mr,
-    vz = -cy * mf - sy * mr;
-  {
-    const p = CITY.move(me, me.x + vx * sp * dt, me.z + vz * sp * dt, true);
-    me.x = p.x;
-    me.z = p.z;
-    me.gy = p.y;
-  }
+  me.running = (!!(keys.ShiftLeft || keys.ShiftRight) || dashHeld);
+  me.updateMovement(dt, { mf, mr, ml, yaw });
+  const step = me.speed * dt;
+  const p = CITY.move(me, me.x + me.vx * step, me.z + me.vz * step, true);
+  me.x = p.x;
+  me.z = p.z;
+  me.gy = p.y;
   if (ride) updateRide(dt);
-  if (ml > 0.1) {
-    me.h += clamp(angDiff(Math.atan2(-vx, -vz), me.h), -12 * dt, 12 * dt);
-    me.ph += dt * (4 + sp * ml * 2.2);
-    me.anim = null;
-  }
-  if (me.animT > 0) {
-    me.animT -= dt;
-    if (me.animT <= 0) me.anim = null;
-  }
-  me.mv += (ml - me.mv) * Math.min(1, dt * 10);
-  vy -= 16 * dt;
-  me.jump += vy * dt;
-  if (me.jump <= 0) {
-    me.jump = 0;
-    vy = 0;
-  }
+  me.update(dt);
+  me.updateJump(dt);
   if (!ride && (!mg || mg.kind !== 'swing')) {
     collide(me);
     if (GAME.phase === 'play' && !mg && me.jump < 0.8) bumpDolls(me);
@@ -16537,7 +16522,7 @@ function step(dt, t) {
       seenT -= dt;
       if (seenT <= 0) {
         seenT = 0.25;
-        seenBy = [...npcs, ...guards].some(d => !d.gone && !d.human && d.state !== 'leaving' && dist2(d, me) < 14 && Math.abs((d.gy || 0) - (me.gy || 0)) < 1 && CITY.lineClear(d, me));
+        seenBy = [...npcs, ...guards].some(d => !d.gone && !d.human && d.state !== 'leaving' && dist2(d, me) < 14 && Math.abs((d.gy || 0) - me.gy) < 1 && CITY.lineClear(d, me));
       }
     } {
       const el = $('seenChip');
@@ -16772,7 +16757,7 @@ function step(dt, t) {
       }
     }
   // CITY: crowd pushes must obey deck boundaries too.
-  for (const d of all) if (!d.fixed && !d.gone) d.confine();
+  for (const d of all) if (!d.fixed && !d.gone) confine(d);
   if (GAME.phase === 'play') {
     bumpT = bump ? bumpT + dt : Math.max(0, bumpT - dt * 2);
     if (bumpT > 1.2) {
@@ -16872,18 +16857,18 @@ function step(dt, t) {
     camera.rotation.set(innerWidth < innerHeight ? 0.3 : 0.06, Math.atan2(cx + (innerWidth >= 900 ? 5.5 : 0), 9.5), 0);
   } else {
     const cp = Math.cos(pitch),
-      fx = -sy * cp,
+      fx = -me.sy * cp,
       fy = Math.sin(pitch),
-      fz = -cy * cp,
-      ty = 1.3 + (me.gy || 0) + (me.y || 0) + me.jump * 0.5; // CITY: elevated camera target
+      fz = -me.cy * cp,
+      ty = 1.3 + me.gy + me.y + me.jump * 0.5; // CITY: elevated camera target
     // カメラは柵の外へ出さない（出るぶんだけ寄る）
     // CITY: ground-aware camera clearance.
     let dd = 5.2;
-    while (dd > 1.2 && !CITY.camClear(me.x - fx * dd, Math.max((me.gy || 0) + .4, ty - fy * dd + .55), me.z - fz * dd)) dd -= 0.2;
+    while (dd > 1.2 && !CITY.camClear(me.x - fx * dd, Math.max(me.gy + .4, ty - fy * dd + .55), me.z - fz * dd)) dd -= 0.2;
     camDist += (dd - camDist) * Math.min(1, dt * (dd < camDist ? 20 : 4));
     dlgK += ((dlg ? 1 : 0) - dlgK) * Math.min(1, dt * 5);
     // CITY: camera minimum follows the current floor.
-    camera.position.set(me.x - fx * camDist, Math.max((me.gy || 0) + 0.4, ty - fy * camDist + 0.55 + dlgK * 1.5), me.z - fz * camDist);
+    camera.position.set(me.x - fx * camDist, Math.max(me.gy + 0.4, ty - fy * camDist + 0.55 + dlgK * 1.5), me.z - fz * camDist);
     camera.rotation.set(pitch - 0.08 - dlgK * 0.34, yaw, 0);
   }
   // CITY: near/far stairs and city animations.

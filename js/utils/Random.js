@@ -15,7 +15,7 @@ export function shuffle(arr) {
   }
   return arr;
 }
-
+export const mix = a => a.slice().map(_v => [Math.random(), _v]).sort((_a, _b) => _a[0] - _b[0]).map(_p => _p[1]);
 export const R = (a, b) => a + (b - a) * rnd();
 export const pick = a => a[Math.floor(rnd() * a.length)];
 

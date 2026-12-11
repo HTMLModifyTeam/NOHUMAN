@@ -1,5 +1,5 @@
-import { $, dist2, faceTo } from '../../js/utils/utils.js';
-import { CITY, locomote, npcs, store } from '../../main.js';
+import { $, dist2 } from '../utils/utils.js';
+import { CITY, locomote, npcs, store, me } from '../../main.js';
 import { FRIEND_TX } from '../data/FRIEND.js';
 import { GAME } from '../data/GAME.js';
 
@@ -18,11 +18,14 @@ export default class Friend {
   static PROTECT_SUSPICION = 70;
   static PROTECT_WARN_SECONDS = 90;
 
-  constructor(MANUAL) {
+  constructor(options = {}) {
     this.run = Friend.freshRun();
     this.isCandidateForMemory = this.isCandidateForMemory.bind(this);
-    this.MANUAL = MANUAL;
+    this.MANUAL = !!options.MANUAL;
+    this.deps = options;
   }
+
+  get story() { return this.deps.getStory?.() || {}; }
 
   static freshRun() {
     return {
@@ -89,7 +92,7 @@ export default class Friend {
     if (npc.human || npc.rogue || npc.follower || npc.gone) return false;
     if (npc.state === 'guard') return false;
     const trusted = (npc.trust || 0) >= Friend.TRUST_TO_REMEMBER;
-    const questGiver = story.giver === npc && questsThisRun > 0;
+    const questGiver = this.story.giver === npc && (this.deps.getCareer?.()?.questsThisRun || 0) > 0;
     return trusted || questGiver;
   }
 
@@ -100,7 +103,7 @@ export default class Friend {
     const best = npcs.filter(this.isCandidateForMemory).sort((a, b) => (b.trust || 0) - (a.trust || 0))[0];
     if (!best) return;
 
-    const why = story.giver === best && questsThisRun > 0 ? 'quest' : 'trust';
+    const why = this.story.giver === best && (this.deps.getCareer?.()?.questsThisRun || 0) > 0 ? 'quest' : 'trust';
     const list = this.load();
     const existing = list.find(entry => entry.name === best.name);
 
@@ -114,7 +117,7 @@ export default class Friend {
 
   findSpawnCandidate(entry) {
     const nameTakenElsewhere = npc => npcs.some(other => other !== npc && other.name === entry.name && !other.gone);
-    return npcs.filter(npc => !npc.human && npc !== (G && G.d) && !npc.rogue && !npc.follower && !npc.gone && npc.state !== 'guard' && npc.tag && freeTalker(npc) && !(npc.name !== entry.name && nameTakenElsewhere(npc))).sort((a, b) => dist2(a, me) - dist2(b, me))[0];
+    return npcs.filter(npc => !npc.human && !npc.rogue && !npc.follower && !npc.gone && npc.state !== 'guard' && npc.tag && (this.deps.freeTalker?.(npc) ?? true) && !(npc.name !== entry.name && nameTakenElsewhere(npc))).sort((a, b) => dist2(a, this.me) - dist2(b, this.me))[0];
   }
 
   init() {
@@ -131,7 +134,7 @@ export default class Friend {
     npc.setName(entry.name, entry.fam);
     npc.trust = Friend.TRUST_BY_LEVEL[level];
     npc.friendWhy = entry.why;
-    refreshHearts(npc);
+    npc.refreshHearts();
 
     this.place(npc, this.offsetFromPlayer(7, 2.5));
     npc.state = 'friend';
@@ -139,7 +142,7 @@ export default class Friend {
     npc.faceTo(me.x, me.z, 1);
 
     this.run.idx = npcs.indexOf(npc);
-    this.run.greetT = G ? Friend.GREET_DELAY_WITH_GUI : Friend.GREET_DELAY;
+    this.run.greetT = this.deps.hasGui?.() === false ? Friend.GREET_DELAY : Friend.GREET_DELAY_WITH_GUI;
   }
 
   beginApproach(npc) {
@@ -202,7 +205,7 @@ export default class Friend {
     npc.faceTo(me.x, me.z, 1);
     this.speakGreeting(npc);
     run.greeted = true;
-    playLog('friend', { k: 'hello', name: npc.name });
+    this.deps.getPlayLog?.()?.add('friend', { k: 'hello', name: npc.name });
   }
 
   protect() {
@@ -213,14 +216,15 @@ export default class Friend {
 
     this.run.protected = true;
     GAME.sus = Friend.PROTECT_SUSPICION;
-    if (typeof arc !== 'undefined') arc.warn70 = true;
-    npc.warnT = playT + Friend.PROTECT_WARN_SECONDS;
+    const arcState = this.deps.getArc?.();
+    if (arcState) arcState.warn70 = true;
+    npc.warnT = GAME.playT + Friend.PROTECT_WARN_SECONDS;
     $('bar').firstElementChild.style.width = `${Friend.PROTECT_SUSPICION}%`;
 
     npc.say(FRIEND_TX.save, 5);
-    toast(FRIEND_TX.toast(npc.name), 4);
-    Music.se('rumor');
-    playLog('friend', { k: 'save', name: npc.name });
+    this.deps.toast?.(FRIEND_TX.toast(npc.name), 4);
+    this.deps.getMusic?.()?.se('rumor');
+    this.deps.getPlayLog?.()?.add('friend', { k: 'save', name: npc.name });
     return true;
   }
 }

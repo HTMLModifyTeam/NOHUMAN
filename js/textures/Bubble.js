@@ -1,4 +1,5 @@
 import { canvasTex, makeCanvas } from '../utils/CanvasUtils.js';
+import { FONT } from '../data/data.js';
 
 const BUBBLE = {
   canvasWidth: 512,

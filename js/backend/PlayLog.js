@@ -1,4 +1,5 @@
 import { store } from '../../main.js';
+import { GAME } from '../data/GAME.js';
 
 const PLAYLOG_KEY = 'play_log';
 const NOLOG_KEY = 'no_log';
@@ -40,7 +41,7 @@ export default class PlayLog {
   remove() {
     this.entries = [];
     try {
-      this.store.remove(PLAYLOG_KEY);
+      store.remove(PLAYLOG_KEY);
     } catch { }
   }
 
@@ -48,7 +49,7 @@ export default class PlayLog {
     if (PlayLog.noLog) return;
     this.entries.push({
       at: Date.now(),
-      t: Math.round(playT || 0),
+      t: Math.round(GAME.playT || 0),
       type,
       ...details
     });
