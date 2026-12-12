@@ -1,8 +1,42 @@
 import { store } from '../../main.js';
 import { GAME } from '../data/GAME.js';
+import { mmss } from '../utils/utils.js';
 
 const PLAYLOG_KEY = 'play_log';
 const NOLOG_KEY = 'no_log';
+
+const signed = n => `${n > 0 ? '+' : ''}${n}`;
+
+const FORMATTERS = {
+  start: e => `\n===== ${new Date(e.at).toLocaleString()} ${e.name} =====`,
+
+  ask: (e, time) => {
+    const flags = `${e.bait ? '・Luring' : ''}${e.probe ? '・Probing' : ''}`;
+    const source = `${e.src}${e.rule ? `・${e.rule}` : ''}`;
+
+    return [
+      `${time} Question (${e.by}${flags}): ${e.q}`,
+      `   Answer: ${e.a}`,
+      `   Judgment: ${e.cat} (${source}) → Response: ${e.reply}`,
+    ].join('\n');
+  },
+
+  talk: (e, time) => [
+    `${time} Conversation (${e.to}): ${e.q}`,
+    `   Response: ${e.reply}`,
+    e.extras?.length && `   Info: ${e.extras.join(' / ')}`,
+    `   Human-likeness of approach: ${e.ps}・Reception: ${e.rp ?? '-'} (Trust ${signed(e.dTr ?? 0)}) (${e.src})`,
+  ].filter(Boolean).join('\n'),
+
+  report: (e, time) => `${time} Report (${e.to}): ${e.reason}\n   Result: ${e.result} → ${e.line || ''}`,
+  sus: (e, time) => `${time} Suspicion ${signed(e.v)} → ${e.now}${e.why ? ` (${e.why})` : ''}`,
+  bc: (e, time) => `${time} Broadcast "${e.kind}": ${e.ok ? 'Success' : 'Failure'} ${e.msg}`,
+  ix: (e, time) => `${time} ${e.kind}:${e.choice || ''} → ${e.text}`,
+  gag: (e, time) => `${time} Gag: ${e.kind}`,
+  out: (e, time) => `${time} Expelled: ${e.why}`,
+};
+
+const formatUnknown = (e, time) => `${time} ${e.type} ${JSON.stringify(e)}`;
 
 export default class PlayLog {
   static MAX_ENTRIES = 300;
@@ -55,6 +89,13 @@ export default class PlayLog {
     });
     this.trim();
     this.scheduleSave();
+  }
+
+  format() {
+    return this.entries.map(e => {
+      const formatter = Object.hasOwn(FORMATTERS, e.type) ? FORMATTERS[e.type] : formatUnknown;
+      return formatter(e, `[${mmss(e.t)}]`);
+    }).join('\n');
   }
 
   static toggleNoLog(func = function () { }) {

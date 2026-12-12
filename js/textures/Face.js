@@ -1,5 +1,6 @@
+import { TAU } from '../utils/MathUtils.js';
+
 const FACE_SIZE = 96;
-const TAU = Math.PI * 2;
 const INK = '#111';
 const SKIN = '#F4F1EA';
 const VISOR_BODY = '#2B3238';

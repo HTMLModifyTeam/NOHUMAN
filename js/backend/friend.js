@@ -1,7 +1,8 @@
-import { $, dist2 } from '../utils/utils.js';
-import { CITY, locomote, Music, npcs, store, me } from '../../main.js';
+import { CITY, locomote, me, Music, npcs, store } from '../../main.js';
 import { FRIEND_TX } from '../data/FRIEND.js';
-import { GAME, CONFIG } from '../data/GAME.js';
+import { CONFIG, GAME } from '../data/GAME.js';
+import { distance } from '../utils/MathUtils.js';
+import { $ } from '../utils/utils.js';
 
 const FRIEND_KEY = 'nha_friend_v1';
 
@@ -119,7 +120,7 @@ export default class Friend {
 
   findSpawnCandidate(entry) {
     const nameTakenElsewhere = npc => npcs.some(other => other !== npc && other.name === entry.name && !other.gone);
-    return npcs.filter(npc => !npc.isAvailable && !npc.rogue && !npc.follower && npc.state !== 'guard' && npc.tag && npc.freeTalker && !(npc.name !== entry.name && nameTakenElsewhere(npc))).sort((a, b) => dist2(a, me) - dist2(b, me))[0];
+    return npcs.filter(npc => !npc.isAvailable && !npc.rogue && !npc.follower && npc.state !== 'guard' && npc.tag && npc.freeTalker && !(npc.name !== entry.name && nameTakenElsewhere(npc))).sort((a, b) => distance(a, me) - distance(b, me))[0];
   }
 
   init() {
@@ -132,7 +133,7 @@ export default class Friend {
     const npc = this.findSpawnCandidate(entry);
     if (!npc) return;
 
-    const level = Math.max(1, Math.min(Friend.MAX_SAVED, entry.lv || 1));
+    const level = clamp(entry.lv || 1, 1, Friend.MAX_SAVED);
     npc.setName(entry.name, entry.fam);
     npc.trust = Friend.TRUST_BY_LEVEL[level];
     npc.friendWhy = entry.why;

@@ -62,7 +62,7 @@ function drawCameraIcon(g) {
   // recording light
   g.fillStyle = COLOR.alert;
   g.beginPath();
-  g.arc(72, 156, 9, 0, Math.PI * 2);
+  g.arc(72, 156, 9, 0, TAU);
   g.fill();
 }
 

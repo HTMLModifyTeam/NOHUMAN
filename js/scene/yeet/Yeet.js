@@ -5,7 +5,7 @@ import { GRUDGE_TX } from '../../data/GRUDGE.js';
 import { JEER_TX, YEET_KINDS, YEET_SHOW_TX, YEET_TX } from '../../data/YEET.js';
 import { textTex } from '../../utils/CanvasUtils.js';
 import { pick, pickItem, R } from '../../utils/Random.js';
-import { clamp, dist2 } from '../../utils/utils.js';
+import { clamp, distance } from '../../utils/MathUtils.js';
 import { Balloon, Box, Cannon, Catapult, Dou, Fan, Golf, Hammer, Rocket, Seesaw, Sling, Tramp, Trash, Ufo } from './kinds/Kinds.js';
 
 class Yeet {
@@ -126,10 +126,10 @@ export default class YeetShow {
     const busy = ['leaving', 'event', 'chess'];
     return npcs
       .filter(o => o !== d && !o.gone && !o.human && !o.rogue && !o.yeeting && !busy.includes(o.state))
-      .sort((a, b) => dist2(a, d) - dist2(b, d))
+      .sort((a, b) => distance(a, d) - distance(b, d))
       .slice(0, count)
       .map(o => {
-        if (dist2(o, d) > far) this.teleportNear(o, d, 4);
+        if (distance(o, d) > far) this.teleportNear(o, d, 4);
         o.yeeting = true;
         o.state = 'fxM';
         o.anim = null;
@@ -168,7 +168,7 @@ export default class YeetShow {
   }
 
   start(d, kind, onDone) {
-    kind ||= this.force || YEET_KINDS[Math.floor(Math.random() * YEET_KINDS.length)];
+    kind ||= this.force || pick(YEET_KINDS);
     if (!Object.hasOwn(this.kinds, kind)) kind = 'dou';
     const Y = new Yeet(d, kind, this.findStation(d, kind), onDone);
     Object.assign(d, {
@@ -204,7 +204,7 @@ export default class YeetShow {
     d.say(pick(YEET_SHOW_TX.grab), 1.8);
     this.se('alarm', Y);
     for (const o of npcs) {
-      if (o !== d && !o.gone && !o.yeeting && o.state !== 'event' && dist2(o, d) < 9 && Math.random() < 0.4) o.say(pickItem(JEER_TX, 'jeer'), 2.4);
+      if (o !== d && !o.gone && !o.yeeting && o.state !== 'event' && distance(o, d) < 9 && Math.random() < 0.4) o.say(pickItem(JEER_TX, 'jeer'), 2.4);
     }
     this.yeets.push(Y);
     refreshHC();
@@ -225,7 +225,7 @@ export default class YeetShow {
   }
 
   se(name, Y) {
-    if (Y.d === me || dist2(Y.d, me) < 30) Music.se(name, Y.d === me);
+    if (Y.d === me || distance(Y.d, me) < 30) Music.se(name, Y.d === me);
   }
 
   caption(Y, key, n) {

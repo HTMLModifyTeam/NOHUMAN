@@ -126,7 +126,7 @@ export default class Career {
     if (rank < RANKS.length - 1) {
       const next = RANKS[rank + 1];
       const span = next.p - curRank.p;
-      const percent = Math.max(0, Math.min(100, (score - curRank.p) / span * 100));
+      const percent = clamp((score - curRank.p) / span * 100, 0, 100);
       const bar = document.createElement('i');
       const fill = document.createElement('i');
       const label = document.createElement('span');

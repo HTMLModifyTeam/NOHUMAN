@@ -1,12 +1,13 @@
 import { paintCity } from '../city/city.js';
 import { canvasTex, makeCanvas } from '../utils/CanvasUtils.js';
+import { TAU } from '../utils/MathUtils.js';
 
 const TEXTURE_SIZE = 3840;
 export const WORLD_SIZE = 120;
 const PIXELS_PER_UNIT = TEXTURE_SIZE / WORLD_SIZE;
 const HALF_WORLD = WORLD_SIZE / 2;
 const FONT_FAMILY = '"Arial Black","Segoe UI",sans-serif';
-const FULL_CIRCLE = Math.PI * 2;
+const FULL_CIRCLE = TAU;
 
 const PX = v => (v + HALF_WORLD) * PIXELS_PER_UNIT;
 const PL = v => v * PIXELS_PER_UNIT;

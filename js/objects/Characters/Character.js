@@ -1,20 +1,15 @@
 import * as THREE from 'three';
-import { CITY, sceneSpr } from '../../main.js';
-import bubbleTexture from '../textures/Bubble.js';
-import { tagTexture } from '../textures/Tag.js';
-import { R } from '../utils/Random.js';
-import { angDiff, clamp } from '../utils/utils.js';
-import DollFactory from './Doll.js';
+import { CITY, sceneSpr } from '../../../main.js';
+import bubbleTexture from '../../textures/Bubble.js';
+import { tagTexture } from '../../textures/Tag.js';
+import { R } from '../../utils/Random.js';
+import { angDiff, clamp, TAU } from '../../utils/MathUtils.js';
+import DollFactory from '../Doll.js';
 
 const doll = new DollFactory();
-const TAU = Math.PI * 2;
-const GRAVITY = 16;
-const MOVE_THRESHOLD = 0.1;
-
 const heartLevel = v => v >= 35 ? 3 : v >= 20 ? 2 : v >= 8 ? 1 : 0;
-const hidesHearts = name => name === 'HUMAN' || name === 'ZERO';
 
-export class Character {
+export default class Character {
   constructor(name, fam, x, z) {
     this.name = name;
     this.fam = fam;
@@ -54,12 +49,19 @@ export class Character {
     this.heartLv = 0;
     this.susMe = 0;
 
+    this.rogue = false;
+    this.follower = false;
+
     this.convBusy = null;
 
     this.tag = Character.#createSprite({ map: tagTexture(name, fam) });
     this.bubble = Character.#createSprite({}, { center: [0.5, 0], visible: false });
 
     doll.dress(this);
+  }
+
+  get hidesHearts() {
+    return this.name === 'HUMAN' || this.name === 'ZERO';
   }
 
   get isAvailable() {
@@ -102,7 +104,7 @@ export class Character {
   setName(name, fam) {
     this.name = name;
     this.fam = fam;
-    if (hidesHearts(name)) this.heartLv = 0;
+    if (this.hidesHearts) this.heartLv = 0;
 
     const { material } = this.tag;
     material.map?.dispose();
@@ -118,7 +120,7 @@ export class Character {
   }
 
   refreshHearts() {
-    const hidden = this.gone || this.state === 'leaving' || hidesHearts(this.name);
+    const hidden = this.gone || this.state === 'leaving' || this.hidesHearts;
     const level = hidden ? 0 : heartLevel(this.human ? this.fakeTrust : this.trust);
     if (level === this.heartLv) return;
     this.heartLv = level;
@@ -135,79 +137,5 @@ export class Character {
       this.anim = 'talk';
       this.moving = 0;
     }
-  }
-}
-
-export class Player extends Character {
-  RUN_SPEED = 10.6;
-  WALK_SPEED = 4.4;
-
-  constructor(name, fam, x, z) {
-    super(name, fam, x, z);
-
-    this.isPlayer = true;
-    this.state = 'player';
-    this.h = 0;
-    this.animT = 0;
-
-    this.infiniteJump = true;
-    this.running = false;
-    this.speed = 0;
-
-    this.vx = 0;
-    this.vy = 0;
-    this.vz = 0;
-
-    this.curX = 0;
-    this.curZ = 0;
-
-    this.sy = 0;
-    this.cy = 0;
-
-    this.moveLeft = 0;
-  }
-
-  /**
-   * @param {number} dt - deltatime
-   * @param {{mf, mr, ml, yaw}} moves 
-  */
-  updateMovement(dt, moves) {
-    this.run = this.running && moves.ml > MOVE_THRESHOLD;
-    this.speed = this.run ? this.RUN_SPEED : this.WALK_SPEED;
-    this.moveLeft = moves.ml;
-
-    this.sy = Math.sin(moves.yaw);
-    this.cy = Math.cos(moves.yaw);
-
-    this.vx = this.cy * moves.mr - this.sy * moves.mf;
-    this.vz = -this.cy * moves.mf - this.sy * moves.mr;
-
-    const step = this.speed * dt;
-    this.curX = this.x + this.vx * step;
-    this.curZ = this.z + this.vz * step;
-  }
-
-  updateJump(dt) {
-    if (this.infiniteJump || (this.vy !== 0 || this.jump > 0)) {
-      this.vy -= GRAVITY * dt;
-      this.jump += this.vy * dt;
-      if (this.jump <= 0) {
-        this.jump = 0;
-        this.vy = 0;
-      }
-    }
-  }
-
-  update(dt) {
-    if (this.moveLeft > MOVE_THRESHOLD) {
-      this.turnTo(this.vx, this.vz, 12 * dt);
-      this.ph += dt * (4 + this.speed * this.moveLeft * 2.2);
-      this.anim = null;
-    }
-    if (this.animT > 0) {
-      this.animT -= dt;
-      if (this.animT <= 0) this.anim = null;
-    }
-    this.mv += (this.moveLeft - this.mv) * Math.min(1, dt * 10);
   }
 }

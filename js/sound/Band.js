@@ -1,3 +1,6 @@
+import { clamp } from '../utils/MathUtils.js';
+import { pick as _pick } from '../utils/Random.js';
+
 const params = new URLSearchParams(location.search);
 
 const BGM_STYLES = ['blues', 'shuffle', 'night', 'slowburn', 'pulse'];
@@ -117,7 +120,6 @@ const STYLE_HANDLERS = {
 };
 
 const mtof = m => 440 * 2 ** ((m - 69) / 12);
-const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const triad = root => [root + 12, root + 15, root + 19];
 const seventh = root => [root + 12, root + 16, root + 19, root + 22];
 const chordFor = (root, quality) => (quality === '7' ? seventh(root) : triad(root));
@@ -202,7 +204,7 @@ export default class Band {
   }
 
   createMotif() {
-    const pick = () => RHYTHMS[Math.floor(this.random() * RHYTHMS.length)];
+    const pick = () => _pick(RHYTHMS);
     const a = this.createPhrase(pick(), 3 + Math.floor(this.random() * 3));
     const b = this.createPhrase(pick(), 4 + Math.floor(this.random() * 3));
     const last = a.length - 1;
@@ -218,7 +220,7 @@ export default class Band {
     const steps = [-2, -1, -1, 1, 1, 2, 0];
     let k = start;
     return rhythm.map((pos, j) => {
-      if (j) k = clamp(k + steps[Math.floor(this.random() * steps.length)], 0, 7);
+      if (j) k = clamp(k + _pick(steps), 0, 7);
       const next = j + 1 < rhythm.length ? rhythm[j + 1] : 16;
       return [pos, k, Math.min(next - pos, 5)];
     });

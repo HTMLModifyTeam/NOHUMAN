@@ -1,5 +1,6 @@
 import { FAM } from '../data/AI.js';
 import { canvasTex, makeCanvas } from '../utils/CanvasUtils.js';
+import { TAU } from '../utils/MathUtils.js';
 
 const CANVAS_WIDTH = 512;
 const CANVAS_HEIGHT = 112;
@@ -8,7 +9,7 @@ const MAX_TEXT_WIDTH = 390;
 const TAG_PADDING = 100;
 const HEART_SPACING = 38;
 const HEART_MARGIN = 8;
-const FULL_CIRCLE = Math.PI * 2;
+const FULL_CIRCLE = TAU;
 const FONT_FAMILY = '"Arial Black","Segoe UI",sans-serif';
 const DEFAULT_FAMILY_COLOR = '#8ED6E0';
 

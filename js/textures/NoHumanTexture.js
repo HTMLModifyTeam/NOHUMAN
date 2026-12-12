@@ -1,6 +1,6 @@
 import { makeCanvas, canvasTex } from '../utils/CanvasUtils.js';
+import { TAU } from '../utils/MathUtils.js';
 
-const TAU = Math.PI * 2;
 const RED = '#E0392B';
 const RED_DARK = '#B82216';
 

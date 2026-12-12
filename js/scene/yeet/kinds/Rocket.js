@@ -19,7 +19,7 @@ export default class Rocket extends YeetKind {
     g.add(cone);
     for (let i = 0; i < 3; i++) {
       const fin = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.7, 0.6), mat(0xE2231A));
-      const a = i * Math.PI * 2 / 3;
+      const a = i * TAU / 3;
       fin.position.set(Math.cos(a) * 0.55, 0.45, Math.sin(a) * 0.55);
       fin.rotation.y = -a;
       g.add(fin);

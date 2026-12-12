@@ -25,7 +25,7 @@ export default class Fan extends YeetKind {
     Y.blades = blades;
     for (let i = 0; i < 3; i++) {
       const b = new THREE.Group();
-      b.rotation.z = i * Math.PI * 2 / 3;
+      b.rotation.z = i * TAU / 3;
       blades.add(b);
       const m = new THREE.Mesh(new THREE.BoxGeometry(0.62, 1.05, 0.06), mat(0xBFE9FB));
       m.position.y = 0.66;

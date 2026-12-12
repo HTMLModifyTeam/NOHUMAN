@@ -65,7 +65,7 @@ export default class DollFactory {
     },
 
     cap({ head, place, color }) {
-      place(head, new THREE.SphereGeometry(0.272, 18, 8, 0, Math.PI * 2, 0, Math.PI * 0.42), color, 0, 0.02, 0);
+      place(head, new THREE.SphereGeometry(0.272, 18, 8, 0, TAU, 0, Math.PI * 0.42), color, 0, 0.02, 0);
       const brim = place(head, new THREE.CylinderGeometry(0.17, 0.17, 0.024, 24, 1, false, Math.PI * 0.5, Math.PI), color, 0, 0.085, -0.2);
       brim.scale.set(1.15, 1, 0.95);
       brim.rotation.x = -0.12;

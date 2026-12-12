@@ -7,6 +7,7 @@ import { textTex } from '../utils/CanvasUtils.js';
 import { sceneGeo, shadowGeo } from '../utils/GeoUtils.js';
 import { pick, R } from '../utils/Random.js';
 import DollFactory from './Doll.js';
+import { TAU } from '../utils/MathUtils.js';
 
 const COLORS = Object.freeze({
   fur: 0xF4F1EA,
@@ -29,7 +30,6 @@ const ARRIVE_DISTANCE = 0.12;
 const TRANSFORM_DURATION = 0.7;
 const PUFF_LIFETIME = 0.7;
 const PUFF_COUNT = 5;
-const TWO_PI = Math.PI * 2;
 
 export default class RoboCat {
   #puffs = [];
@@ -54,7 +54,7 @@ export default class RoboCat {
     this.#puffTexture ??= textTex(96, 96, ctx => {
       ctx.fillStyle = '#fff';
       ctx.beginPath();
-      ctx.arc(48, 48, 40, 0, TWO_PI);
+      ctx.arc(48, 48, 40, 0, TAU);
       ctx.fill();
       ctx.lineWidth = 6;
       ctx.strokeStyle = '#111';
@@ -266,7 +266,7 @@ export default class RoboCat {
     const texture = this.#getPuffTexture();
 
     for (let i = 0; i < PUFF_COUNT; i++) {
-      const angle = i / PUFF_COUNT * TWO_PI;
+      const angle = i / PUFF_COUNT * TAU;
       const cos = Math.cos(angle);
       const sin = Math.sin(angle);
       const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true }));

@@ -49,7 +49,7 @@ export default class Tramp extends YeetKind {
       const f = (Y.tt - t0) / P[i];
       Y.py = Y.gy + 0.62 + Math.sin(f * Math.PI) * H[i];
       Y.top.position.y = Y.gy + 0.55 - (f < 0.08 || f > 0.92 ? 0.12 : 0);
-      Y.rx = -Math.PI / 2 - f * Math.PI * 2 * (i === 2 ? 1 : 0);
+      Y.rx = -Math.PI / 2 - f * TAU * (i === 2 ? 1 : 0);
       return false;
     }
     this.launch(Y, Y.dir.x * 2, 20, Y.dir.z * 2);

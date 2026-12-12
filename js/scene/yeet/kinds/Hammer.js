@@ -39,8 +39,8 @@ export default class Hammer extends YeetKind {
     Y.py = Y.gy + 0.9 + Math.min(1, Y.tt) * 0.5;
     Y.ry = Math.atan2(-Math.cos(Y.th), -Math.sin(Y.th));
     Y.rx = -Math.PI / 2 + 0.25;
-    if (Math.floor(Y.th / (Math.PI * 2)) !== Y.lap) {
-      Y.lap = Math.floor(Y.th / (Math.PI * 2));
+    if (Math.floor(Y.th / (TAU)) !== Y.lap) {
+      Y.lap = Math.floor(Y.th / (TAU));
       this.se('whoosh', Y);
     }
     if (Y.tt > 1.8) {

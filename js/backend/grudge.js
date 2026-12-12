@@ -1,7 +1,7 @@
-import { CITY, guards, locomote, npcs, store, me, Music } from '../../main.js';
+import { CITY, guards, locomote, me, Music, npcs, store } from '../../main.js';
 import { GAME } from '../data/GAME.js';
 import { GRUDGE_TX } from '../data/GRUDGE.js';
-import { dist2 } from '../utils/utils.js';
+import { distance } from '../utils/MathUtils.js';
 import { pick } from '../utils/Random.js';
 
 export default class Grudge {
@@ -87,7 +87,7 @@ export default class Grudge {
 
   findSpawnCandidate(entry) {
     const nameTakenElsewhere = npc => npcs.some(other => other !== npc && other.name === entry.name && !other.gone);
-    return npcs.filter(npc => !npc.human && !npc.rogue && !npc.follower && !npc.gone && npc.state !== 'guard' && npc.tag && npc.freeTalker && !(npc.name !== entry.name && nameTakenElsewhere(npc))).sort((a, b) => dist2(a, me) - dist2(b, me))[0];
+    return npcs.filter(npc => !npc.human && !npc.rogue && !npc.follower && !npc.gone && npc.state !== 'guard' && npc.tag && npc.freeTalker && !(npc.name !== entry.name && nameTakenElsewhere(npc))).sort((a, b) => distance(a, me) - distance(b, me))[0];
   }
 
   placeNearPlayer(npc) {
@@ -182,7 +182,7 @@ export default class Grudge {
 
   tickFollow(state, dt) {
     const npc = state.d;
-    if (dist2(npc, me) > Grudge.FOLLOW_RADIUS) {
+    if (distance(npc, me) > Grudge.FOLLOW_RADIUS) {
       locomote(npc, me.x, me.z, Grudge.FOLLOW_SPEED, dt, Grudge.FOLLOW_ACCEL);
     } else {
       npc.moving = 0;
@@ -195,7 +195,7 @@ export default class Grudge {
     }
     if (state.t > Grudge.FOLLOW_END) {
       this.enter('toGuard');
-      state.gd = guards.slice().sort((a, b) => dist2(a, npc) - dist2(b, npc))[0];
+      state.gd = guards.slice().sort((a, b) => distance(a, npc) - distance(b, npc))[0];
     }
   }
 

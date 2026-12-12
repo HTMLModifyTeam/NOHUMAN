@@ -1,4 +1,4 @@
-import { bcBusy, bcHold, camera, CITY, escorts, guards, Music, npcs, me } from '../../main.js';
+import { bcBusy, bcHold, camera, CITY, escorts, guards, Music, npcs, me, hiddenLeft } from '../../main.js';
 import { arc } from '../data/ARC.js';
 import { BC_TX } from '../data/BROADCAST.js';
 import { CAPTCHA } from '../data/CAPTCHA.js';
@@ -131,7 +131,7 @@ export default class Broadcast {
     if (!this.isSweepable(npc) || hiddenLeft() <= 2) return;
     const name = npc.name;
     const line = SWEEP_TEXT.line(name, why[queued.kind] || why.quiz);
-    const guard = guards.filter(o => o.state === 'guard').sort((a, b) => dist2(a, npc) - dist2(b, npc))[0];
+    const guard = guards.filter(o => o.state === 'guard').sort((a, b) => distance(a, npc) - distance(b, npc))[0];
     missed++;
     if (guard) guard.say(line, 4);
     npc.say(pick(TX.b.caughtH), 3);

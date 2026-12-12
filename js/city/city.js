@@ -1,5 +1,5 @@
 import { CITY } from '../../main.js';
-import { dist2 as distance } from '../utils/utils.js';
+import { distance } from '../utils/MathUtils.js';
 
 const TILE = 2;
 const SIZE = 60;
@@ -98,6 +98,7 @@ export function generateCity(seed = 0) {
     }
     return list;
   };
+  const pick = a => a[Math.floor(random() * a.length)];
 
   const tiles = Array.from({ length: COUNT }, () => ({ type: 'blocked', h: 0, zone: 'street', solid: 0 }));
   const zones = [createPark()];
@@ -760,7 +761,7 @@ export function generateCity(seed = 0) {
     randIn(zoneId) {
       const cells = walkableCells(zoneId);
       if (!cells.length) return nearest(HUB);
-      const p = point(cells[Math.floor(random() * cells.length)]);
+      const p = point(pick(cells));
       return { ...p, y: heightAt(p.x, p.z) };
     },
 

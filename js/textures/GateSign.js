@@ -58,7 +58,7 @@ function rivet(g, x, y) {
   r.addColorStop(1, '#6b6b6b');
   g.fillStyle = r;
   g.beginPath();
-  g.arc(x, y, 6, 0, Math.PI * 2);
+  g.arc(x, y, 6, 0, TAU);
   g.fill();
   g.strokeStyle = 'rgba(0,0,0,0.35)';
   g.lineWidth = 1;

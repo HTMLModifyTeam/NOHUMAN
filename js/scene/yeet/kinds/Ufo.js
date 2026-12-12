@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mat } from '../../../data/Materials.js';
 import { sceneGeo } from '../../../utils/GeoUtils.js';
-import { ylerp } from '../../../utils/utils.js';
+import { ylerp } from '../../../utils/MathUtils.js';
 import YeetKind from '../YeetKind.js';
 
 export default class Ufo extends YeetKind {
@@ -23,7 +23,7 @@ export default class Ufo extends YeetKind {
     g.add(cap);
     Y.prongs = [];
     for (let i = 0; i < 3; i++) {
-      const a = i * Math.PI * 2 / 3;
+      const a = i * TAU / 3;
       const pv = new THREE.Group();
       pv.position.set(Math.cos(a) * 0.42, 0, Math.sin(a) * 0.42);
       pv.rotation.set(0, -a, 0.6);
