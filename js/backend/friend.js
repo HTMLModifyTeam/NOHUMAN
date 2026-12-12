@@ -1,7 +1,7 @@
 import { $, dist2 } from '../utils/utils.js';
 import { CITY, locomote, Music, npcs, store, me } from '../../main.js';
 import { FRIEND_TX } from '../data/FRIEND.js';
-import { GAME } from '../data/GAME.js';
+import { GAME, CONFIG } from '../data/GAME.js';
 
 const FRIEND_KEY = 'nha_friend_v1';
 
@@ -21,7 +21,6 @@ export default class Friend {
   constructor(options = {}) {
     this.run = Friend.freshRun();
     this.isCandidateForMemory = this.isCandidateForMemory.bind(this);
-    this.MANUAL = !!options.MANUAL;
     this.career = options.career;
     this.grudge = options.grudge;
     this.playLog = options.playLog;
@@ -100,7 +99,7 @@ export default class Friend {
   }
 
   remember() {
-    if (this.MANUAL || this.run.saved) return;
+    if (CONFIG.MANUAL || this.run.saved) return;
     this.run.saved = true;
 
     const best = npcs.filter(this.isCandidateForMemory).sort((a, b) => (b.trust || 0) - (a.trust || 0))[0];
@@ -120,7 +119,7 @@ export default class Friend {
 
   findSpawnCandidate(entry) {
     const nameTakenElsewhere = npc => npcs.some(other => other !== npc && other.name === entry.name && !other.gone);
-    return npcs.filter(npc => !npc.human && !npc.rogue && !npc.follower && !npc.gone && npc.state !== 'guard' && npc.tag && (this.deps.freeTalker?.(npc) ?? true) && !(npc.name !== entry.name && nameTakenElsewhere(npc))).sort((a, b) => dist2(a, me) - dist2(b, me))[0];
+    return npcs.filter(npc => !npc.isAvailable && !npc.rogue && !npc.follower && npc.state !== 'guard' && npc.tag && npc.freeTalker && !(npc.name !== entry.name && nameTakenElsewhere(npc))).sort((a, b) => dist2(a, me) - dist2(b, me))[0];
   }
 
   init() {

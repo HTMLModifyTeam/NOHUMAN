@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { CITY } from '../../main.js';
 import { CITY_TX as CTX } from '../data/city_tx.js';
+import { mat } from '../data/Materials.js';
 import { AREA_TX as TXA } from '../data/TX.js';
 import { secCam } from '../objects/Basics.js';
 import { textTex } from '../utils/CanvasUtils.js';
-import { box, cyl, mat, sceneGeo } from '../utils/GeoUtils.js';
+import { box, cyl, sceneGeo } from '../utils/GeoUtils.js';
 import { COLORS } from './city_build.js';
 import { hedge, ob, plane } from './objects.js';
 

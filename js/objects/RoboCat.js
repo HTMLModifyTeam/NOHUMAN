@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { CITY, sceneSpr } from '../../main.js';
-import { shadowMat } from '../data/Materials.js';
+import { mat, shadowMat } from '../data/Materials.js';
 import { TRAP_TX } from '../data/TRAP.js';
 import bubbleTexture from '../textures/Bubble.js';
 import { textTex } from '../utils/CanvasUtils.js';
-import { mat, sceneGeo, shadowGeo } from '../utils/GeoUtils.js';
+import { sceneGeo, shadowGeo } from '../utils/GeoUtils.js';
 import { pick, R } from '../utils/Random.js';
 import DollFactory from './Doll.js';
 

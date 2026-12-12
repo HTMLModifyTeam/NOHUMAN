@@ -1,7 +1,8 @@
 import * as THREE from 'three';
-import { mat, sceneGeo } from '../../../utils/GeoUtils.js';
-import YeetKind from '../YeetKind.js';
+import { mat } from '../../../data/Materials.js';
+import { sceneGeo } from '../../../utils/GeoUtils.js';
 import { R } from '../../../utils/Random.js';
+import YeetKind from '../YeetKind.js';
 
 export default class Rocket extends YeetKind {
   make(Y) {

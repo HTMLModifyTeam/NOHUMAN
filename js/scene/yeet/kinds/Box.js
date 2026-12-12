@@ -1,7 +1,8 @@
 import * as THREE from 'three';
+import { mat } from '../../../data/Materials.js';
 import { YEET_TX } from '../../../data/YEET.js';
 import { stampTex } from '../../../textures/Trash.js';
-import { mat, sceneGeo } from '../../../utils/GeoUtils.js';
+import { sceneGeo } from '../../../utils/GeoUtils.js';
 import { ylerp } from '../../../utils/utils.js';
 import YeetKind from '../YeetKind.js';
 

@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { camera, me, sceneSpr } from '../../../../main.js';
+import { mat } from '../../../data/Materials.js';
 import { YEET_TX } from '../../../data/YEET.js';
 import { trashCurTex, trashDlgTex } from '../../../textures/Trash.js';
-import { mat, sceneGeo } from '../../../utils/GeoUtils.js';
+import { sceneGeo } from '../../../utils/GeoUtils.js';
 import { R } from '../../../utils/Random.js';
 import YeetKind from '../YeetKind.js';
 

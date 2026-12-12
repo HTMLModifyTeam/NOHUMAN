@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { ob } from '../city/objects.js';
-import { box, mat, sceneGeo } from '../utils/GeoUtils.js';
+import { mat } from '../data/Materials.js';
+import { box, sceneGeo } from '../utils/GeoUtils.js';
 
 // ブランコ
 export const swingSeats = [];

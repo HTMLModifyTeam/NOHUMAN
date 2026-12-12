@@ -11,8 +11,9 @@ import { ARC_TX, arc } from './js/data/ARC.js';
 import { BC_TX } from './js/data/BROADCAST.js';
 import { CHESS_HELP, CHESS_PUZ, PIECE_TX } from './js/data/CHESS.js';
 import { ARROWSET, FONT, GUARD_POST, HUMAN_ACTS, LBL_Y, Q_SCORE, SEASONS } from './js/data/data.js';
-import { GAME } from './js/data/GAME.js';
+import { CONFIG, GAME } from './js/data/GAME.js';
 import { HUNT } from './js/data/HUNT.js';
+import { mat, whiteMat } from './js/data/Materials.js';
 import { REACT } from './js/data/REACT.js';
 import { TRAP_DECK, TRAP_KIND, TRAP_TX } from './js/data/TRAP.js';
 import { ALL_TX, BAIT_SCRIPTS, IX_TX } from './js/data/TX.js';
@@ -33,7 +34,7 @@ import boardTexture from './js/textures/Board.js';
 import faceCanvas from './js/textures/Face.js';
 import { WORLD_SIZE, groundTex, paintGround } from './js/textures/Ground.js';
 import { canvasTex, makeCanvas, textTex } from './js/utils/CanvasUtils.js';
-import { box, cyl, mat, sceneGeo } from './js/utils/GeoUtils.js';
+import { box, cyl, sceneGeo } from './js/utils/GeoUtils.js';
 import { R, mix, pick, pickItem, rnd } from './js/utils/Random.js';
 import Store from './js/utils/Store.js';
 import { $, angDiff, clamp, dist2, escH, resEl } from './js/utils/utils.js';
@@ -62,9 +63,7 @@ const stick = $('stick');
 const knob = $('knob');
 
 const params = new URLSearchParams(location.search);
-const MANUAL = params.get('manual'), SKIP = params.get('skip');
-const IS_TOUCH = matchMedia('(pointer: coarse)').matches;
-if (MANUAL || SKIP) document.body.classList.add('qc');
+if (CONFIG.MANUAL || CONFIG.SKIP) document.body.classList.add('qc');
 
 const onRosterName = n => CAST.some(c => c[0] === n) || EXTRA_ROSTER.some(c => c[0] === n);
 const FREE_MODE = params.get('mode') !== 'choice';
@@ -299,7 +298,7 @@ const PILES = [-12, -8].map(x => {
   const pole = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.6, 0.035), mat(0x333333));
   pole.position.y = 0.75;
   top.add(pole);
-  const flagMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const flagMat = whiteMat;
   const flag = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.22, 0.03), flagMat);
   flag.position.set(0.19, 0.93, 0);
   top.add(flag);
@@ -661,7 +660,7 @@ function resize() {
   renderer.setPixelRatio(dpr);
   renderer.setSize(innerWidth, innerHeight, false);
   const W = canvas.width, H = canvas.height;
-  ss = IS_TOUCH ? Math.min(1, Math.sqrt(2.6e6 / (W * H))) : Math.max(1, Math.min(2, Math.sqrt(9.5e6 / (W * H))));
+  ss = CONFIG.IS_TOUCH ? Math.min(1, Math.sqrt(2.6e6 / (W * H))) : Math.max(1, Math.min(2, Math.sqrt(9.5e6 / (W * H))));
   rtW = Math.max(1, Math.floor(W * ss));
   rtH = Math.max(1, Math.floor(H * ss));
   if (rtA) {
@@ -936,16 +935,23 @@ export function newTarget(d) {
 npcs.forEach(newTarget);
 
 // ================= ゲームの状態 =================
+
 const playLog = new PlayLog();
 
 let timerStopped = false;
 let friendSkipInit = false;
 
 const grudge = new Grudge();
-const career = new Career(MANUAL, playLog);
+const career = new Career(playLog);
 career.gate();
-const friend = new Friend({ MANUAL, career, grudge, playLog });
+const friend = new Friend({ career, grudge, playLog });
 
+let fooled = 0;
+let asked = 0;
+let reasons = [];
+let lastWhy = '';
+let outT = 0;
+let outBy = null;
 let apprCd = 22,
   askT = 18,
   dlg = null,
@@ -1012,7 +1018,7 @@ function addSus(v, why, by, quiet) {
 
   if (v > 0) susLog.push({
     v,
-    why: why || GAME.lastWhy || '',
+    why: why || lastWhy || '',
     t: GAME.playT,
     qa: susQA
   });
@@ -1028,8 +1034,8 @@ function addSus(v, why, by, quiet) {
   if (by && v > 0 && !by.isPlayer) by.susMe = Math.min(100, (by.susMe || 0) + v);
   if (v > 0) {
     if (why) {
-      GAME.reasons.push(why);
-      GAME.lastWhy = why;
+      reasons.push(why);
+      lastWhy = why;
       if (!quiet) toast('SUS ' + v + fmtSus(why, by, quiet));
     }
     meter.classList.remove('hit');
@@ -1040,7 +1046,7 @@ function addSus(v, why, by, quiet) {
   if (GAME.sus >= 100) {
     friend.remember();
     career.add(true, false);
-    kickOut(why || GAME.lastWhy, by)
+    kickOut(why || lastWhy, by)
   }
 }
 
@@ -1049,8 +1055,8 @@ function kickOut(why, by) {
   friend.remember();
   career.add(true);
   GAME.phase = 'out';
-  GAME.outT = 0;
-  GAME.lastWhy = why;
+  outT = 0;
+  lastWhy = why;
   playLog.add('out', { why });
   clearSave();
   closeDialog();
@@ -1061,7 +1067,7 @@ function kickOut(why, by) {
     $('mg').style.display = 'none';
   }
   for (const btns of [talkBtn, actBtn, repBtn]) btns.style.display = 'none';
-  GAME.outBy = by || npcs.filter(d => !d.gone).sort((a, b) => dist2(a, me) - dist2(b, me))[0];
+  outBy = by || npcs.filter(d => !d.gone).sort((a, b) => dist2(a, me) - dist2(b, me))[0];
   ev = null;
   for (const d of npcs) {
     d.state = 'stare';
@@ -1070,7 +1076,7 @@ function kickOut(why, by) {
     d.run = false;
     d.y = 0;
   }
-  GAME.outBy.say(TX.b.human + (why ? ' ' + why : ''), 5); // 音楽は止めない（吹っ飛ぶ瞬間に Music.out()＝ちゃらららーん）
+  outBy.say(TX.b.human + (why ? ' ' + why : ''), 5); // 音楽は止めない（吹っ飛ぶ瞬間に Music.out()＝ちゃらららーん）
   if (sfly) sflyAbort();
   startOutFx();
 }
@@ -1132,13 +1138,13 @@ function showOut() {
   Music.out();
   setTimeout(() => whiteOut(), 350);
   setTagEl($('oTag'), me.origName || me.name, me.origFam || me.fam);
-  $('oWhy').textContent = GAME.lastWhy;
+  $('oWhy').textContent = lastWhy;
   $('oTime').textContent = TX.time(Math.floor(GAME.playT / 60), Math.floor(GAME.playT % 60));
   {
     const A = playAll();
     $('oFool').textContent = TX.played([...played].filter(k => A.includes(k)).length, A.length);
   }
-  const more = [...new Set(GAME.reasons.filter(r => r !== GAME.lastWhy))].slice(-3);
+  const more = [...new Set(reasons.filter(r => r !== lastWhy))].slice(-3);
   $('oMore').textContent = more.length ? more.join(' / ') : TX.nothing;
   $('oFound').textContent = GAME.found;
   $('oFramed').textContent = framed;
@@ -1151,7 +1157,7 @@ function showOut() {
     const s = document.createElement('small');
     s.textContent = TX.outWhy;
     const b = document.createElement('b');
-    b.textContent = GAME.lastWhy || TX.nothing;
+    b.textContent = lastWhy || TX.nothing;
     why.append(s, b);
   }
   bigTime(card, againBtn, 'out');
@@ -1333,7 +1339,7 @@ function lastWordsOpen() {
   lwInput.querySelector('.in').value = '';
   lwInput.style.display = 'block';
   lwOn = true;
-  if (!IS_TOUCH) setTimeout(() => {
+  if (!CONFIG.IS_TOUCH) setTimeout(() => {
     try { lwInput.querySelector('.in').focus({ preventScroll: true }); } catch { }
   }, 80);
 }
@@ -1444,8 +1450,8 @@ function startOutFx() {
       g._navPath = null;
     }
   }
-  ofx.mob = npcs.filter(d => !d.gone && !d.human && d !== GAME.outBy && d.state !== 'leaving' && dist2(d, me) < 16).sort((a, b) => dist2(a, me) - dist2(b, me)).slice(0, 4);
-  if (GAME.outBy && !GAME.outBy.gone && !GAME.outBy.human && guards.indexOf(GAME.outBy) < 0 && !ofx.mob.includes(GAME.outBy)) ofx.mob.unshift(GAME.outBy);
+  ofx.mob = npcs.filter(d => d.isAvailable && d !== outBy && d.state !== 'leaving' && dist2(d, me) < 16).sort((a, b) => dist2(a, me) - dist2(b, me)).slice(0, 4);
+  if (outBy && !outBy.gone && !outBy.human && guards.indexOf(outBy) < 0 && !ofx.mob.includes(outBy)) ofx.mob.unshift(outBy);
   ofx.mob = ofx.mob.slice(0, 4);
   for (const d of ofx.mob) {
     d.state = 'fxM';
@@ -1774,7 +1780,7 @@ function bestRec(kind, sec) {
     old = v == null ? null : +v;
   } catch { }
   const better = old == null || (lower ? sec < old : sec > old);
-  if (better && !MANUAL) try { store.set(key, String(sec)); } catch { }
+  if (better && !CONFIG.MANUAL) try { store.set(key, String(sec)); } catch { }
   return {
     sec,
     best: better ? sec : old,
@@ -1961,7 +1967,7 @@ function updateSwingFly(dt) {
       Music.se('thud');
       camera.shake(.5, .5);
       me.say(T.land, 2);
-      const seen = npcs.filter(d => !d.gone && !d.human && d.state !== 'leaving' && dist2(d, me) < 30);
+      const seen = npcs.filter(d => d.isAvailable && d.state !== 'leaving' && dist2(d, me) < 30);
       seen.slice(0, 2).forEach((d, i) => {
         d.say(T.saw[(i + 2) % T.saw.length], 2.6);
         d.faceTo(me.x, me.z, 1);
@@ -2058,7 +2064,7 @@ function trapNextKind() {
 
 function trapPick(mode = 'who', maxD = mode === 'who' ? 24 : 30) {
   const who = mode === 'who';
-  return npcs.filter(d => !d.human && !d.gone && (who ? !d.baited && freeTalker(d) && pathLen(d, me.x, me.z) < maxD : !d.convBusy && d.state !== 'leaving' && dist2(d, me) < maxD)).sort((x, y) => dist2(x, me) - dist2(y, me))[0];
+  return npcs.filter(d => who ? !d.baited && d.freeTalker && pathLen(d, me.x, me.z) < maxD : !d.convBusy && d.state !== 'leaving' && dist2(d, me) < maxD).sort((x, y) => dist2(x, me) - dist2(y, me))[0];
 }
 
 // 罠を1つ始める（ok なら true）
@@ -2595,7 +2601,7 @@ function dlgTrapReply(d, line, keep, hint) {
     $('dBar').style.visibility = '';
     $('dHint').textContent = '';
     if (dlg && dlg.npc === d) closeDialog();
-  }, MANUAL ? 0 : (hint ? 4200 : 2800));
+  }, CONFIG.MANUAL ? 0 : (hint ? 4200 : 2800));
 }
 
 function trapFree(text, d, q) {
@@ -2614,14 +2620,14 @@ function trapFree(text, d, q) {
       n: n + 1
     });
     if (n === 0) {
-      GAME.fooled++;
+      fooled++;
       addSus(-3);
       trust(d, 4);
       d.susMe = Math.max(0, (d.susMe || 0) - 10);
       Music.se('ok');
       if (k === 'wait') {
         spinOn(6);
-        for (const o of npcs.filter(o => o !== d && !o.gone && !o.human && freeTalker(o) && dist2(o, me) < 9).slice(0, 4)) {
+        for (const o of npcs.filter(o => o !== d && o.freeTalker && dist2(o, me) < 9).slice(0, 4)) {
           o.state = 'idle';
           o.wait = 6;
           o.faceP = { x: me.x, z: me.z };
@@ -2655,7 +2661,7 @@ function trapFree(text, d, q) {
       sec: +el.toFixed(1)
     });
     if (ok && el <= H.lim + 0.5) {
-      GAME.fooled++;
+      fooled++;
       addSus(-8);
       trust(d, 10);
       dlgTrapReply(d, pick(T.ok));
@@ -2848,7 +2854,7 @@ function openDialog(d) {
     hard,
     bait: !!d.bait
   };
-  GAME.asked++;
+  asked++;
   let pre = '';
   const skipCorrect = $('dSkipCorrect');
   skipCorrect.style.display = q.hard ? 'block' : 'none';
@@ -3161,7 +3167,7 @@ function sendFree() {
       dialog.classList.remove('reply');
       $('dBar').style.visibility = '';
       if (dlg && dlg.npc === d) closeDialog();
-    }, MANUAL ? 0 : 2800);
+    }, CONFIG.MANUAL ? 0 : 2800);
     return;
   }
 
@@ -3185,7 +3191,7 @@ function sendFree() {
   }
   if (probing) { } else if (!turn) {
     if (cat === 'ai') {
-      GAME.fooled++;
+      fooled++;
       addSus(-6 + (d.fam === me.fam ? -2 : 0));
       d.susMe = Math.max(0, (d.susMe || 0) - 15);
       trust(d, 12);
@@ -3209,7 +3215,7 @@ function sendFree() {
     // 掘り下げへの答え：AIらしければ信じてもらえる。だめなら疑いが増える
     if (D0.probe) {
       if (cat === 'ai') {
-        GAME.fooled++;
+        fooled++;
         addSus(-6 + (d.fam === me.fam ? -2 : 0));
         d.susMe = Math.max(0, (d.susMe || 0) - 15);
         trust(d, 12);
@@ -3229,7 +3235,7 @@ function sendFree() {
     }
     // 言い返し：AIらしければ疑いが7割戻る。だめなら追加
     else if (cat === 'ai') {
-      GAME.fooled++;
+      fooled++;
       addSus(-Math.round((D0.added || 14) * (D0.hard ? 0.5 : 0.7)) - 4);
       d.susMe = Math.max(0, (d.susMe || 0) - 20);
       trust(d, 6);
@@ -3267,7 +3273,7 @@ function sendFree() {
     $('dBar').style.visibility = '';
     $('dHint').textContent = '';
     if (dlg && dlg.npc === d) closeDialog();
-  }, MANUAL ? 0 : (hint ? 4800 : 2600));
+  }, CONFIG.MANUAL ? 0 : (hint ? 4800 : 2600));
 }
 
 function answer(i) {
@@ -3291,7 +3297,7 @@ function answer(i) {
   }
   let line;
   if (c.ai) {
-    GAME.fooled++;
+    fooled++;
     line = pick(LINES.ok);
     d.say(line);
     addSus(c.s + (d.fam === me.fam ? -2 : 0));
@@ -3335,9 +3341,9 @@ function storyDue() {
 
 function chooseAsker() {
   if (special?.npc && (special.npc.state === 'wander' || special.npc.state === 'idle')) return special.npc;
-  const sus2 = npcs.filter(d => (d.susMe || 0) >= 25 && !d.human && !d.gone && !d.convBusy && (d.state === 'wander' || d.state === 'idle') && pathLen(d, me.x, me.z) < 26).sort((a, b) => b.susMe - a.susMe);
+  const sus2 = npcs.filter(d => (d.susMe || 0) >= 25 && d.isAvailable && !d.convBusy && (d.state === 'wander' || d.state === 'idle') && pathLen(d, me.x, me.z) < 26).sort((a, b) => b.susMe - a.susMe);
   if (sus2.length) return sus2[0];
-  const fr = npcs.filter(d => (d.state === 'wander' || d.state === 'idle') && !d.human && !d.gone).sort((a, b) => pathLen(a, me.x, me.z) - pathLen(b, me.x, me.z)).slice(0, 4);
+  const fr = npcs.filter(d => (d.state === 'wander' || d.state === 'idle') && d.isAvailable).sort((a, b) => pathLen(a, me.x, me.z) - pathLen(b, me.x, me.z)).slice(0, 4);
   return fr.length ? pick(fr) : null;
 }
 
@@ -3993,7 +3999,7 @@ function initChess() {
 // 対局者：ふつうのAIを2体、いすに座らせる（白は手前、黒は奥）
 function seatChessPlayers() {
   if (!CHESS_P || chessPlayers.length === 2) return;
-  const cands = npcs.filter(d => !d.gone && !d.human && !d.rogue && !d.follower && (d.state === 'wander' || d.state === 'idle') && !chessPlayers.includes(d)).sort((a, b) => dist2(a, CHESS_P) - dist2(b, CHESS_P));
+  const cands = npcs.filter(d => d.isAvailable && !d.rogue && !d.follower && (d.state === 'wander' || d.state === 'idle') && !chessPlayers.includes(d)).sort((a, b) => dist2(a, CHESS_P) - dist2(b, CHESS_P));
   while (chessPlayers.length < 2 && cands.length) {
     const d = cands.shift(),
       white = !chessPlayers.some(o => o.chessWhite);
@@ -4235,11 +4241,11 @@ function ixResult(text, ms = 3600, good) {
   const me0 = ix;
   setTimeout(() => {
     if (ix === me0) ixClose();
-  }, MANUAL ? 0 : ms);
+  }, CONFIG.MANUAL ? 0 : ms);
 }
 
 function nearestAI(r) {
-  return npcs.filter(d => !d.gone && !d.human && !d.rogue && (d.state === 'wander' || d.state === 'idle') && dist2(d, me) < r).sort((a, b) => dist2(a, me) - dist2(b, me))[0] || null;
+  return npcs.filter(d => d.isAvailable && !d.rogue && (d.state === 'wander' || d.state === 'idle') && dist2(d, me) < r).sort((a, b) => dist2(a, me) - dist2(b, me))[0] || null;
 }
 
 // Things that shops or others might share with you in confidence: eyewitness accounts, or information about dangerous AI.
@@ -5286,7 +5292,7 @@ const IX2 = {
         perfect: 0,
         stack: []
       };
-      ix.ch = [{ t: IS_TOUCH ? T.dropT : T.drop }];
+      ix.ch = [{ t: CONFIG.IS_TOUCH ? T.dropT : T.drop }];
       ixShow(T.label, T.round(1, 3), T.q(nm), null, ix.ch);
       ixEl.classList.add('crane');
       portNewBox();
@@ -5616,7 +5622,7 @@ const IX2 = {
           const me0 = ix;
           setTimeout(() => {
             if (ix === me0) ixClose();
-          }, MANUAL ? 0 : 4200);
+          }, CONFIG.MANUAL ? 0 : 4200);
           return;
         }
         ix2Quiet('');
@@ -5776,7 +5782,7 @@ function ix2Quiet(text) {
   const me0 = ix;
   setTimeout(() => {
     if (ix === me0) ixClose();
-  }, MANUAL ? 0 : (text ? 3000 : 10));
+  }, CONFIG.MANUAL ? 0 : (text ? 3000 : 10));
 }
 // 公園の外：しばらくいると、そばのAIに勝負をふっかけられる（裏路地は暗算、ほかはロジックか暗算）
 let ambushT = 0,
@@ -5802,7 +5808,7 @@ function updateScheme(dt) {
   arc.schemeT = (arc.schemeT ?? 70) - dt;
   if (arc.scheme) {
     const d = arc.scheme;
-    if (d.gone || !freeTalker(d)) {
+    if (d.gone || !d.freeTalker) {
       arc.scheme = null;
       return;
     }
@@ -5826,7 +5832,7 @@ function updateScheme(dt) {
     return;
   }
   if (arc.schemeT > 0) return;
-  const c = [rogue, ...followers].filter(d => d && !d.gone && freeTalker(d) && pathLen(d, me.x, me.z) < 30).sort((a, b) => dist2(a, me) - dist2(b, me))[0];
+  const c = [rogue, ...followers].filter(d => d.freeTalker && pathLen(d, me.x, me.z) < 30).sort((a, b) => dist2(a, me) - dist2(b, me))[0];
   if (c) {
     arc.scheme = c;
     arc.schemeWalk = 0;
@@ -5981,7 +5987,7 @@ function rgDefStart() {
   const sp = g.spots.filter(p => p.done);
   if (!sp.length) return false;
   const p = pick(sp),
-    cand = npcs.filter(o => freeTalker(o) && !o.follower && !o.rogue && o.state !== 'guard' && !o.rgHeld).map(o => ({
+    cand = npcs.filter(o => o.freeTalker && !o.follower && !o.rogue && o.state !== 'guard' && !o.rgHeld).map(o => ({
       o,
       L: pathLen(o, p.x, p.z)
     })).filter(c => c.L > 14 && c.L < 70).sort((a, b) => a.L - b.L);
@@ -6111,7 +6117,7 @@ function rgDefTick(dt) {
       rgDefRemove(T.lost(d.name, g.bombs - 1));
       return;
     }
-  } else if (freeTalker(d) || d.state === 'judged') {
+  } else if (d.freeTalker || d.state === 'judged') {
     if ((D.walkT -= dt) <= 0) {
       D.walkT = 2;
       d.tx = p.x;
@@ -6128,9 +6134,9 @@ function rgDefTick(dt) {
 // ボス（と一味）が、ほかのAIにきみのよい評判を話す
 function rgPraise() {
   const G = RG_TX,
-    a = [rogue, ...followers].filter(d => arcFree(d)).map(_v => [Math.random(), _v]).sort((_a, _b) => _a[0] - _b[0]).map(_p => _p[1])[0];
+    a = [rogue, ...followers].filter(d => d.arcFree).map(_v => [Math.random(), _v]).sort((_a, _b) => _a[0] - _b[0]).map(_p => _p[1])[0];
   if (!a) return false;
-  const b = npcs.filter(o => o !== a && arcFree(o) && !o.follower && !o.rogue && !o.rgPraised && dist2(o, a) < 12).sort((x, y) => dist2(x, a) - dist2(y, a))[0];
+  const b = npcs.filter(o => o !== a && o.arcFree && !o.follower && !o.rogue && !o.rgPraised && dist2(o, a) < 12).sort((x, y) => dist2(x, a) - dist2(y, a))[0];
   if (!b) return false;
   if (dist2(a, b) > 4.5) {
     a.tx = b.x + R(-1, 1);
@@ -6209,7 +6215,7 @@ function rgTick(dt) {
     const bd = Math.hypot(rogue.x - P.x, rogue.z - P.z),
       md = Math.hypot(me.x - P.x, me.z - P.z);
     // ボスは裏路地へ向かう。きみが近づいた時にまだ遠ければ、先回りしている（見ていない時だけ）
-    if (bd > 8 && md < 16 && !onScreen(rogue, 60) && freeTalker(rogue)) {
+    if (bd > 8 && md < 16 && !onScreen(rogue, 60) && rogue.freeTalker) {
       rogue.x = P.x + 1;
       rogue.z = P.z + 1;
       rogue.gy = P.y || 0;
@@ -6217,7 +6223,7 @@ function rgTick(dt) {
       rogue._navPath = null;
       rogue.tx = rogue.x;
       rogue.tz = rogue.z;
-    } else if (bd > 3 && freeTalker(rogue) && (g.walkT = (g.walkT || 0) - dt) <= 0) {
+    } else if (bd > 3 && rogue.freeTalker && (g.walkT = (g.walkT || 0) - dt) <= 0) {
       g.walkT = 4;
       rogue.tx = P.x + 1;
       rogue.tz = P.z + 1;
@@ -6226,7 +6232,7 @@ function rgTick(dt) {
       rogue.wLimit = 90;
       rogue.act = 'look';
     }
-    if (bd < 4 && dist2(rogue, me) < 3 && !playerBusy() && freeTalker(rogue)) rgMeet();
+    if (bd < 4 && dist2(rogue, me) < 3 && !playerBusy() && rogue.freeTalker) rgMeet();
     return;
   }
   g.praiseT -= dt;
@@ -6571,7 +6577,7 @@ function rogueFinale() {
   const T = CINE_TX,
     crew = [rogue, ...followers].filter(d => d && !d.gone);
   // 撮影用：装置を置いていない時は、区画の真ん中3か所で爆発させる（manual のときだけ）
-  if (!P.length && MANUAL) P = CITY.zones.filter(z => z.id !== 'park').slice(0, 3).map(z => ({
+  if (!P.length && CONFIG.MANUAL) P = CITY.zones.filter(z => z.id !== 'park').slice(0, 3).map(z => ({
     x: (z.x0 + z.x1) / 2,
     y: 0,
     z: (z.z0 + z.z1) / 2,
@@ -8343,7 +8349,7 @@ function gagDone(r) {
   me.y = 0;
   me._citySafe = { x: me.x, z: me.z };
   const L = GAG_TX[g.id],
-    fans = npcs.filter(d => !d.gone && !d.human && d.state !== 'leaving' && dist2(d, me) < 10 && (d.state === 'wander' || d.state === 'idle'));
+    fans = npcs.filter(d => d.isAvailable && d.state !== 'leaving' && dist2(d, me) < 10 && (d.state === 'wander' || d.state === 'idle'));
   const f = fans.length ? fans.sort((a, b) => dist2(a, me) - dist2(b, me))[0] : null;
   if (f) {
     f.faceTo(me.x, me.z, 1);
@@ -8636,10 +8642,9 @@ function updateRide(dt) {
       return;
     }
     // 見ていたAIがほめる。近くのAIの信頼が少し上がる
-    const fans = npcs.filter(d => !d.gone && !d.human && d.state !== 'leaving' && dist2(d, me) < 10);
+    const fans = npcs.filter(d => d.isAvailable && d.state !== 'leaving' && dist2(d, me) < 10);
     if (fans.length) {
-      const f = pick(fans);
-      f.say(pick(RIDE_TX.say[r.kind]), 3);
+      pick(fans).say(pick(RIDE_TX.say[r.kind]), 3);
       fans.forEach(d => trust(d, 2));
     }
   }
@@ -8649,7 +8654,7 @@ let ev = null,
   evT = 9,
   evI = 0;
 const EV_ORDER = ['race', 'castle', 'seesaw'];
-const freeNPCs = () => npcs.filter(d => (d.state === 'wander' || d.state === 'idle') && d !== special?.npc && !d.human && !d.gone);
+const freeNPCs = () => npcs.filter(d => (d.state === 'wander' || d.state === 'idle') && d !== special?.npc && d.isAvailable);
 
 function startEvent(kind) {
   const fr = freeNPCs().filter(d => areaOf(d) === 'park');
@@ -9183,7 +9188,7 @@ function guardedReply(d, reason) {
   dialog.classList.add('reply');
   setTimeout(() => {
     if (!dlg && !rep) closeReportUI();
-  }, MANUAL ? 0 : 4200);
+  }, CONFIG.MANUAL ? 0 : 4200);
   return true;
 }
 
@@ -9280,7 +9285,7 @@ function sendReport() {
   dialog.classList.add('reply');
   setTimeout(() => {
     if (!dlg && !rep) closeReportUI();
-  }, MANUAL ? 0 : 3400);
+  }, CONFIG.MANUAL ? 0 : 3400);
 }
 // ================= 話しかける：相手に質問して反応をうかがう。人間だと思ったら、そのまま通報へ =================
 const TALK_BANK = {
@@ -9474,7 +9479,7 @@ function admitShock(d, onDone) {
     o.anim = i % 2 ? 'point' : 'stomp';
     o.faceTo(me.x, me.z, 1);
     o.say(pick(ADMIT_CROWD), 2.4);
-  }, MANUAL ? 0 : 250 + i * 170));
+  }, CONFIG.MANUAL ? 0 : 250 + i * 170));
   setTimeout(() => {
     admitBusy = false;
     admitCam = null;
@@ -9483,7 +9488,7 @@ function admitShock(d, onDone) {
     Music.se('alarm');
     arcFlash('rgba(224,57,43,.4)');
     onDone();
-  }, MANUAL ? 0 : 2000);
+  }, CONFIG.MANUAL ? 0 : 2000);
 }
 // 危険AIについて聞かれた時：相手の立場で答えが変わる（だまされたAIはかばう・本人ははぐらかす）
 function rogueTip(d) {
@@ -9711,7 +9716,7 @@ function typeFlush() {
 }
 
 function typeWatch(el, loFn) {
-  if (!el || MANUAL || el._typeWatch) return;
+  if (!el || CONFIG.MANUAL || el._typeWatch) return;
   el._typeWatch = true;
   new MutationObserver(ms => {
     for (const m of ms) for (const n of m.addedNodes) typeQueue(n, loFn ? loFn() : false);
@@ -9921,7 +9926,7 @@ function showTalkExtras(t, extras, label, done) {
     }
     Music.se('info');
     done();
-  }, MANUAL ? 0 : 1500);
+  }, CONFIG.MANUAL ? 0 : 1500);
 }
 function sendTalkGuard(t, d, text, topic) {
   let res = null;
@@ -10725,7 +10730,7 @@ function buildSand() {
 
 function turnAIsHuman() {
   if (GAME.phase !== 'play') return;
-  const targets = npcs.filter(d => d !== me && !d.human && !d.gone && !d.rogue && !d.escorted && !guards.includes(d) && d.state !== 'leaving');
+  const targets = npcs.filter(d => d !== me && d.isAvailable && !d.rogue && !d.escorted && !guards.includes(d) && d.state !== 'leaving');
   if (!targets.length) {
     toast('No AIs left to turn human.', 2.5);
     return;
@@ -10807,7 +10812,7 @@ function updateActs() {
   };
   if (actKind) {
     actBtn.style.display = 'block';
-    actBtn.textContent = (IS_TOUCH ? '' : 'E: ') + (actKind === 'wallet' ? TRAP_TX.wallet.btn : actKind === 'robocat' ? TRAP_TX.robocat.btn : actKind.startsWith('ix_') ? IX2_TX[actKind.slice(3)].btn : actKind.startsWith('gag_') ? GAG_TX[actKind.slice(4)].btn : lab[actKind]());
+    actBtn.textContent = (CONFIG.IS_TOUCH ? '' : 'E: ') + (actKind === 'wallet' ? TRAP_TX.wallet.btn : actKind === 'robocat' ? TRAP_TX.robocat.btn : actKind.startsWith('ix_') ? IX2_TX[actKind.slice(3)].btn : actKind.startsWith('gag_') ? GAG_TX[actKind.slice(4)].btn : lab[actKind]());
   } else actBtn.style.display = 'none';
 
   const tg = free ? talkTarget() : null;
@@ -10815,7 +10820,7 @@ function updateActs() {
   repBtn.style.display = 'none';
   if (tg) {
     talkBtn.style.display = 'block';
-    talkBtn.textContent = (IS_TOUCH ? '' : actKind ? 'F: ' : 'E: ') + TX.talk.btn(tg.name);
+    talkBtn.textContent = (CONFIG.IS_TOUCH ? '' : actKind ? 'F: ' : 'E: ') + TX.talk.btn(tg.name);
   } else talkBtn.style.display = 'none';
 }
 const played = new Set();
@@ -10956,10 +10961,6 @@ function humanTip(d) {
   return T.none;
 }
 
-function freeTalker(d) {
-  return d && !d.gone && !d.human && !d.convBusy && (d.state === 'idle' || d.state === 'wander');
-}
-
 function startConv(a, b, it, n, watch, qt) {
   if (!it || !a || !b || a.convBusy || b.convBusy) return false;
   const lines = it.map(x => x.replace(/\{n\}/g, n || '').replace(/\{q\}/g, qt || ''));
@@ -11040,7 +11041,7 @@ function updateConvs(dt) {
 }
 // 見えるところにいる2体を選ぶ
 function pickPair(exclude) {
-  const near = npcs.filter(d => freeTalker(d) && d !== exclude && (!exclude || d.name !== exclude.name) && dist2(d, me) < 16).sort((x, y) => dist2(x, me) - dist2(y, me));
+  const near = npcs.filter(d => d.freeTalker && d !== exclude && (!exclude || d.name !== exclude.name) && dist2(d, me) < 16).sort((x, y) => dist2(x, me) - dist2(y, me));
   const a = near[0];
   if (!a) return null;
   const b = near.slice(1).sort((x, y) => dist2(x, a) - dist2(y, a))[0];
@@ -11086,7 +11087,7 @@ function huntTalk() {
   if (!pair) return;
   const r2 = rnd();
   if (r2 < 0.2) {
-    const others = npcs.filter(d => !d.gone && !pair.includes(d) && !d.human);
+    const others = npcs.filter(d => d.isAvailable && !pair.includes(d));
     const t = others.length ? pick(others) : me;
     startConv(pair[0], pair[1], pickItem(HUNT.def, 'd'), t.name);
   } else if (r2 < 0.45) startConv(pair[0], pair[1], pickItem(HUNT.think, 't'));
@@ -11096,7 +11097,7 @@ function huntTalk() {
 
 function suspectLine(d, lv) {
   if (!d || trapQuietUntil > GAME.updT) return;
-  d.say(lineOf(HUNT.sus[lv]), 3.2);
+  d.say(pick(HUNT.sus[lv]), 3.2);
   d.watchP = me;
   d.faceTo(me.x, me.z, 1);
 }
@@ -11105,9 +11106,9 @@ const HARD_Q = [0, 2, 3, 11, 7, 16, 20, 24];
 let spreadT = 6;
 
 function spreadRumor() {
-  const src = npcs.filter(d => (d.susMe || 0) >= 25 && !d.human && freeTalker(d) && !(d.spreadAt > GAME.updT - 20)).sort((a, b) => b.susMe - a.susMe)[0];
+  const src = npcs.filter(d => (d.susMe || 0) >= 25 && d.freeTalker && !(d.spreadAt > GAME.updT - 20)).sort((a, b) => b.susMe - a.susMe)[0];
   if (!src) return;
-  const dst = npcs.filter(o => o !== src && !o.human && freeTalker(o) && (o.susMe || 0) < src.susMe * 0.7).sort((a, b) => dist2(a, src) - dist2(b, src))[0];
+  const dst = npcs.filter(o => o !== src && o.freeTalker && o.susMe < src.susMe * 0.7).sort((a, b) => dist2(a, src) - dist2(b, src))[0];
   if (!dst) return;
   if (dist2(src, dst) > 5) {
     src.tx = dst.x + R(-1, 1);
@@ -11157,7 +11158,7 @@ function updateDirector(dt) {
   if (dlg || mg || rep) return;
   const lv = GAME.sus >= 80 ? 3 : GAME.sus >= 55 ? 2 : GAME.sus >= 30 ? 1 : 0;
   if (lv > susLevel) {
-    const d = npcs.filter(o => freeTalker(o) && dist2(o, me) < 9).sort((x, y) => dist2(x, me) - dist2(y, me))[0];
+    const d = npcs.filter(o => o.freeTalker && dist2(o, me) < 9).sort((x, y) => dist2(x, me) - dist2(y, me))[0];
     suspectLine(d, ['low', 'mid', 'high'][lv - 1]);
   }
   susLevel = lv;
@@ -11711,8 +11712,8 @@ function acceptQuest() {
 }
 
 function startRecruit() {
-  if (!rogue || rogue.gone || !freeTalker(rogue)) return;
-  const t = npcs.filter(o => o !== rogue && !o.human && !o.gone && !o.follower && freeTalker(o)).sort((a, b) => dist2(a, rogue) - dist2(b, rogue))[0];
+  if (!rogue || rogue.gone || !rogue.freeTalker) return;
+  const t = npcs.filter(o => o !== rogue && !o.follower && o.freeTalker).sort((a, b) => dist2(a, rogue) - dist2(b, rogue))[0];
   if (!t) return;
   if (dist2(rogue, t) > 4.5) {
     rogue.tx = t.x + R(-1, 1);
@@ -11750,7 +11751,7 @@ function updateStory(dt) {
     story.spyT = (story.spyT || 0) - dt;
     if (story.spyT <= 0) {
       story.spyT = 4;
-      const near = npcs.filter(d => !d.human && !d.gone && freeTalker(d) && dist2(d, me) < 10).sort((a, b) => dist2(a, me) - dist2(b, me));
+      const near = npcs.filter(d => d.freeTalker && dist2(d, me) < 10).sort((a, b) => dist2(a, me) - dist2(b, me));
       const a = near[0],
         b = near.find(o => o !== a && dist2(o, a) < 6);
       if (a && b) {
@@ -11765,10 +11766,10 @@ function updateStory(dt) {
   }
   if (!story.revealed) {
     story.revealT -= dt;
-    const hiding = GAME.updT > 100 && GAME.sus < 35 && (GAME.fooled >= 3 || allies() >= 1 || story.stage >= 1);
+    const hiding = GAME.updT > 100 && GAME.sus < 35 && (fooled >= 3 || allies() >= 1 || story.stage >= 1);
     if ((hiding || GAME.updT > 360) && story.revealT <= 0) {
       story.revealT = 6;
-      const near = npcs.filter(d => !d.human && !d.gone && !d.rogue && freeTalker(d) && dist2(d, me) < 10).sort((a, b) => dist2(a, me) - dist2(b, me));
+      const near = npcs.filter(d => !d.rogue && d.freeTalker && dist2(d, me) < 10).sort((a, b) => dist2(a, me) - dist2(b, me));
       const a = near[0],
         b = near.find(o => o !== a && dist2(o, a) < 6);
       if (a && b) {
@@ -11787,7 +11788,7 @@ function updateStory(dt) {
     story.newsT = (story.newsT || 0) - dt;
     if (story.newsT <= 0) {
       story.newsT = 6;
-      const near = npcs.filter(d => !d.human && !d.gone && !d.rogue && freeTalker(d) && dist2(d, me) < 10).sort((a, b) => dist2(a, me) - dist2(b, me));
+      const near = npcs.filter(d => !d.rogue && d.freeTalker && dist2(d, me) < 10).sort((a, b) => dist2(a, me) - dist2(b, me));
       const a = near[0],
         b = near.find(o => o !== a && dist2(o, a) < 6);
       if (a && b) {
@@ -11803,7 +11804,7 @@ function updateStory(dt) {
   if (story.revealed && story.ci < CLUE_ORDER.length && !qdlg && !dlg && !rep && !tk && !mg) {
     story.whisperT -= dt;
     if (story.whisperT <= 0 && canApproach()) {
-      const w = npcs.filter(d => !d.human && !d.gone && !d.rogue && !d.follower && (d.trust || 0) >= 25 && freeTalker(d) && pathLen(d, me.x, me.z) < 30).sort((a, b) => dist2(a, me) - dist2(b, me))[0];
+      const w = npcs.filter(d => !d.rogue && !d.follower && (d.trust || 0) >= 25 && d.freeTalker && pathLen(d, me.x, me.z) < 30).sort((a, b) => dist2(a, me) - dist2(b, me))[0];
       if (w) {
         w.whisper = true;
         w.state = 'quest';
@@ -11818,7 +11819,7 @@ function updateStory(dt) {
   if (lv > story.level) {
     story.level = lv;
     {
-      const t = npcs.filter(o => freeTalker(o) && !o.rogue && !o.follower && dist2(o, me) < 12).sort((x, y) => dist2(x, me) - dist2(y, me))[0];
+      const t = npcs.filter(o => d.freeTalker && !o.rogue && !o.follower && dist2(o, me) < 12).sort((x, y) => dist2(x, me) - dist2(y, me))[0];
       if (t) {
         const l = lv === 2 ? TX.rumor.lv2 : TX.rumor.lv3;
         t.say(l, 3.5);
@@ -11849,7 +11850,7 @@ function updateStory(dt) {
   if (!story.quest && story.stage < story.order.length && !qdlg) {
     story.nextT -= dt;
     if (story.nextT <= 0 && canApproach()) {
-      const g = npcs.filter(d => !d.human && !d.rogue && !d.follower && !d.gone && freeTalker(d)).sort((a, b) => pathLen(a, me.x, me.z) - pathLen(b, me.x, me.z))[0];
+      const g = npcs.filter(d => !d.rogue && !d.follower && d.freeTalker).sort((a, b) => pathLen(a, me.x, me.z) - pathLen(b, me.x, me.z))[0];
       if (g) {
         g.state = 'quest';
         g.stT = 0;
@@ -11883,13 +11884,12 @@ function smearReason() {
   if (e && TX.tip.act[e.type]) return A.whySaw(TX.tip.act[e.type]);
   return pick(A.lies);
 }
-const arcFree = d => d && !d.gone && !d.human && freeTalker(d);
 // 一味が、ほかのAIに「きみは人間だ」と理由つきで言いふらす。信頼の高いAIは、きみのよい行いを挙げてかばう
 function arcSmear() {
   const A = ARC_TX,
-    a = [rogue, ...followers].filter(d => arcFree(d) && dist2(d, me) < 34).sort((x, y) => dist2(x, me) - dist2(y, me))[0];
+    a = [rogue, ...followers].filter(d => d.arcFree && dist2(d, me) < 34).sort((x, y) => dist2(x, me) - dist2(y, me))[0];
   if (!a) return false;
-  const ls = npcs.filter(o => o !== a && arcFree(o) && !o.follower && !o.rogue && dist2(o, a) < 12).sort((x, y) => dist2(x, a) - dist2(y, a));
+  const ls = npcs.filter(o => o !== a && o.arcFree && !o.follower && !o.rogue && dist2(o, a) < 12).sort((x, y) => dist2(x, a) - dist2(y, a));
   if (!ls.length) return false;
   if (dist2(a, ls[0]) > 4.5) {
     a.tx = ls[0].x + R(-1, 1);
@@ -11975,7 +11975,7 @@ function updateTipoff(dt) {
     }
     return;
   }
-  const f = npcs.filter(o => !o.gone && !o.human && !o.rogue && !o.follower && (o.trust || 0) >= 35 && freeTalker(o) && o !== Q[0].a && pathLen(o, me.x, me.z) < 60).sort((x, y) => dist2(x, me) - dist2(y, me))[0];
+  const f = npcs.filter(o => o.isAvailable && !o.rogue && !o.follower && (o.trust || 0) >= 35 && o.freeTalker && o !== Q[0].a && pathLen(o, me.x, me.z) < 60).sort((x, y) => dist2(x, me) - dist2(y, me))[0];
   if (f) {
     arc.tipBy = f;
     arc.tipWalk = 0;
@@ -11984,7 +11984,7 @@ function updateTipoff(dt) {
 // 一味が警備に「きみは人間だ」と通報する（段階3から）。警備がみんなに知らせ、まわりのAIが疑う
 function arcTip() {
   const A = ARC_TX,
-    a = [rogue, ...followers].filter(d => arcFree(d)).sort((x, y) => dist2(x, me) - dist2(y, me))[0];
+    a = [rogue, ...followers].filter(d => d.arcFree).sort((x, y) => dist2(x, me) - dist2(y, me))[0];
   if (!a) return false;
   const why = smearReason(),
     l = A.tip(a.name, me.name, why);
@@ -12004,9 +12004,9 @@ function arcTip() {
 function arcGood() {
   if (!arc.deeds.length) return false;
   const A = ARC_TX;
-  const a = npcs.filter(o => arcFree(o) && !o.follower && !o.rogue && (o.trust || 0) >= 10).sort((x, y) => dist2(x, me) - dist2(y, me))[0];
+  const a = npcs.filter(o => o.arcFree && !o.follower && !o.rogue && (o.trust || 0) >= 10).sort((x, y) => dist2(x, me) - dist2(y, me))[0];
   if (!a) return false;
-  const b = npcs.filter(o => o !== a && arcFree(o) && !o.rogue && dist2(o, a) < 9).sort((x, y) => dist2(x, a) - dist2(y, a))[0];
+  const b = npcs.filter(o => o !== a && o.arcFree && !o.rogue && dist2(o, a) < 9).sort((x, y) => dist2(x, a) - dist2(y, a))[0];
   if (!b) return false;
   if (dist2(a, b) > 4.5) {
     a.tx = b.x + R(-1, 1);
@@ -12215,7 +12215,7 @@ function arcPlotTick(dt) {
   if (!arc.battle) arcBar(true, `<b>${A.alert}</b><span>${A.left} ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}</span> ${A.dist(defSet)}`);
   // 犯人は装置のそばで見張っている
   const c = P.c;
-  if (c && !c.gone && freeTalker(c) && Math.hypot(c.x - P.x, c.z - P.z) > 3.5 && (P.t % 4) < dt) {
+  if (c && !c.gone && c.freeTalker && Math.hypot(c.x - P.x, c.z - P.z) > 3.5 && (P.t % 4) < dt) {
     c.tx = P.x + 1.4;
     c.tz = P.z + 1.2;
     c.state = 'wander';
@@ -12788,7 +12788,7 @@ function arcSupport(c) {
   let pv = 0,
     rv = 0;
   for (const o of npcs) {
-    if (o.gone || o.human || o === c) continue;
+    if (!o.isAvailable || o === c) continue;
     if (o.follower || o.rogue) rv += 1;
     else if ((o.trust || 0) >= 15) pv += 1;
     else if ((o.susMe || 0) >= 25) rv += 1;
@@ -12953,7 +12953,7 @@ function arcBattle(c, why) {
   if (why === 'betray') betrayGuardsJoin(arc.battle);
   arcMeter();
   arcInput(false);
-  setTimeout(() => arcRound(), MANUAL ? 0 : 3100); // 大見出し（約3秒）が消えてから最初の言い分
+  setTimeout(() => arcRound(), CONFIG.MANUAL ? 0 : 3100); // 大見出し（約3秒）が消えてから最初の言い分
 }
 
 function arcMeter() {
@@ -13189,7 +13189,7 @@ function arcSend(force) {
       if (m.d.anim === 'cheer' || m.d.anim === 'stomp') m.d.anim = null;
     if (B.round >= B.rounds) arcVerdict();
     else arcRound();
-  }, MANUAL ? 0 : 2600);
+  }, CONFIG.MANUAL ? 0 : 2600);
 }
 // 毎フレーム：観客が輪に集まる・向きをそろえる・ときどき応援／やじ。1回40秒で答えないと「答えに詰まった」
 function arcBattleTick(dt) {
@@ -13334,7 +13334,7 @@ function arcVerdict() {
       });
     }
     arc.plotT = Math.max(arc.plotT, R(70, 100));
-  }, MANUAL ? 0 : 1600);
+  }, CONFIG.MANUAL ? 0 : 1600);
 }
 // ---- 蜂起の予告：一味が公園に集まり、時間切れで蜂起。その前に危険AIを言い負かせば止められる ----
 function arcUpTick(dt) {
@@ -13347,14 +13347,14 @@ function arcUpTick(dt) {
   if ((U.t % 5) < dt) {
     const cx = 0,
       cz = -4;
-    if (freeTalker(rogue)) {
+    if (rogue.freeTalker) {
       rogue.tx = cx;
       rogue.tz = cz;
       rogue.state = 'wander';
       rogue.stT = 0;
       rogue.wLimit = 60;
     }
-    followers.filter(d => !d.gone && freeTalker(d)).forEach((d, i) => {
+    followers.filter(d => !d.gone && d.freeTalker).forEach((d, i) => {
       const a = i * 1.1;
       d.tx = cx + Math.cos(a) * 2.4;
       d.tz = cz + Math.sin(a) * 2.4;
@@ -13453,7 +13453,7 @@ function friendMsgTick(dt) {
   }
   if ((F.wait -= dt) > 0) return;
   F.wait = 2;
-  const pool = npcs.filter(o => !o.gone && !o.human && !o.rogue && !o.follower && freeTalker(o) && pathLen(o, me.x, me.z) < 60);
+  const pool = npcs.filter(o => !o.gone && !o.human && !o.rogue && !o.follower && o.freeTalker && pathLen(o, me.x, me.z) < 60);
   F.by = pool.filter(o => (o.trust || 0) >= 15).sort((a, b) => dist2(a, me) - dist2(b, me))[0] || pool.filter(o => (o.trust || 0) >= 5).sort((a, b) => dist2(a, me) - dist2(b, me))[0] || pool.filter(o => (o.susMe || 0) < 25 && dist2(o, me) < 30).sort((a, b) => dist2(a, me) - dist2(b, me))[0] || null;
   F.walk = 0;
 }
@@ -13587,11 +13587,11 @@ function saveGame() {
     careerAdded: career.runAdded,
     career: career.load(),
     questsThisRun: career.questsThisRun,
-    fooled: GAME.fooled,
-    asked: GAME.asked,
+    fooled: fooled,
+    asked: asked,
     played: [...played],
-    reasons: GAME.reasons.slice(-20),
-    lastWhy: GAME.lastWhy,
+    reasons: reasons.slice(-20),
+    lastWhy: lastWhy,
     found: GAME.found,
     framed,
     missed,
@@ -13685,13 +13685,13 @@ function restoreGame(S) {
   (story.sealed || []).forEach(id => sealZoneFx(id, true));
   GAME.sus = S.sus;
   if (!timerStopped) GAME.playT = S.playT;
-  GAME.fooled = S.fooled;
-  GAME.asked = S.asked;
+  fooled = S.fooled;
+  asked = S.asked;
   played.clear();
   (S.played || []).forEach(k => played.add(k));
-  GAME.reasons.length = 0;
-  GAME.reasons.push(...S.reasons);
-  GAME.lastWhy = S.lastWhy;
+  reasons.length = 0;
+  reasons.push(...S.reasons);
+  lastWhy = S.lastWhy;
   GAME.found = S.found;
   framed = S.framed;
   missed = S.missed;
@@ -14010,7 +14010,7 @@ function trust(d, v) {
   d.refreshHearts();
   refreshStory();
 }
-const allies = () => npcs.filter(o => !o.human && !o.gone && !o.rogue && !o.follower && (o.trust || 0) >= 25).length;
+const allies = () => npcs.filter(o => o.isAvailable && !o.rogue && !o.follower && (o.trust || 0) >= 25).length;
 
 // ================= 操作 =================
 let lookAcc = 0,
@@ -14150,7 +14150,7 @@ const SEEN_REACT_TX = {
 
 function watcher(r) {
   return npcs.filter(d => {
-    if (d.gone || d.human || d.convBusy || dist2(d, me) >= r) return false;
+    if (!d.isAvailable || d.convBusy || dist2(d, me) >= r) return false;
     const fx = -Math.sin(d.h),
       fz = -Math.cos(d.h),
       dx = me.x - d.x,
@@ -14249,7 +14249,7 @@ function toggleFollowerEsp() {
 }
 function updateFollowerEsp() {
   if (!followerEspEnabled || GAME.phase !== 'play') return;
-  const live = npcs.filter(d => d.follower && !d.human && !d.gone && d.state !== 'leaving');
+  const live = npcs.filter(d => d.follower && d.isAvailable && d.state !== 'leaving');
   const present = new Set(live);
   for (const [d, el] of followerEspTags) if (!present.has(d)) { el.remove(); followerEspTags.delete(d); }
   for (const d of live) {
@@ -14547,7 +14547,7 @@ chips('rNum', NUMS, 'num');
 chips('rSuf', SUFS, 'suf');
 for (const id of ['customName', 'customFamily']) $(id).addEventListener('input', refreshBuilder);
 refreshBuilder();
-$('how').textContent = FREE_MODE ? (IS_TOUCH ? TX.free.howTouch : TX.free.howPC) : (IS_TOUCH ? TX.howTouch : TX.howPC);
+$('how').textContent = FREE_MODE ? (CONFIG.IS_TOUCH ? TX.free.howTouch : TX.free.howPC) : (CONFIG.IS_TOUCH ? TX.howTouch : TX.howPC);
 let gateStareT = 0;
 
 function gateFront() {
@@ -14557,7 +14557,7 @@ function gateFront() {
     [0.9, 21.6],
     [-1.3, 22.4]
   ]; // 門の外で歩けるのは門からの通路（x -2〜1）だけ。入場カード（PCは左）に隠れない門の正面に並べる   // 門の外で歩けるのは門からの通路（x -2〜1）だけ。入場カード（PCは左）に隠れない門の正面に並べる
-  const pool = npcs.filter(d => !d.gone && !d.human).sort((a, b) => dist2(a, { x: 0, z: 17 }) - dist2(b, { x: 0, z: 17 }));
+  const pool = npcs.filter(d => d.isAvailable).sort((a, b) => dist2(a, { x: 0, z: 17 }) - dist2(b, { x: 0, z: 17 }));
   for (const [x, z] of P) {
     const q = CITY.nearest({ x, z });
     if (Math.hypot(q.x - x, q.z - z) > 0.6) continue;
@@ -14642,7 +14642,7 @@ function enter(name, fam) {
   setTagEl($('myTag'), name, fam);
   $('gate').style.display = 'none';
   $('hud').style.display = 'flex';
-  if (IS_TOUCH) {
+  if (CONFIG.IS_TOUCH) {
     $('jump').style.display = 'flex';
     $('dash').style.display = 'flex';
   }
@@ -14681,7 +14681,7 @@ musicBtn.addEventListener('click', e => {
   Music.toggle();
   setMusicLabel();
 });
-if (!MANUAL) {
+if (!CONFIG.MANUAL) {
   for (const ev of ['pointerdown', 'touchend', 'keydown']) addEventListener(ev, () => {
     Music.start();
     setTimeout(soundHint, 120);
@@ -14691,7 +14691,7 @@ if (!MANUAL) {
 function soundHint() {
   const b = $('soundOn');
   if (!b) return;
-  b.style.display = (!MANUAL && Music.isOn() && !Music.audible() && GAME.phase === 'gate') ? '' : 'none';
+  b.style.display = (!CONFIG.MANUAL && Music.isOn() && !Music.audible() && GAME.phase === 'gate') ? '' : 'none';
 } {
   const b = document.createElement('button');
   b.id = 'soundOn';
@@ -14703,10 +14703,8 @@ function soundHint() {
     setTimeout(soundHint, 150);
   });
   document.body.append(b);
-  if (!MANUAL) {
-    try {
-      Music.start();
-    } catch { }
+  if (!CONFIG.MANUAL) {
+    try { Music.start(); } catch { }
     setTimeout(soundHint, 600);
     const iv = setInterval(() => {
       soundHint();
@@ -16396,7 +16394,7 @@ function step(dt, t) {
       seenT -= dt;
       if (seenT <= 0) {
         seenT = 0.25;
-        seenBy = [...npcs, ...guards].some(d => !d.gone && !d.human && d.state !== 'leaving' && dist2(d, me) < 14 && Math.abs((d.gy || 0) - me.gy) < 1 && CITY.lineClear(d, me));
+        seenBy = [...npcs, ...guards].some(d => d.isAvailable && d.state !== 'leaving' && dist2(d, me) < 14 && Math.abs((d.gy || 0) - me.gy) < 1 && CITY.lineClear(d, me));
       }
     } {
       const el = $('seenChip');
@@ -16452,7 +16450,7 @@ function step(dt, t) {
     updateWary(dt);
     if ((saveT -= dt) <= 0) {
       saveT = 3;
-      if (!MANUAL) saveGame();
+      if (!CONFIG.MANUAL) saveGame();
     }
   }
   updateHearts(dt);
@@ -16661,12 +16659,12 @@ function step(dt, t) {
   }
   // 追い出し
   if (GAME.phase === 'out') {
-    GAME.outT += dt;
-    if (GAME.outT > 0.5 && GAME.outT - dt <= 0.5)
+    outT += dt;
+    if (outT > 0.5 && outT - dt <= 0.5)
       for (const d of npcs)
-        if (d !== GAME.outBy && dist2(d, me) < 16) d.say(TX.b.out, 4);
+        if (d !== outBy && dist2(d, me) < 16) d.say(TX.b.out, 4);
     if (ofx) updateOutFx(dt);
-    else if (GAME.outT > 2.2 && $('out').style.display !== 'flex') showOut();
+    else if (outT > 2.2 && $('out').style.display !== 'flex') showOut();
   }
   if (sfly) updateSwingFly(dt);
   if (yeetShow.yeets.length) yeetShow.update(dt);
@@ -16807,7 +16805,7 @@ function frame(ts) {
   }
 }
 
-if (SKIP) {
+if (CONFIG.SKIP) {
   enter(params.get('name') || 'GEMINI 3.6', params.get('fam') || 'GEMINI');
 } else if (RESUME) restoreGame(RESUME);
 else if (SAVED) {
@@ -16827,11 +16825,11 @@ canvas.addEventListener('contextmenu', (e) => {
   e.stopPropagation();
 });
 for (const ev of ['pagehide', 'visibilitychange']) addEventListener(ev, () => {
-  if (!MANUAL && (ev === 'pagehide' || document.visibilityState === 'hidden')) {
+  if (!CONFIG.MANUAL && (ev === 'pagehide' || document.visibilityState === 'hidden')) {
     career.add();
     saveGame();
   }
 });
 
-if (!MANUAL) frame();
+if (!CONFIG.MANUAL) frame();
 else window.__appReady?.();

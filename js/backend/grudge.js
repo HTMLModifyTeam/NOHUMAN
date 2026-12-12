@@ -87,7 +87,7 @@ export default class Grudge {
 
   findSpawnCandidate(entry) {
     const nameTakenElsewhere = npc => npcs.some(other => other !== npc && other.name === entry.name && !other.gone);
-    return npcs.filter(npc => !npc.human && !npc.rogue && !npc.follower && !npc.gone && npc.state !== 'guard' && npc.tag && (this.deps.freeTalker?.(npc) ?? true) && !(npc.name !== entry.name && nameTakenElsewhere(npc))).sort((a, b) => dist2(a, me) - dist2(b, me))[0];
+    return npcs.filter(npc => !npc.human && !npc.rogue && !npc.follower && !npc.gone && npc.state !== 'guard' && npc.tag && npc.freeTalker && !(npc.name !== entry.name && nameTakenElsewhere(npc))).sort((a, b) => dist2(a, me) - dist2(b, me))[0];
   }
 
   placeNearPlayer(npc) {

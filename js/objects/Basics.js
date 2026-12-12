@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { sceneSpr } from '../../main.js';
 import { ob } from '../city/objects.js';
+import { mat } from '../data/Materials.js';
 import { gateSignTexture } from '../textures/GateSign.js';
 import { noHumanTexture } from '../textures/NoHumanTexture.js';
-import { box, cyl, mat, sceneGeo } from '../utils/GeoUtils.js';
+import { box, cyl, sceneGeo } from '../utils/GeoUtils.js';
 import { R } from '../utils/Random.js';
 
 // ================= 柵と門 =================

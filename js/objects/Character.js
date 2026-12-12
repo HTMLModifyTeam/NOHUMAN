@@ -52,11 +52,26 @@ export class Character {
     this.trust = 0;
     this.fakeTrust = 0;
     this.heartLv = 0;
+    this.susMe = 0;
+
+    this.convBusy = null;
 
     this.tag = Character.#createSprite({ map: tagTexture(name, fam) });
     this.bubble = Character.#createSprite({}, { center: [0.5, 0], visible: false });
 
     doll.dress(this);
+  }
+
+  get isAvailable() {
+    return !this.gone && !this.human;
+  }
+
+  get freeTalker() {
+    return this.isAvailable && !this.convBusy && (this.state === 'idle' || this.state === 'wander');
+  }
+
+  get arcFree() {
+    return this.isAvailable && this.freeTalker;
   }
 
   static #createSprite(materialOptions, { center, visible = true } = {}) {

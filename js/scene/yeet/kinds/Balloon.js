@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { mat, sceneGeo } from '../../../utils/GeoUtils.js';
+import { mat } from '../../../data/Materials.js';
+import { sceneGeo } from '../../../utils/GeoUtils.js';
 import YeetKind from '../YeetKind.js';
 
 const BALLOON_COLORS = [0xE2231A, 0xFFD60A, 0x4ADE80, 0x3B82F6, 0xFF7AB6, 0xA855F7, 0xF97316, 0x22D3EE];

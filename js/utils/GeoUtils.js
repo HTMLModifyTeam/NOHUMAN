@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mat } from '../data/Materials.js';
 
 export const sceneGeo = new THREE.Scene();
 export const shadowGeo = new THREE.CircleGeometry(0.36, 20).rotateX(-Math.PI / 2);
@@ -25,6 +26,3 @@ export function ymesh(Y, geo, col, x, y, z) {
   Y.meshes.push(m);
   return m;
 };
-
-const mats = {};
-export const mat = hex => mats[hex] || (mats[hex] = new THREE.MeshBasicMaterial({ color: hex }));

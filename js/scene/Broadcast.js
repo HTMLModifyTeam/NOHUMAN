@@ -2,7 +2,7 @@ import { bcBusy, bcHold, camera, CITY, escorts, guards, Music, npcs, me } from '
 import { arc } from '../data/ARC.js';
 import { BC_TX } from '../data/BROADCAST.js';
 import { CAPTCHA } from '../data/CAPTCHA.js';
-import { GAME } from '../data/GAME.js';
+import { GAME, CONFIG } from '../data/GAME.js';
 import RainFx from '../fx/RainFx.js';
 import ScanBeam from '../objects/ScanBeam.js';
 import { pick, pickItem, R, rnd, mix } from '../utils/Random.js';
@@ -139,12 +139,12 @@ export default class Broadcast {
     spotHuman(npc, name);
     escortOut(npc);
     toast(TX.rep.aiFound(name) + '\n' + line, 6);
-    playLog.add('bcSweep', { kind: queued.kind, who: name });
+    this.playLog.add('bcSweep', { kind: queued.kind, who: name });
   }
 
   end(ok, msg, suspicion, why) {
     const cur = this.current;
-    playLog.add('bc', { kind: cur ? cur.kind : '', ok, msg });
+    this.playLog.add('bc', { kind: cur ? cur.kind : '', ok, msg });
     this.trySweep();
     Music.se(ok ? 'ok' : 'bad');
     if (ok) addSus(suspicion);
@@ -430,7 +430,7 @@ export default class Broadcast {
     if (cur.t <= 24) return;
     this.rainFx.show(false);
     for (const d of npcs) d.wetT = 0;
-    playLog.add('bc', { kind: 'rain', ok: true, msg: B.ok });
+    this.playLog.add('bc', { kind: 'rain', ok: true, msg: B.ok });
     this.trySweep();
     if (!cur.bad) addSus(-3);
     this.close();
@@ -442,8 +442,8 @@ export default class Broadcast {
     const isCue = active !== undefined;
     const marks = cur.hit.map((hit, i) => (cur.t > cur.beats[i] + 0.45 ? (hit ? '●' : 'x') : '○')).join(' ');
     this.show(B.t, isCue ? B.now : B.a, marks, isCue);
-    this.root.querySelector('.k').textContent = IS_TOUCH ? 'the JUMP button (bottom right)' : 'SPACE to jump';
-    this.#jumpBtn.classList.toggle('go', IS_TOUCH && isCue);
+    this.root.querySelector('.k').textContent = CONFIG.IS_TOUCH ? 'the JUMP button (bottom right)' : 'SPACE to jump';
+    this.#jumpBtn.classList.toggle('go', CONFIG.IS_TOUCH && isCue);
     while (cur.fired < cur.beats.length && cur.t >= cur.beats[cur.fired]) {
       for (const d of npcs) {
         if (d.gone || d.state === 'event' || d.state === 'leaving') continue;
@@ -458,7 +458,7 @@ export default class Broadcast {
       this.end(true, B.ok, -6);
       return;
     }
-    note(me, 'jump');
+    // note(me, 'jump');
     this.end(false, `${B.why} (${misses}/3)`, 8 * misses, B.why);
   }
 

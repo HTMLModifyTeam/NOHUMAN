@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { mat, sceneGeo } from '../../../utils/GeoUtils.js';
+import { mat } from '../../../data/Materials.js';
+import { sceneGeo } from '../../../utils/GeoUtils.js';
 import YeetKind from '../YeetKind.js';
 
 export default class Fan extends YeetKind {

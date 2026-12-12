@@ -1,12 +1,13 @@
 import * as THREE from 'three';
-import { cyl, box, mat, sceneGeo } from '../utils/GeoUtils.js';
+import { cyl, box, sceneGeo } from '../utils/GeoUtils.js';
 import { sceneSpr } from '../../main.js';
+import { mat, whiteMat } from '../data/Materials.js';
 
 export const crowns = [];
 
 // ================= Fountain Plaza / Open-air Café / Back Alley =================
 export function hedge(x, z, w, d, h = 1.05, y0 = 0) {
-  const mm = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const mm = whiteMat;
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mm);
   m.position.set(x, y0 + h / 2, z);
   sceneGeo.add(m);
@@ -51,7 +52,7 @@ export function plane(tex, w, h, x, y, z, ry) {
 
 export function tree(x, z, s = 1) {
   cyl(0.11 * s, 0.13 * s, 1.7 * s, 0x9C948B, x, 0, z, 10);
-  const m = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const m = whiteMat;
   const c = new THREE.Mesh(new THREE.SphereGeometry(1.25 * s, 32, 20), m);
   c.position.set(x, 2.75 * s, z);
   sceneGeo.add(c);
