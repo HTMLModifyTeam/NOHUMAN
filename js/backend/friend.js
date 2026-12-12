@@ -1,5 +1,5 @@
 import { $, dist2 } from '../utils/utils.js';
-import { CITY, locomote, npcs, store, me } from '../../main.js';
+import { CITY, locomote, Music, npcs, store, me } from '../../main.js';
 import { FRIEND_TX } from '../data/FRIEND.js';
 import { GAME } from '../data/GAME.js';
 
@@ -22,6 +22,9 @@ export default class Friend {
     this.run = Friend.freshRun();
     this.isCandidateForMemory = this.isCandidateForMemory.bind(this);
     this.MANUAL = !!options.MANUAL;
+    this.career = options.career;
+    this.grudge = options.grudge;
+    this.playLog = options.playLog;
     this.deps = options;
   }
 
@@ -92,7 +95,7 @@ export default class Friend {
     if (npc.human || npc.rogue || npc.follower || npc.gone) return false;
     if (npc.state === 'guard') return false;
     const trusted = (npc.trust || 0) >= Friend.TRUST_TO_REMEMBER;
-    const questGiver = this.story.giver === npc && (this.deps.getCareer?.()?.questsThisRun || 0) > 0;
+    const questGiver = this.story.giver === npc && (this.career.questsThisRun || 0) > 0;
     return trusted || questGiver;
   }
 
@@ -103,7 +106,7 @@ export default class Friend {
     const best = npcs.filter(this.isCandidateForMemory).sort((a, b) => (b.trust || 0) - (a.trust || 0))[0];
     if (!best) return;
 
-    const why = this.story.giver === best && (this.deps.getCareer?.()?.questsThisRun || 0) > 0 ? 'quest' : 'trust';
+    const why = this.story.giver === best && (this.career.questsThisRun || 0) > 0 ? 'quest' : 'trust';
     const list = this.load();
     const existing = list.find(entry => entry.name === best.name);
 
@@ -117,7 +120,7 @@ export default class Friend {
 
   findSpawnCandidate(entry) {
     const nameTakenElsewhere = npc => npcs.some(other => other !== npc && other.name === entry.name && !other.gone);
-    return npcs.filter(npc => !npc.human && !npc.rogue && !npc.follower && !npc.gone && npc.state !== 'guard' && npc.tag && (this.deps.freeTalker?.(npc) ?? true) && !(npc.name !== entry.name && nameTakenElsewhere(npc))).sort((a, b) => dist2(a, this.me) - dist2(b, this.me))[0];
+    return npcs.filter(npc => !npc.human && !npc.rogue && !npc.follower && !npc.gone && npc.state !== 'guard' && npc.tag && (this.deps.freeTalker?.(npc) ?? true) && !(npc.name !== entry.name && nameTakenElsewhere(npc))).sort((a, b) => dist2(a, me) - dist2(b, me))[0];
   }
 
   init() {
@@ -142,7 +145,7 @@ export default class Friend {
     npc.faceTo(me.x, me.z, 1);
 
     this.run.idx = npcs.indexOf(npc);
-    this.run.greetT = this.deps.hasGui?.() === false ? Friend.GREET_DELAY : Friend.GREET_DELAY_WITH_GUI;
+    this.run.greetT = this.grudge ? Friend.GREET_DELAY : Friend.GREET_DELAY_WITH_GUI;
   }
 
   beginApproach(npc) {
@@ -205,7 +208,7 @@ export default class Friend {
     npc.faceTo(me.x, me.z, 1);
     this.speakGreeting(npc);
     run.greeted = true;
-    this.deps.getPlayLog?.()?.add('friend', { k: 'hello', name: npc.name });
+    this.playLog.add('friend', { k: 'hello', name: npc.name });
   }
 
   protect() {
@@ -223,8 +226,8 @@ export default class Friend {
 
     npc.say(FRIEND_TX.save, 5);
     this.deps.toast?.(FRIEND_TX.toast(npc.name), 4);
-    this.deps.getMusic?.()?.se('rumor');
-    this.deps.getPlayLog?.()?.add('friend', { k: 'save', name: npc.name });
+    Music.se('rumor');
+    this.playLog.add('friend', { k: 'save', name: npc.name });
     return true;
   }
 }

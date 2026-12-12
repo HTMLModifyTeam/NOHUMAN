@@ -3,7 +3,7 @@ import { board, camera, CITY } from '../../main.js';
 import { CITY_TX as CTX } from '../data/city_tx.js';
 import { AREA_TX as TXA } from '../data/TX.js';
 import { secCam } from '../objects/Basics.js';
-import { boardTexture } from '../textures/Board.js';
+import boardTexture from '../textures/Board.js';
 import { box, cyl, mat, sceneGeo } from '../utils/GeoUtils.js';
 import { bakeCity, dressCity } from './city_dress.js';
 import { bench, chair, crowns, ob } from './objects.js';

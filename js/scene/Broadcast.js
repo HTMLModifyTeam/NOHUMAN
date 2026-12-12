@@ -1,11 +1,11 @@
-import { bcBusy, bcHold, camera, CITY, escorts, guards, Music, npcs, say } from '../../main.js';
+import { bcBusy, bcHold, camera, CITY, escorts, guards, Music, npcs, me } from '../../main.js';
 import { arc } from '../data/ARC.js';
 import { BC_TX } from '../data/BROADCAST.js';
 import { CAPTCHA } from '../data/CAPTCHA.js';
 import { GAME } from '../data/GAME.js';
 import RainFx from '../fx/RainFx.js';
 import ScanBeam from '../objects/ScanBeam.js';
-import { pick, pickItem, R, rnd } from '../utils/Random.js';
+import { pick, pickItem, R, rnd, mix } from '../utils/Random.js';
 import { $ } from '../utils/utils.js';
 
 const SWEEP_TEXT = {
@@ -119,13 +119,13 @@ export default class Broadcast {
     const failed = (cur.fails || []).filter(d => this.isSweepable(d));
     const candidates = failed.length ? failed : humanNPCs.filter(d => this.isSweepable(d) && areaOf(d) === 'park');
     if (!candidates.length || rnd() > (failed.length ? 0.45 : 0.18)) return;
-    this.sweepQueue = { d: pick(candidates), kind: cur.kind, t: updT + 2.6 };
+    this.sweepQueue = { d: pick(candidates), kind: cur.kind, t: GAME.updT + 2.6 };
   }
 
   updateSweep() {
     const why = SWEEP_TEXT.why;
     const queued = this.sweepQueue;
-    if (!queued || updT < queued.t) return;
+    if (!queued || GAME.updT < queued.t) return;
     this.sweepQueue = null;
     const npc = queued.d;
     if (!this.isSweepable(npc) || hiddenLeft() <= 2) return;
@@ -133,7 +133,7 @@ export default class Broadcast {
     const line = SWEEP_TEXT.line(name, why[queued.kind] || why.quiz);
     const guard = guards.filter(o => o.state === 'guard').sort((a, b) => dist2(a, npc) - dist2(b, npc))[0];
     missed++;
-    if (guard) say(guard, line, 4);
+    if (guard) guard.say(line, 4);
     npc.say(pick(TX.b.caughtH), 3);
     relNote(npc, 'outHuman');
     spotHuman(npc, name);
@@ -190,7 +190,7 @@ export default class Broadcast {
   }
 
   start(kind) {
-    this.current = { kind, t: 0, ph: 0, t0: updT };
+    this.current = { kind, t: 0, ph: 0, t0: GAME.updT };
     Music.se('pa');
     const starter = this.starters[kind];
     if (starter) starter.call(this, BC_TX[kind]);
@@ -476,7 +476,7 @@ export default class Broadcast {
       if (d.state === 'wander' || d.state === 'idle') newTarget(d);
     }
     const guard = guards[0];
-    if (guard) say(guard, B.here, 4);
+    if (guard) guard.say(B.here, 4);
     if (present) this.end(true, B.ok + ' ' + B.here, -6);
     else this.end(false, B.why, 25, B.why);
   }
@@ -510,7 +510,7 @@ export default class Broadcast {
   }
 
   canStart() {
-    return !(bcBusy() || arc.battle || arc.plot || arc.up || scamOn || cine);
+    return !(bcBusy() || arc.battle || arc.plot || arc.up /* || scamOn || cine*/ );
   }
 
   update(dt) {

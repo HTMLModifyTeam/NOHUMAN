@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { say } from '../../../../main.js';
 import { mat, sceneGeo } from '../../../utils/GeoUtils.js';
 import YeetKind from '../YeetKind.js';
+import { R } from '../../../utils/Random.js';
 
 export default class Rocket extends YeetKind {
   make(Y) {
@@ -51,7 +51,7 @@ export default class Rocket extends YeetKind {
       }
       return false;
     }
-    say(Y.drag[0] || Y.d, T.rocketGo, 1.4);
+    (Y.drag[0] || Y.d).say(T.rocketGo, 1.4);
     this.se('boom', Y);
     this.attach(Y, g, 'rocket');
     this.launch(Y, 0, 2, 0);

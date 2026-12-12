@@ -183,7 +183,7 @@ export default class Grudge {
   tickFollow(state, dt) {
     const npc = state.d;
     if (dist2(npc, me) > Grudge.FOLLOW_RADIUS) {
-      locomote(npc, me.x, this.me.z, Grudge.FOLLOW_SPEED, dt, Grudge.FOLLOW_ACCEL);
+      locomote(npc, me.x, me.z, Grudge.FOLLOW_SPEED, dt, Grudge.FOLLOW_ACCEL);
     } else {
       npc.moving = 0;
       npc.faceTo(me.x, me.z, dt * 4);
@@ -234,7 +234,7 @@ export default class Grudge {
     const npc = state.d;
     if (state.t > Grudge.SMUG_SAY_AT && !state.sm) {
       state.sm = true;
-      npc.faceTo(this.me.x, this.me.z, 1);
+      npc.faceTo(me.x, me.z, 1);
       npc.say(GRUDGE_TX.smug, 3);
     }
     if (state.t > Grudge.SMUG_END) {

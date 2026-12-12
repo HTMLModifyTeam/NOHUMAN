@@ -5,7 +5,7 @@ import { GRUDGE_TX } from '../../data/GRUDGE.js';
 import { JEER_TX, YEET_KINDS, YEET_SHOW_TX, YEET_TX } from '../../data/YEET.js';
 import { textTex } from '../../utils/CanvasUtils.js';
 import { pick, pickItem, R } from '../../utils/Random.js';
-import { clamp, dist2, faceTo } from '../../utils/utils.js';
+import { clamp, dist2 } from '../../utils/utils.js';
 import { Balloon, Box, Cannon, Catapult, Dou, Fan, Golf, Hammer, Rocket, Seesaw, Sling, Tramp, Trash, Ufo } from './kinds/Kinds.js';
 
 class Yeet {
@@ -259,11 +259,11 @@ export default class YeetShow {
     const C = Y.S;
     Y.crew.forEach((o, k) => {
       if (Y.kind === 'dou') {
-        if (locomote(o, C.x + (k % 2 ? 0.7 : -0.7), C.z - 0.75 + (k < 2 ? -0.55 : 0.55), 3.6, dt, 0.3)) faceTo(o, C.x, C.z - 0.75, dt * 6);
+        if (locomote(o, C.x + (k % 2 ? 0.7 : -0.7), C.z - 0.75 + (k < 2 ? -0.55 : 0.55), 3.6, dt, 0.3)) o.faceTo(C.x, C.z - 0.75, dt * 6);
         return;
       }
       const a = Math.PI * (0.2 + 0.6 * k / Math.max(1, Y.crew.length - 1)) + Math.atan2(C.x - Y.x, C.z - Y.z);
-      if (locomote(o, C.x + Math.sin(a) * 3.3, C.z + Math.cos(a) * 3.3, 3.6, dt, 0.4)) faceTo(o, C.x, C.z, dt * 5);
+      if (locomote(o, C.x + Math.sin(a) * 3.3, C.z + Math.cos(a) * 3.3, 3.6, dt, 0.4)) o.faceTo(C.x, C.z, dt * 5);
     });
   }
 
@@ -373,7 +373,7 @@ export default class YeetShow {
       g.z = C.z - Y.dir.z * 1.9 + pz * 1.1 * s;
       g.moving = 0;
       g.anim = null;
-      faceTo(g, C.x, C.z, 1);
+      g.faceTo(C.x, C.z, 1);
     });
     if (Y.kind !== 'dou') this.gatherCrew(Y, dt);
     if (Y.kind === 'balloon' && Y.tt > 0.3 && Y.balls.length < Math.floor((Y.tt - 0.3) / 0.15) + 1) K.tie(Y);
@@ -411,7 +411,7 @@ export default class YeetShow {
     }
     if (Y.kind !== 'dou') {
       Y.crew.forEach(o => {
-        faceTo(o, C.x, C.z, dt * 5);
+        o.faceTo(C.x, C.z, dt * 5);
         o.anim = null;
       });
     }
@@ -446,7 +446,7 @@ export default class YeetShow {
     if (Y.kind !== 'dou') {
       Y.crew.forEach(o => {
         o.anim = 'cheer';
-        faceTo(o, C.x, C.z, dt * 6);
+        o.faceTo(C.x, C.z, dt * 6);
       });
     }
     K.count(Y, dt);

@@ -12,7 +12,7 @@ export default class ScaneBeam {
 
   init() {
     if (this.mesh) return;
-    this.mesh = makeScanBeam();
+    this.mesh = make();
   }
 
   make() {

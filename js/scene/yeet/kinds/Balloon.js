@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { say } from '../../../../main.js';
 import { mat, sceneGeo } from '../../../utils/GeoUtils.js';
 import YeetKind from '../YeetKind.js';
 
@@ -70,7 +69,7 @@ export default class Balloon extends YeetKind {
     if (!Y.saidGo) {
       Y.saidGo = true;
       Y.crew.forEach((o, j) => {
-        if (j < 2) say(o, T.balloonGo, 1.6);
+        if (j < 2) o.say(T.balloonGo, 1.6);
       });
     }
     Y.float = true;

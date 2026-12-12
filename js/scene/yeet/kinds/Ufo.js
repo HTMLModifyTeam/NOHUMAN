@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { say } from '../../../../main.js';
 import { mat, sceneGeo } from '../../../utils/GeoUtils.js';
 import { ylerp } from '../../../utils/utils.js';
 import YeetKind from '../YeetKind.js';

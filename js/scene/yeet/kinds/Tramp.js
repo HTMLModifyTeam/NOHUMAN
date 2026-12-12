@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { say } from '../../../../main.js';
 import { mat, sceneGeo, ymesh } from '../../../utils/GeoUtils.js';
 import YeetKind from '../YeetKind.js';
 
@@ -43,7 +42,7 @@ export default class Tramp extends YeetKind {
     if (i !== Y.bn) {
       Y.bn = i;
       this.se('boing', Y);
-      if (i === 2 && Y.crew[0]) say(Y.crew[0], T.trampGo, 0.8);
+      if (i === 2 && Y.crew[0]) Y.crew[0].say(T.trampGo, 0.8);
     }
     if (i < 3) {
       const f = (Y.tt - t0) / P[i];

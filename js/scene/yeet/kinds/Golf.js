@@ -1,7 +1,6 @@
 import * as THREE from 'three';
-import { say } from '../../../../main.js';
+import { me } from '../../../../main.js';
 import { mat, sceneGeo, ymesh } from '../../../utils/GeoUtils.js';
-import { faceTo } from '../../../utils/utils.js';
 import YeetKind from '../YeetKind.js';
 
 export default class GolfYeet extends YeetKind {
@@ -60,7 +59,7 @@ export default class GolfYeet extends YeetKind {
       g.x = Y.S.x - p.x * 1.15;
       g.z = Y.S.z - p.z * 1.15;
       g.anim = null;
-      faceTo(g, Y.S.x, Y.S.z, 1);
+      g.faceTo(Y.S.x, Y.S.z, 1);
     }
     if (!Y.swing) Y.clubA = Math.sin(Y.t * 3) * 0.18;
     this.club(Y);
@@ -78,11 +77,11 @@ export default class GolfYeet extends YeetKind {
     if (Y.clubA >= 0) {
       this.se('thud', Y);
       this.shake(Y, .35, .4);
-      if (g) say(g, T.golfGo, 1.6);
+      if (g) g.say(T.golfGo, 1.6);
       const f = Y.dir;
       this.launch(Y, f.x * 17, 14, f.z * 17);
       const o = Y.crew[0];
-      if (o) say(o, T.golfFore, 2.0);
+      if (o) o.say(T.golfFore, 2.0);
       return true;
     }
     return false;

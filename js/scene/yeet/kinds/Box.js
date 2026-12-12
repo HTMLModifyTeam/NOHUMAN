@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { say } from '../../../../main.js';
 import { YEET_TX } from '../../../data/YEET.js';
 import { stampTex } from '../../../textures/Trash.js';
 import { mat, sceneGeo } from '../../../utils/GeoUtils.js';
@@ -128,7 +127,7 @@ export default class BoxYeet extends YeetKind {
       Y.stamped = true;
       for (const m of Y.stamps) m.visible = true;
       this.se('thud', Y);
-      if (who) say(who, T.boxGo, 1.8);
+      if (who) who.say(T.boxGo, 1.8);
       this.shake(Y, .2, .25);
     }
     for (const m of Y.stamps) m.scale.setScalar(t < 0.18 ? 0.3 + t / 0.18 * 1.0 : Math.max(1, 1.3 - (t - 0.18) * 2));

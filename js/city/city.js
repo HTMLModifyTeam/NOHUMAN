@@ -115,8 +115,12 @@ export function generateCity(seed = 0) {
 
   const heightAt = (x, z) => {
     const i = idAt(x, z);
-    if (i < 0 || tiles[i].type === 'blocked') return null;
     const t = tiles[i];
+    if (!t) {
+      console.error("Error: " + toString(t));
+      return null;
+    }
+    if (i < 0 || t.type === 'blocked') return null;
     if (t.type !== 'ramp') return t.h;
     const z0 = Math.floor((z + HALF) / TILE) * TILE - HALF;
     return t.h0 + (t.h1 - t.h0) * (1 - (z - z0) / TILE);

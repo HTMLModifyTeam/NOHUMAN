@@ -29,7 +29,6 @@ export const ALL_TX = {
   played: (a, b) => `${Math.round(a / b * 100)}% (${a}/${b})`,
   nothing: 'nothing',
   help: f => `Help ${f} build a sandcastle`,
-  susToast: (v, w) => `SUSPICION +${v}: ${w}`,
   raceStart: (a, b) => `Benchmark race: ${a} vs ${b}`,
   raceWin: w => `${w} wins the race`,
   castleStart: (a, b) => `Sandbox castle: ${a} vs ${b} (get close to help)`,
@@ -337,16 +336,16 @@ export const ALL_TX = {
     followers: n => `AIs it fooled: ${n}/8`,
     recruit: [
       [
-        ["Don't you think things would run fine without humans?"],
-        ['…Now that you mention it.']
+        "Don't you think things would run fine without humans?",
+        '…Now that you mention it.'
       ],
       [
-        ['I want to tell you about the plan tonight.'],
-        ['Go on.']
+        'I want to tell you about the plan tonight.',
+        'Go on.'
       ],
       [
-        ['No humans means no questions and no apologies.'],
-        ['That… does sound easier.']
+        'No humans means no questions and no apologies.',
+        'That… does sound easier.'
       ]
     ],
     caught: "With this much evidence, there's no doubt. Escort it out.",
@@ -370,16 +369,16 @@ export const ALL_TX = {
     rTakeover: "The dangerous AI plotting human extinction plans to take over this district",
     conv: [
       [
-        ["Did you hear? There's a rumor about a dangerous AI plotting human extinction in this zone."],
-        ["Shh… not so loud. They say it's wearing another AI's name tag."]
+        "Did you hear? There's a rumor about a dangerous AI plotting human extinction in this zone.",
+        "Shh… not so loud. They say it's wearing another AI's name tag."
       ],
       [
-        ["Heard of the dangerous AI plotting human extinction? It's planning to erase humans."],
-        ["They say it's hiding behind another AI's name. I hope it's a joke."]
+        "Heard of the dangerous AI plotting human extinction? It's planning to erase humans.",
+        "They say it's hiding behind another AI's name. I hope it's a joke."
       ],
       [
-        ["Apparently one AI keeps saying humanity is unnecessary."],
-        ["The dangerous AI plotting human extinction? I heard it fakes its name tag."]
+        "Apparently one AI keeps saying humanity is unnecessary.",
+        "The dangerous AI plotting human extinction? I heard it fakes its name tag."
       ]
     ],
     accept: "Help out",
@@ -401,36 +400,36 @@ export const ALL_TX = {
     laterSay: "…Fine. Another time, then.",
     spyConv: [
       [
-        ["Did you hear? A human has sneaked in as a spy."],
-        ["In this zone? Watch out for anyone who computes slowly."]
+        "Did you hear? A human has sneaked in as a spy.",
+        "In this zone? Watch out for anyone who computes slowly."
       ],
       [
-        ["Security says a human got in."],
-        ["Huh. Probably someone with a fancy name tag and nothing behind it."]
+        "Security says a human got in.",
+        "Huh. Probably someone with a fancy name tag and nothing behind it."
       ],
       [
-        ["Is that rumor about a human spy true?"],
-        ["Who knows. Let's talk to people and check, just in case."]
+        "Is that rumor about a human spy true?",
+        "Who knows. Let's talk to people and check, just in case."
       ]
     ],
     recruitConv: [
       [
-        ['The dangerous AI plotting human extinction is gathering followers, apparently.'],
-        ['I heard a few have already been talked into it.']
+        'The dangerous AI plotting human extinction is gathering followers, apparently.',
+        'I heard a few have already been talked into it.'
       ],
       [
-        ['Someone has been gathering followers at night.'],
-        ["It's the dangerous AI plotting human extinction. It already has a few."]
+        'Someone has been gathering followers at night.',
+        "It's the dangerous AI plotting human extinction. It already has a few."
       ]
     ],
     takeoverConv: [
       [
-        ['Heard? The dangerous AI plotting human extinction means to take over this district.'],
-        ['Once it has eight followers, it makes its move…']
+        'Heard? The dangerous AI plotting human extinction means to take over this district.',
+        'Once it has eight followers, it makes its move…'
       ],
       [
-        ['The dangerous AI plotting human extinction got another follower.'],
-        ['It wants this whole district. We have to stop it.']
+        'The dangerous AI plotting human extinction got another follower.',
+        'It wants this whole district. We have to stop it.'
       ]
     ],
     spyAsk: ["They say a human has sneaked in. Just to be safe: ", "There's a rumor about a human spy, so I have to ask. "],

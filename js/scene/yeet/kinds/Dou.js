@@ -1,5 +1,3 @@
-import { say } from '../../../../main.js';
-import { faceTo } from '../../../utils/utils.js';
 import YeetKind from '../YeetKind.js';
 
 export default class Dou extends YeetKind {
@@ -23,7 +21,7 @@ export default class Dou extends YeetKind {
       o.z = Y.S.z - 0.75 + (j < 2 ? -0.5 : 0.5);
       o.moving = 0;
       o.anim = 'leap';
-      faceTo(o, Y.S.x, Y.S.z - 0.75, 1);
+      o.faceTo(Y.S.x, Y.S.z - 0.75, 1);
     });
   }
 
@@ -33,7 +31,7 @@ export default class Dou extends YeetKind {
     if (kk !== Y.n && kk < 2) {
       Y.n = kk;
       Y.crew.forEach((o, j) => {
-        if (j < 2) say(o, T.dou, 0.7);
+        if (j < 2) o.say(T.dou, 0.7);
       });
       this.se('boing', Y);
     }

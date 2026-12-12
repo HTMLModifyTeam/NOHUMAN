@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import { locomote } from '../../../../main.js';
 import { ymesh } from '../../../utils/GeoUtils.js';
 import YeetKind from '../YeetKind.js';
-import { faceTo } from '../../../utils/utils.js';
 
 export default class Seesaw extends YeetKind {
   make(Y) {
@@ -36,7 +35,7 @@ export default class Seesaw extends YeetKind {
       o.z = Y.S.z;
       o.jump = Math.sin(k * Math.PI) * 2.4 + k * (0.45 + Math.sin(0.32) * 2.0);
       o.anim = 'leap';
-    } else if (locomote(o, ex + 1.4, Y.S.z, 4.4, dt, 0.25)) faceTo(o, Y.S.x, Y.S.z, dt * 6);
+    } else if (locomote(o, ex + 1.4, Y.S.z, 4.4, dt, 0.25)) o.faceTo(Y.S.x, Y.S.z, dt * 6);
   }
 
   act(Y, _dt, _T) {

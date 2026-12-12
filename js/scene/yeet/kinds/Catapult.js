@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { say } from '../../../../main.js';
 import { ymesh } from '../../../utils/GeoUtils.js';
 import YeetKind from '../YeetKind.js';
 
@@ -28,7 +27,7 @@ export default class Catapult extends YeetKind {
     Y.py = Y.board.position.y + 0.06;
     Y.sq = 1 - k * 0.35;
     if (Y.tt >= 0.45) {
-      say(Y.drag[0] || Y.d, T.catGo, 1.4);
+      (Y.drag[0] || Y.d).say(T.catGo, 1.4);
       this.se('boing', Y);
       Y.sq = 1;
       this.launch(Y, Y.dir.x * 4, 21, Y.dir.z * 4);

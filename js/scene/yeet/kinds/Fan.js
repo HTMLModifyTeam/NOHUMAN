@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { say } from '../../../../main.js';
 import { mat, sceneGeo } from '../../../utils/GeoUtils.js';
 import YeetKind from '../YeetKind.js';
 
@@ -80,7 +79,7 @@ export default class Fan extends YeetKind {
     if (!Y.fanOn) {
       Y.fanOn = true;
       const who = Y.crew[0] || Y.drag[0];
-      if (who) say(who, T.fanGo, 1.4);
+      if (who) who.say(T.fanGo, 1.4);
       this.se('whoosh', Y);
     }
     Y.fa += dt * (4 + t * 30);

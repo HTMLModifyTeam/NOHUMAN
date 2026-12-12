@@ -108,7 +108,7 @@ function drawInfo(g, lines) {
  * NOTE: returns a new texture each call; cache it or dispose() the old one
  * if you call this repeatedly.
  */
-export function boardTexture(lines, warn = false) {
+export default function boardTexture(lines, warn = false) {
   const c = makeCanvas(W, H);
   const g = c.getContext('2d');
   g.textBaseline = 'middle';

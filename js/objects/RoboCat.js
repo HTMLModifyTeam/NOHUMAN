@@ -6,7 +6,6 @@ import bubbleTexture from '../textures/Bubble.js';
 import { textTex } from '../utils/CanvasUtils.js';
 import { mat, sceneGeo, shadowGeo } from '../utils/GeoUtils.js';
 import { pick, R } from '../utils/Random.js';
-import { faceTo } from '../utils/utils.js';
 import DollFactory from './Doll.js';
 
 const COLORS = Object.freeze({
@@ -244,7 +243,7 @@ export default class RoboCat {
         path: null,
         faceP: null
       });
-      faceTo(w, me.x, me.z, 1);
+      w.faceTo(me.x, me.z, 1);
     }
 
     this.#dep('trapCaught')(w, 30, pick(T.caught), T.why);

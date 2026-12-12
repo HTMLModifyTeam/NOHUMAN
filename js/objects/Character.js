@@ -80,6 +80,10 @@ export class Character {
     this.bubbleT = dur;
   }
 
+  /**
+   * @param {string} name
+   * @param {string} fam
+  */
   setName(name, fam) {
     this.name = name;
     this.fam = fam;
@@ -91,13 +95,11 @@ export class Character {
     material.needsUpdate = true;
   }
 
-  turnTo(dx, dz, rate, dt) {
-    const step = rate * dt;
+  turnTo(dx, dz, step) {
     this.h += clamp(angDiff(Math.atan2(-dx, -dz), this.h), -step, step);
   }
-
   faceTo(x, z, dt) {
-    this.turnTo(x - this.x, z - this.z, 8, dt);
+    this.turnTo(x - this.x, z - this.z, 8 * dt);
   }
 
   refreshHearts() {
@@ -106,6 +108,18 @@ export class Character {
     if (level === this.heartLv) return;
     this.heartLv = level;
     this.setName(this.name, this.fam);
+  }
+
+  hold(isEvent = true) {
+    if (isEvent) {
+      this.state = 'event';
+      this.anim = null;
+      this.mate = null;
+    } else {
+      this.state = 'judged';
+      this.anim = 'talk';
+      this.moving = 0;
+    }
   }
 }
 
@@ -129,11 +143,15 @@ export class Player extends Character {
     this.vy = 0;
     this.vz = 0;
 
+    this.curX = 0;
+    this.curZ = 0;
+
     this.sy = 0;
     this.cy = 0;
 
     this.moveLeft = 0;
   }
+
   /**
    * @param {number} dt - deltatime
    * @param {{mf, mr, ml, yaw}} moves 
@@ -148,6 +166,10 @@ export class Player extends Character {
 
     this.vx = this.cy * moves.mr - this.sy * moves.mf;
     this.vz = -this.cy * moves.mf - this.sy * moves.mr;
+
+    const step = this.speed * dt;
+    this.curX = this.x + this.vx * step;
+    this.curZ = this.z + this.vz * step;
   }
 
   updateJump(dt) {
@@ -163,7 +185,7 @@ export class Player extends Character {
 
   update(dt) {
     if (this.moveLeft > MOVE_THRESHOLD) {
-      this.turnTo(this.vx, this.vz, 12, dt);
+      this.turnTo(this.vx, this.vz, 12 * dt);
       this.ph += dt * (4 + this.speed * this.moveLeft * 2.2);
       this.anim = null;
     }

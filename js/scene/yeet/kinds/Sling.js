@@ -1,7 +1,5 @@
 import * as THREE from 'three';
-import { say } from '../../../../main.js';
 import { ymesh } from '../../../utils/GeoUtils.js';
-import { faceTo } from '../../../utils/utils.js';
 import YeetKind from '../YeetKind.js';
 
 export default class Sling extends YeetKind {
@@ -63,7 +61,7 @@ export default class Sling extends YeetKind {
         g.x = Y.S.x - f.x * (Y.pull + 1.1);
         g.z = Y.S.z - f.z * (Y.pull + 1.1);
         g.anim = 'leap';
-        faceTo(g, Y.S.x, Y.S.z, 1);
+        g.faceTo(Y.S.x, Y.S.z, 1);
       }
     } else Y.pull = Math.max(-0.6, Y.pull - dt * 30);
     this.band(Y);
@@ -72,7 +70,7 @@ export default class Sling extends YeetKind {
     Y.py = Y.gy + 1.55;
     if (Y.tt >= 1.2 && !Y.rel) {
       Y.rel = true;
-      say(Y.drag[1] || Y.d, T.slingGo, 1.4);
+      (Y.drag[1] || Y.d).say(T.slingGo, 1.4);
       this.se('boing', Y);
       this.launch(Y, f.x * 19, 13, f.z * 19);
       return true;
