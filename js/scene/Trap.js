@@ -1,7 +1,9 @@
 import { CITY, me, Music, npcs, sceneSpr } from '../../main.js';
-import { GAME } from '../data/GAME.js';
+import { Q_SCORE } from '../data/data.js';
+import { CONFIG, GAME } from '../data/GAME.js';
 import { mat } from '../data/Materials.js';
-import { TRAP_DECK, TRAP_TX } from '../data/TRAP.js';
+import { TRAP_DECK, TRAP_KIND, TRAP_TX } from '../data/TRAP.js';
+import { ALL_TX, BAIT_SCRIPTS } from '../data/TX.js';
 import RoboCat from '../objects/RoboCat.js';
 import { textTex } from '../utils/CanvasUtils.js';
 import { sceneGeo } from '../utils/GeoUtils.js';
@@ -11,6 +13,39 @@ import { $ } from '../utils/utils.js';
 import Story from './Story.js';
 
 const HQ = TRAP_TX.hq;
+const TX = ALL_TX;
+
+const QUESTIONS = TX.q.map((r, i) => ({
+  qi: i,
+  q: r[0],
+  a: [
+    { t: r[1], s: Q_SCORE[i][0] },
+    { t: r[2], s: Q_SCORE[i][1], why: r[3] },
+    { t: r[4], s: Q_SCORE[i][2], why: r[5] }
+  ]
+}));
+const Q_DUP = name => {
+  const r = TX.dup(name);
+  return {
+    q: r[0],
+    a: [
+      { t: r[1], s: -8 },
+      { t: r[2], s: 30, why: r[3] },
+      { t: r[4], s: 18, why: r[5] }
+    ]
+  };
+};
+const Q_UNKNOWN = name => {
+  const r = TX.unknown(name);
+  return {
+    q: r[0],
+    a: [
+      { t: r[1], s: -6 },
+      { t: r[2], s: 24, why: r[3] },
+      { t: r[4], s: 18, why: r[5] }
+    ]
+  };
+};
 
 // Evasive language (phrases often used by AI)
 const ESC_RE = {
@@ -22,13 +57,12 @@ const ESC_RE = {
 };
 
 function escType(text) {
-  for (const k of Object.keys(ESC_RE))
-    if (ESC_RE[k].test(text)) return k;
+  for (const [k, v] of Object.entries(ESC_RE))
+    if (v.test(text)) return k;
   return null;
 }
 
 let piDigitsCache = null;
-
 function piDigits() {
   if (piDigitsCache === null) {
     const scale = 10n ** BigInt(PI_DIGIT_COUNT + PI_GUARD_DIGITS);
@@ -56,12 +90,6 @@ function makeSprite(width, height, draw, options) {
     transparent: true,
     ...options
   }));
-}
-
-function focusInput() {
-  setTimeout(() => {
-    try { ta.focus({ preventScroll: true }); } catch { }
-  }, 60);
 }
 
 const SCAM_CSS = `
@@ -107,7 +135,7 @@ export default class Trap {
     if (o.w) o.w.faceP = null;
   }
 
-  constructor() {
+  constructor(env) {
     this.clock = 0;
     this.quietUntil = 0;
     this.look = null;
@@ -119,22 +147,33 @@ export default class Trap {
     this.escHintShown = false;
     this.uneiN = 0;
 
+    this.usedQ = [];
     this.escUsed = {};
     this.roboCat = new RoboCat(this);
+
+    Object.assign(this, {
+      closeDialog: () => null,
+      focusInput: () => null,
+      resetSendInput: (ph) => null,
+      answer: (i) => null,
+      playLog: null,
+      story: null,
+    }, env);
   }
 
   nextKind() {
     const st = Story.trapStage;
-    story.trapDeck = story.trapDeck || {};
+    this.story.trapDeck = this.story.trapDeck || {};
 
-    if (st === 2 && !story.uneiDone) {
-      story.uneiDone = true;
+    if (st === 2 && !this.story.uneiDone) {
+      this.story.uneiDone = true;
       return 'unei';
     }
+
     let s = st;
     if (st === 3 && Math.random() < 0.3) s = 2;
-    let dk = story.trapDeck[s];
-    if (!dk || !dk.length) dk = story.trapDeck[s] = shuffle(TRAP_DECK[s].filter(k => !(s === 2 && k === 'unei')));
+    let dk = this.story.trapDeck[s];
+    if (!dk || !dk.length) dk = this.story.trapDeck[s] = shuffle(TRAP_DECK[s].filter(k => !(s === 2 && k === 'unei')));
     return dk.shift();
   }
 
@@ -156,7 +195,7 @@ export default class Trap {
     const T = TRAP_TX.wallet;
     this.clear();
     this.caught(o.w, 30, pick(T.caught), T.why);
-    apprCd = Math.max(apprCd, R(30, 45));
+    GAME.apprCd = Math.max(GAME.apprCd, R(30, 45));
   }
 
   start(kind) {
@@ -187,8 +226,8 @@ export default class Trap {
         if (kind === 'yama') b.baitIdx = 6;
       }
     }
-    story.trapN = (story.trapN || 0) + 1;
-    playLog.add('trap', { kind, stage: Story.trapStage });
+    this.story.trapN = (this.story.trapN || 0) + 1;
+    this.playLog.add('trap', { kind, stage: Story.trapStage });
     return true;
   }
 
@@ -204,7 +243,7 @@ export default class Trap {
       d.say(line, 3.6);
       d.anim = 'look';
     }
-    playLog.add('trap', { by: d && d.name, caught: true, why });
+    this.playLog.add('trap', { by: d && d.name, caught: true, why });
   }
 
   passed(d, line) {
@@ -214,7 +253,7 @@ export default class Trap {
       if (distance(d, me) < 30) d.say(line, 3);
     }
     Music.se('ok');
-    apprCd = Math.max(apprCd, R(25, 40));
+    GAME.apprCd = Math.max(GAME.apprCd, R(25, 40));
   }
 
   tick(dt) {
@@ -295,7 +334,7 @@ export default class Trap {
       const T = TRAP_TX.toilet;
       this.clear();
       this.caught(o.w, 26, pick(T.caught), T.why);
-      apprCd = Math.max(apprCd, R(30, 45));
+      GAME.apprCd = Math.max(GAME.apprCd, R(30, 45));
     } else if (expired) {
       if (isCat) this.roboCat.puff(o, 0.8);
       this.clear();
@@ -304,10 +343,10 @@ export default class Trap {
   }
 
   tickHardHint() {
-    if (!dlg?.hardQ || dlg.hardHint || dlg.judging || dlg.t <= dlg.hardQ.lim) return;
-    dlg.hardHint = true;
+    if (!dlg?.hardQ || GAME.dlg.hardHint || GAME.dlg.judging || GAME.dlg.t <= GAME.dlg.hardQ.lim) return;
+    GAME.dlg.hardHint = true;
     $('dHint').textContent = HQ.slowHint;
-    dlg.npc.say(HQ.tap, 2);
+    GAME.dlg.npc.say(HQ.tap, 2);
   }
 
   startLook(d) {
@@ -351,8 +390,8 @@ export default class Trap {
       this.ufo.scale.set(5, 2.5, 1);
       sceneSpr.add(this.ufo);
     }
-    const fx = -Math.sin(yaw),
-      fz = -Math.cos(yaw);
+    const fx = -Math.sin(yaw);
+    const fz = -Math.cos(yaw);
     this.ufo.userData = {
       bx: me.x + fx * 18,
       bz: me.z + fz * 18,
@@ -415,6 +454,7 @@ export default class Trap {
         g.append(mk('small', null, S.giftSub));
         bx.append(g);
       }
+  
       bx.append(mk('div', 'bd', real ? S.bd2 : S.bd));
       if (S.ph) {
         input = mk('input', 'in');
@@ -474,7 +514,7 @@ export default class Trap {
     if (took) {
       this.caught(d, s.kind === 'unei' ? 40 : 30, pick(S.caught), S.why);
     } else this.passed(d, pick(S.fail));
-    apprCd = Math.max(apprCd, R(30, 45));
+    GAME.apprCd = Math.max(GAME.apprCd, R(30, 45));
   }
 
   placeWorldTrap(kind, w) {
@@ -492,8 +532,8 @@ export default class Trap {
     });
     if (!p || distance(p, me) < 1.6) return false;
     this.clear();
-    const y0 = CITY.heightAt(p.x, p.z) ?? 0,
-      g = new THREE.Group();
+    const y0 = CITY.heightAt(p.x, p.z) ?? 0;
+    const g = new THREE.Group();
     g.position.set(p.x, y0, p.z);
     const bx = (w2, h, d2, col, x, y, z) => {
       const m = new THREE.Mesh(new THREE.BoxGeometry(w2, h, d2), mat(col));
@@ -629,20 +669,20 @@ export default class Trap {
 
   dlgTrapReply(d, line, keep, hint) {
     d.say(line, 3.4);
-    if (!dlg || dlg.npc !== d) return;
+    if (!dlg || GAME.dlg.npc !== d) return;
     if (keep) {
-      dlg.turn = 1;
-      dlg.probe = false;
-      dlg.judging = false;
-      dlg.t = 0;
-      dlg.limit = keep;
-      dlg.hardHint = false;
-      $('dQ').textContent = line + (dlg.hardQ ? ' ' + dlg.q.q : '');
+      GAME.dlg.turn = 1;
+      GAME.dlg.probe = false;
+      GAME.dlg.judging = false;
+      GAME.dlg.t = 0;
+      GAME.dlg.limit = keep;
+      GAME.dlg.hardHint = false;
+      $('dQ').textContent = line + (GAME.dlg.hardQ ? ' ' + GAME.dlg.q.q : '');
       $('dHint').textContent = hint || '';
       dialog.classList.add('reply');
       $('dBar').style.visibility = '';
-      resetSendInput(TX.free.ph2);
-      focusInput();
+      this.resetSendInput(TX.free.ph2);
+      this.focusInput();
       return;
     }
     $('dFree').style.display = 'none';
@@ -654,19 +694,19 @@ export default class Trap {
       dialog.classList.remove('reply');
       $('dBar').style.visibility = '';
       $('dHint').textContent = '';
-      if (dlg && dlg.npc === d) this.closeDialog();
+      if (dlg && GAME.dlg.npc === d) this.closeDialog();
     }, CONFIG.MANUAL ? 0 : (hint ? 4200 : 2800));
   }
 
   free(text, d, q) {
-    if (!dlg || dlg.bait || GAME.phase !== 'play') return false;
-    const E = TRAP_TX.esc,
-      k = escType(text),
-      H = dlg.hardQ;
+    if (!dlg || GAME.dlg.bait || GAME.phase !== 'play') return false;
+    const E = TRAP_TX.esc;
+    const k = escType(text);
+    const H = GAME.dlg.hardQ;
     if (k) {
       const n = this.escUsed[k] || 0;
       this.escUsed[k] = n + 1;
-      playLog.add('ask', {
+      this.playLog.add('ask', {
         by: d.name,
         q: q.q,
         a: text,
@@ -674,7 +714,7 @@ export default class Trap {
         n: n + 1
       });
       if (n === 0) {
-        fooled++;
+        GAME.fooled++;
         addSus(-3);
         trust(d, 4);
         d.susMe = Math.max(0, (d.susMe || 0) - 10);
@@ -703,9 +743,9 @@ export default class Trap {
       return true;
     }
     if (H) {
-      const sec = Math.max(0.1, (performance.now() - H.t0) / 1000),
-        ok = this.hardCorrect(H, text);
-      playLog.add('ask', {
+      const sec = Math.max(0.1, (performance.now() - H.t0) / 1000);
+      const ok = this.hardCorrect(H, text);
+      this.playLog.add('ask', {
         by: d.name,
         q: q.q,
         a: text,
@@ -714,7 +754,7 @@ export default class Trap {
         sec: +sec.toFixed(1)
       });
       if (ok && sec <= H.lim + 0.5) {
-        fooled++;
+        GAME.fooled++;
         addSus(-8);
         trust(d, 10);
         this.dlgTrapReply(d, pick(HQ.ok));
@@ -743,7 +783,7 @@ export default class Trap {
 
   hardTimeout() {
     if (!dlg) return;
-    const d = dlg.npc;
+    const d = GAME.dlg.npc;
     this.closeDialog();
     d.say(pick(HQ.late), 3.2);
     addSus(18, HQ.why, d);
@@ -779,8 +819,8 @@ export default class Trap {
     relNote(d, 'asked');
     let q;
     if (d.bait) {
-      const B = TX.bait,
-        S = d.baitIdx != null && BAIT_SCRIPTS[d.baitIdx] ? BAIT_SCRIPTS[d.baitIdx] : pickItem([...B.q.map(x => ({ q: x })), ...BAIT_SCRIPTS], 'bait');
+      const B = TX.bait;
+      const S = d.baitIdx != null && BAIT_SCRIPTS[d.baitIdx] ? BAIT_SCRIPTS[d.baitIdx] : pickItem([...B.q.map(x => ({ q: x })), ...BAIT_SCRIPTS], 'bait');
       d.baitIdx = null;
       q = {
         qi: 'bait',
@@ -805,43 +845,45 @@ export default class Trap {
         ],
         hard: H
       };
-    } else if (special && (special.type !== 'dup' || special.npc === d)) {
-      q = special.type === 'dup' ? Q_DUP(me.name) : Q_UNKNOWN(me.name);
-      special = null;
+    } else if (special && (GAME.special.type !== 'dup' || GAME.special.npc === d)) {
+      q = GAME.special.type === 'dup' ? Q_DUP(me.name) : Q_UNKNOWN(me.name);
+      GAME.special = null;
     } else if ((d.susMe || 0) >= 25) {
-      const pool = HARD_Q.filter(i => !usedQ.includes(i));
+      const pool = HARD_Q.filter(i => !this.usedQ.includes(i));
       const i = (pool.length ? pick(pool) : pick(HARD_Q));
-      usedQ.push(i);
+      this.usedQ.push(i);
       q = QUESTIONS[i];
     } else {
-      if (usedQ.length >= QUESTIONS.length) usedQ = [];
+      if (this.usedQ.length >= QUESTIONS.length) this.usedQ = [];
       let i;
       do {
         i = Math.floor(rnd() * QUESTIONS.length);
-      } while (usedQ.includes(i));
-      usedQ.push(i);
+      } while (this.usedQ.includes(i));
+      this.usedQ.push(i);
       q = QUESTIONS[i];
     }
+
     const hard = (d.susMe || 0) >= 25 && !!d.rumorFrom;
+    const FREE = CONFIG.FREE_MODE;
     dlg = {
       npc: d,
       q,
       t: 0,
-      limit: FREE_MODE ? (hard ? 22 : 30) : 10,
-      free: FREE_MODE,
+      limit: FREE ? (hard ? 22 : 30) : 10,
+      free: FREE,
       judging: false,
       hard,
       bait: !!d.bait
     };
-    asked++;
+    GAME.asked++;
     let pre = '';
     const skipCorrect = $('dSkipCorrect');
     skipCorrect.style.display = q.hard ? 'block' : 'none';
     skipCorrect.onclick = skipTrapCorrect;
     if (q.hard) {
-      dlg.hardQ = q.hard;
+      GAME.dlg.hardQ = q.hard;
       q.hard.t0 = performance.now();
-      dlg.limit = FREE_MODE ? 14 : 8;
+      GAME.dlg.limit = FREE ? 14 : 8;
       if (q.hard.terms) {
         const el = this.termsEl();
         el.textContent = q.hard.terms;
@@ -859,14 +901,14 @@ export default class Trap {
     if (FREE_MODE) {
       box.style.display = 'none';
       $('dFree').style.display = 'flex';
-      resetSendInput(TX.free.ph);
-      focusInput();
+      this.resetSendInput(TX.free.ph);
+      this.focusInput();
     } else {
       box.style.display = '';
       $('dFree').style.display = 'none';
       const ch = shuffle(q.a.map((c, i) => ({ ...c, ai: i === 0 })), rnd);
       ch.push({ t: TX.humanChoice, out: true });
-      dlg.ch = ch;
+      GAME.dlg.ch = ch;
       ch.forEach((c, i) => {
         const b = document.createElement('button');
         b.className = 'ch' + (c.out ? ' hu' : '');
@@ -875,7 +917,7 @@ export default class Trap {
         const s = document.createElement('span');
         s.textContent = c.t;
         b.append(n, s);
-        b.addEventListener('click', () => answer(i));
+        b.addEventListener('click', () => this.answer(i));
         box.append(b);
       });
     }

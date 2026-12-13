@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CITY, me, sceneSpr, apprCd } from '../../main.js';
+import { CITY, me, sceneSpr } from '../../main.js';
 import { mat, shadowMat } from '../data/Materials.js';
 import { TRAP_TX } from '../data/TRAP.js';
 import bubbleTexture from '../textures/Bubble.js';
@@ -241,7 +241,7 @@ export default class RoboCat {
     }
 
     trap.caught(w, 30, pick(T.caught), T.why);
-    apprCd = Math.max(apprCd, R(30, 45));
+    GAME.apprCd = Math.max(GAME.apprCd, R(30, 45));
 
     if (alive()) {
       Object.assign(w, {

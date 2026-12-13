@@ -58,8 +58,9 @@ function tagVariants(n) {
 export default class Broadcast {
   #jumpBtn = $('jump');
 
-  constructor(playLog) {
+  constructor(playLog, trap) {
     this.playLog = playLog;
+    this.trap = trap;
 
     this.current = null;
     this.visible = null;
@@ -510,7 +511,7 @@ export default class Broadcast {
   }
 
   canStart() {
-    return !(bcBusy() || arc.battle || arc.plot || arc.up /* || scamOn || cine*/ );
+    return !(bcBusy() || arc.battle || arc.plot || arc.up || trap.scamOn /* || cine*/ );
   }
 
   update(dt) {
