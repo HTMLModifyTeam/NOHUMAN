@@ -1,3 +1,4 @@
+import { TAU } from '../../../utils/MathUtils.js';
 import YeetKind from '../YeetKind.js';
 
 export default class Hammer extends YeetKind {

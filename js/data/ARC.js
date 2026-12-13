@@ -117,5 +117,7 @@ export let arc = {
   battle: null,
   up: null,
   deeds: [],
-  lvSaid: 1
+  lvSaid: 1,
+  schemeWalk: 0,
+  sceheme: null,
 };

@@ -4,6 +4,7 @@ import { FAM } from '../data/AI.js';
 import { mat, shadowMat } from '../data/Materials.js';
 import { sceneGeo, shadowGeo } from '../utils/GeoUtils.js';
 import { pick } from '../utils/Random.js';
+import { TAU } from '../utils/MathUtils.js';
 
 const TOON_RAMP = (() => {
   const t = new THREE.DataTexture(new Uint8Array([170, 170, 170, 255, 212, 212, 212, 255, 255, 255, 255, 255]), 3, 1);

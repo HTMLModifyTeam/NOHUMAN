@@ -1,6 +1,6 @@
 import { store } from '../../main.js';
 import { GAME } from '../data/GAME.js';
-import { mmss } from '../utils/utils.js';
+import { mmss } from '../utils/StringUtils.js';
 
 const PLAYLOG_KEY = 'play_log';
 const NOLOG_KEY = 'no_log';

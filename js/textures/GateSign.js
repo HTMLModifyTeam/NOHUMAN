@@ -1,6 +1,7 @@
 import { FONT } from '../data/data.js';
 import { ALL_TX as TX } from '../data/TX.js';
 import { canvasTex, makeCanvas } from '../utils/CanvasUtils.js';
+import { TAU } from '../utils/MathUtils.js';
 
 // FONT was referenced but never defined in the original; define it here.
 const TITLE_FONT = '"Arial Black","Segoe UI",sans-serif';

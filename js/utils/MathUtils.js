@@ -8,7 +8,6 @@ export const TAU = Math.PI * 2;
  * @param {number} max - The maximum allowed value.
  * @returns {number} The clamped value.
  */
-
 export function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
 }
@@ -50,7 +49,6 @@ export function distance(a, b) {
   return Math.hypot(a.x - b.x, a.z - b.z);
 }
 
-
 /**
  * Calculates the smallest signed angular difference between two angles.
  *
@@ -62,4 +60,26 @@ export function distance(a, b) {
  */
 export function angDiff(a, b) {
   return Math.atan2(Math.sin(a - b), Math.cos(a - b));
+}
+
+/**
+ * Calculates the inverse tangent using an integer-based
+ * approximation of the alternating arctangent series.
+ *
+ * Uses BigInt arithmetic to preserve integer precision.
+ *
+ * @param {bigint | number | string} x - The input value.
+ * @param {bigint} scale - The fixed-point scaling factor.
+ * @returns {bigint} The approximated inverse tangent value.
+ */
+export function arctanInverse(x, scale) {
+  const X = BigInt(x);
+  const x2 = X * X;
+  let term = scale / X;
+  let sum = term;
+  for (let k = 1n, sign = -1n; term !== 0n; k++, sign = -sign) {
+    term /= x2;
+    sum += sign * (term / (2n * k + 1n));
+  }
+  return sum;
 }

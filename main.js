@@ -22,10 +22,11 @@ import FpsStats from './js/fps-stats.js';
 import DataLoader from './js/loaders/DataLoader.js';
 import { buildFence, buildGate, secCam, secCams } from './js/objects/Basics.js';
 import Camera from './js/objects/Camera.js';
-import { Character, Player, Guard } from './js/objects/Characters/Characters.js';
+import { Character, Guard, Player } from './js/objects/Characters/Characters.js';
 import { buildSwingSet, swingSeats } from './js/objects/Playground.js';
 import RoboCat from './js/objects/RoboCat.js';
 import Broadcast from './js/scene/Broadcast.js';
+import Trap from './js/scene/Trap.js';
 import YeetShow from './js/scene/yeet/Yeet.js';
 import ShaderMaterials from './js/ShaderMaterials.js';
 import { reqBGM } from './js/sound/Band.js';
@@ -35,10 +36,11 @@ import faceCanvas from './js/textures/Face.js';
 import { WORLD_SIZE, groundTex, paintGround } from './js/textures/Ground.js';
 import { canvasTex, makeCanvas, textTex } from './js/utils/CanvasUtils.js';
 import { box, cyl, sceneGeo } from './js/utils/GeoUtils.js';
-import { TAU, angDiff, clamp, distance } from './js/utils/MathUtils.js';
+import { TAU, angDiff, arctanInverse, clamp, distance } from './js/utils/MathUtils.js';
 import { R, mix, pick, pickItem, rnd } from './js/utils/Random.js';
 import Store from './js/utils/Store.js';
-import { $, escH, resEl } from './js/utils/utils.js';
+import { escH } from './js/utils/StringUtils.js';
+import { $, resEl } from './js/utils/utils.js';
 
 export const store = new Store("NHA");
 THREE.ColorManagement.enabled = false;
@@ -366,12 +368,6 @@ export const npcs = CAST.map(([n, f]) => {
   const q = randIn(pickArea());
   return new Character(n, f, q.x, q.z);
 });
-window.createCharacter = (n, f, pos) => {
-  const temp = new Character(n, f, pos[0], pos[1]);
-  npcs.push(temp);
-  all.push(temp)
-  return temp;
-}
 {
   const pool = EXTRA_ROSTER.slice().map(_v => [rnd(), _v]).sort((_a, _b) => _a[0] - _b[0]).map(_p => _p[1]),
     who = npcs.slice().map(_v => [rnd(), _v]).sort((_a, _b) => _a[0] - _b[0]).map(_p => _p[1]).slice(0, 6);
@@ -945,8 +941,8 @@ let reasons = [];
 let lastWhy = '';
 let outT = 0;
 let outBy = null;
-let apprCd = 22,
-  askT = 18,
+export let apprCd = 22;
+let askT = 18,
   dlg = null,
   special = null,
   usedQ = [],
@@ -1039,8 +1035,8 @@ function kickOut(why, by) {
   closeDialog();
   closeReport();
   closeTalk();
-  if (mg) {
-    mg = null;
+  if (matching) {
+    matching = null;
     $('mg').style.display = 'none';
   }
   for (const btns of [talkBtn, actBtn, repBtn]) btns.style.display = 'none';
@@ -1679,7 +1675,7 @@ function updateOutFx(dt) {
 function fxPose() {
   if (ofx && ofx.yeet) return; // 胴上げ等は yeetPose が描く
   if (!ofx && !sfly) {
-    if (mg && mg.glitch && mg.th != null) me.doll.root.rotation.x = mg.th;
+    if (matching && matching.glitch && matching.th != null) me.doll.root.rotation.x = matching.th;
     return;
   }
   const o = ofx || sfly;
@@ -1809,38 +1805,38 @@ let sfly = null,
 
 function swingGlitch(dt) {
   const T = SWG_TX;
-  mg.amp = Math.max(0.34, mg.amp - dt * 0.22);
-  if (!mg.loop) {
-    mg.gt = (mg.gt || 0) + dt;
-    const ph = mg.gt * SW_W * 1.25;
-    mg.th = Math.sin(ph) * Math.min(mg.amp, 3.0);
-    if (mg.amp >= 2.8 && Math.cos(ph) > 0.92) {
-      mg.loop = true;
-      mg.w = 7;
-      mg.th0 = mg.th;
+  matching.amp = Math.max(0.34, matching.amp - dt * 0.22);
+  if (!matching.loop) {
+    matching.gt = (matching.gt || 0) + dt;
+    const ph = matching.gt * SW_W * 1.25;
+    matching.th = Math.sin(ph) * Math.min(matching.amp, 3.0);
+    if (matching.amp >= 2.8 && Math.cos(ph) > 0.92) {
+      matching.loop = true;
+      matching.w = 7;
+      matching.th0 = matching.th;
       me.say(T.swing, 1.6);
       Music.se('boing');
-      for (const o of mg.opps || []) o.say(T.saw[0], 2);
+      for (const o of matching.opps || []) o.say(T.saw[0], 2);
       $('mg').style.display = 'none';
     }
   } else {
-    mg.w = Math.min(17, mg.w + dt * 6);
-    mg.th += mg.w * dt;
-    if (mg.th - mg.th0 > Math.PI * 4.35) {
+    matching.w = Math.min(17, matching.w + dt * 6);
+    matching.th += matching.w * dt;
+    if (matching.th - matching.th0 > Math.PI * 4.35) {
       swingRelease();
       return;
     }
   }
-  swTh = mg.th;
+  swTh = matching.th;
   me.x = -14.1;
-  me.z = -6 - Math.sin(mg.th) * 1.92;
-  me.y = 2.7 - Math.cos(mg.th) * 1.92 - 0.4;
+  me.z = -6 - Math.sin(matching.th) * 1.92;
+  me.y = 2.7 - Math.cos(matching.th) * 1.92 - 0.4;
   me.h = Math.PI;
   me.anim = 'sit';
   me.mv = 0;
   me.jump = 0;
-  for (const o of mg.opps || []) {
-    const t2 = Math.sin(mg.t * SW_W) * 0.34;
+  for (const o of matching.opps || []) {
+    const t2 = Math.sin(matching.t * SW_W) * 0.34;
     o.fixed = true;
     o.x = -11.9;
     o.z = -6 - Math.sin(t2) * 1.92;
@@ -1851,22 +1847,22 @@ function swingGlitch(dt) {
     o.mv = 0;
     o.faceTo(me.x, me.z, dt * 3);
   }
-  $('mgB1').style.width = Math.min(100, mg.amp / 2.8 * 100) + '%';
+  $('mgB1').style.width = Math.min(100, matching.amp / 2.8 * 100) + '%';
   fxCamAt(-14.1 + 6.5, 2.6, -6 + 4.5, -14.1, 2.0, -6, Math.min(1, dt * 3));
 }
 
 function swingRelease() {
   const T = SWG_TX,
-    th = mg.th,
+    th = matching.th,
     gy = me.gy || 0;
-  for (const o of mg.opps || []) {
+  for (const o of matching.opps || []) {
     o.fixed = false;
     o.y = 0;
     o.z = -3.6;
     o.anim = null;
     o.say(T.saw[1], 2.6);
   }
-  mg = null;
+  matching = null;
   $('mg').style.display = 'none';
   swTh = null;
   const px = -14.1,
@@ -1996,915 +1992,8 @@ function sflyAbort() {
 }
 [againBtn, eAgainBtn].forEach(v => v.addEventListener('click', () => location.reload()));
 
-// Evasive language (phrases often used by AI)
-const ESC_RE = {
-  policy: /cannot answer|can'?t answer|unable to (answer|help with)|not able to answer|against (my|our|the) polic/i,
-  wait: /processing|computing|calculating|generating|please wait|loading/i,
-  hallu: /hallucinat/i,
-  cutoff: /training data|knowledge cut ?off|cut ?off date/i,
-  trunc: /output (limit|was cut|got cut)|truncat|max(imum)? tokens/i,
-};
-
-function escType(text) {
-  for (const k of Object.keys(ESC_RE))
-    if (ESC_RE[k].test(text)) return k;
-  return null;
-}
-
-const escUsed = {};
-let trapClock = 0,
-  trapQuietUntil = 0,
-  trapLook = null,
-  trapObj = null,
-  trapUfo = null,
-  scamOn = null,
-  spinSpr = null,
-  spinT = 0,
-  escHintShown = false,
-  uneiN = 0;
-
+const trap = new Trap();
 const trapStage = () => (story.trapN || 0) < 2 ? 1 : (story.trapN || 0) < 6 ? 2 : 3;
-
-function trapNextKind() {
-  const st = trapStage();
-  story.trapDeck = story.trapDeck || {};
-
-  if (st === 2 && !story.uneiDone) {
-    story.uneiDone = true;
-    return 'unei';
-  }
-  let s = st;
-  if (st === 3 && Math.random() < 0.3) s = 2;
-  let dk = story.trapDeck[s];
-  if (!dk || !dk.length) dk = story.trapDeck[s] = TRAP_DECK[s].filter(k => !(s === 2 && k === 'unei')).map(k => [Math.random(), k]).sort((a, b) => a[0] - b[0]).map(p => p[1]);
-  return dk.shift();
-}
-
-function trapPick(mode = 'who', maxD = mode === 'who' ? 24 : 30) {
-  const who = mode === 'who';
-  return npcs.filter(d => who ? !d.baited && d.freeTalker && pathLen(d, me.x, me.z) < maxD : !d.convBusy && d.state !== 'leaving' && distance(d, me) < maxD).sort((x, y) => distance(x, me) - distance(y, me))[0];
-}
-
-// 罠を1つ始める（ok なら true）
-function startTrap(kind) {
-  if (GAME.phase !== 'play') return false;
-  kind = kind || trapNextKind();
-  const K = TRAP_KIND[kind];
-  if (!K) return false;
-  if (K === 'scam') {
-    const s = trapPick('near');
-    if (!s) return false;
-    openScam(kind, s);
-  } else if (K === 'world') {
-    const w = trapPick('near', 26);
-    if (!w) return false;
-    if (!placeWorldTrap(kind, w)) return false;
-  } else {
-    const b = trapPick();
-    if (!b) return false;
-    b.baited = true;
-    b.state = 'ask';
-    b.stT = 0;
-    b.anim = null;
-    if (K === 'look') b.lookTrap = kind;
-    else if (K === 'hard') b.trapQ = kind;
-    else {
-      b.bait = true;
-      if (kind === 'yama') b.baitIdx = 6;
-    }
-  }
-  story.trapN = (story.trapN || 0) + 1;
-  playLog.add('trap', { kind, stage: trapStage() });
-  return true;
-}
-
-function trapCaught(d, v, line, why) {
-  trapQuietUntil = GAME.updT + 3.5; // 種明かしの一言の間は、ほかのAIの「あやしい」の一言を出さない
-  addSus(v, why, d, true);
-  toast(TRAP_TX.reveal(d ? d.name : '?', v), 4.2);
-  Music.se('bad');
-  if (d && !d.gone) {
-    d.susMe = Math.max(d.susMe || 0, 60);
-    trust(d, -12);
-    d.faceTo(me.x, me.z, 1);
-    d.say(line, 3.6);
-    d.anim = 'look';
-  }
-  playLog.add('trap', { by: d && d.name, caught: true, why });
-}
-
-function trapPassed(d, line) {
-  addSus(-4);
-  if (d && !d.gone) {
-    trust(d, 5);
-    if (distance(d, me) < 30) d.say(line, 3);
-  }
-  Music.se('ok');
-  apprCd = Math.max(apprCd, R(25, 40));
-}
-// ---- 1段目：見上げる・足元を見る ----
-function startLook(d) {
-  const T = TRAP_TX[d.lookTrap];
-  d.state = 'idle';
-  d.wait = 7;
-  d.moving = 0;
-  d.faceTo(me.x, me.z, 1);
-  d.say(T.say, 3);
-  trapLook = {
-    d,
-    kind: d.lookTrap,
-    t: 0,
-    p0: pitch
-  };
-  d.lookTrap = null;
-  if (trapLook.kind === 'ufo') {
-    d.anim = 'cheer';
-    ufoShow();
-  } else d.anim = 'look';
-}
-
-function ufoShow() {
-  if (!trapUfo) {
-    const tex = textTex(256, 128, g => {
-      g.fillStyle = '#9fe8ff';
-      g.beginPath();
-      g.ellipse(128, 52, 46, 34, 0, Math.PI, 0);
-      g.fill();
-      g.lineWidth = 6;
-      g.strokeStyle = '#111';
-      g.stroke();
-      g.fillStyle = '#b9c2c9';
-      g.beginPath();
-      g.ellipse(128, 70, 118, 30, 0, 0, TAU);
-      g.fill();
-      g.stroke();
-      g.fillStyle = '#FFD60A';
-      for (let i = 0; i < 6; i++) {
-        g.beginPath();
-        g.arc(48 + i * 32, 74, 7, 0, TAU);
-        g.fill();
-        g.stroke();
-      }
-    });
-    trapUfo = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: tex,
-      transparent: true
-    }));
-    trapUfo.scale.set(5, 2.5, 1);
-    sceneSpr.add(trapUfo);
-  }
-  const fx = -Math.sin(yaw),
-    fz = -Math.cos(yaw);
-  trapUfo.userData = {
-    bx: me.x + fx * 18,
-    bz: me.z + fz * 18,
-    rx: Math.cos(yaw),
-    rz: -Math.sin(yaw),
-    t: 0
-  };
-  trapUfo.visible = true;
-}
-// ---- 2段目：詐欺の画面（運営の当選・母さん・不在通知・凍結・ログボ） ----
-function scamEl() {
-  let el = $('scam');
-  if (el) return el;
-  const st = document.createElement('style');
-  st.textContent = `
-#scam{position:fixed;inset:0;z-index:80;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.5);user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
-#scam.on{display:flex}
-#scam .bx{width:min(500px,90vw);box-sizing:border-box;background:#fff;border:5px solid #111;border-radius:18px;padding:18px 18px 14px;text-align:center;font-family:system-ui,sans-serif;position:relative;overflow:hidden;animation:scIn .4s cubic-bezier(.2,1.6,.4,1)}
-@keyframes scIn{0%{transform:scale(.6);opacity:0}100%{transform:scale(1);opacity:1}}
-#scam .from{font:700 12px/1.3 system-ui,sans-serif;color:#666;letter-spacing:.03em}
-#scam .hd{font:900 clamp(22px,5.6vw,30px)/1.25 system-ui,sans-serif;color:#E2231A;margin:8px 0 6px}
-#scam .gift{margin:10px auto 8px;width:80%;aspect-ratio:1.7;border-radius:14px;background:linear-gradient(135deg,#FFE45C,#FF9F0A);border:4px solid #111;display:flex;flex-direction:column;align-items:center;justify-content:center;font:900 clamp(28px,8vw,42px)/1.1 system-ui,sans-serif;color:#111;box-shadow:0 6px 0 #111}
-#scam .gift small{font-size:15px;font-weight:900;letter-spacing:.2em;margin-top:4px}
-#scam .bd{font:600 15px/1.55 system-ui,sans-serif;color:#222;margin:6px 0 10px}
-#scam .in{width:100%;box-sizing:border-box;border:3px solid #111;border-radius:10px;padding:10px;font-size:16px;margin-bottom:10px;user-select:text;-webkit-user-select:text;outline:none}
-#scam .ok{display:block;width:100%;border:4px solid #111;border-radius:12px;background:#FFD60A;color:#111;font:900 20px system-ui,sans-serif;padding:12px;box-shadow:0 5px 0 #111;cursor:pointer;animation:scPulse 1s ease-in-out infinite}
-@keyframes scPulse{50%{transform:scale(1.04)}}
-#scam .no{margin-top:12px;background:none;border:0;color:#aaa;font:600 12px system-ui,sans-serif;text-decoration:underline;cursor:pointer}
-#scam .cf{position:absolute;top:-16px;width:9px;height:15px;animation:scFall linear infinite;z-index:0;opacity:.85}
-#scam .bx>*:not(.cf){position:relative;z-index:1}
-@keyframes scFall{to{transform:translateY(620px) rotate(600deg)}}
-#scam.nt{align-items:flex-start;background:transparent;pointer-events:none}
-#scam.nt .bx{pointer-events:auto;margin-top:12px;text-align:left;border-radius:18px;padding:12px 14px 12px;background:#fafafa;animation:scDrop .45s ease-out;box-shadow:0 10px 28px rgba(0,0,0,.35)}
-@keyframes scDrop{0%{transform:translateY(-150%)}100%{transform:none}}
-#scam.nt .app{display:flex;align-items:center;gap:8px;font:700 12px system-ui,sans-serif;color:#666}
-#scam.nt .app i{width:20px;height:20px;border-radius:6px;background:#34C759;display:inline-block}
-#scam.nt .hd{font-size:17px;color:#111;margin:6px 0 2px}
-#scam.nt .bd{font-size:14px;margin:0 0 10px}
-#scam.nt .row{display:flex;gap:8px;align-items:stretch}
-#scam.nt .ok{animation:none;font-size:15px;padding:8px;box-shadow:0 3px 0 #111;flex:1}
-#scam.nt .no2{border:3px solid #111;border-radius:12px;background:#eee;color:#111;font:800 14px system-ui,sans-serif;padding:8px 14px;cursor:pointer}`;
-  document.head.append(st);
-  el = document.createElement('div');
-  el.id = 'scam';
-  document.body.append(el);
-  return el;
-}
-
-function openScam(kind, sender) {
-  const S = TRAP_TX.scam[kind];
-  if (!S) return;
-  const el = scamEl(),
-    real = kind === 'unei' && uneiN++ > 0;
-  el.textContent = '';
-  el.className = 'on' + (S.mode === 'nt' ? ' nt' : '');
-  const bx = document.createElement('div');
-  bx.className = 'bx';
-  el.append(bx);
-  const mk = (tag, cls, text) => {
-    const e = document.createElement(tag);
-    if (cls) e.className = cls;
-    if (text != null) e.textContent = text;
-    return e;
-  };
-  let input = null;
-  const ok = mk('button', 'ok', S.ok);
-  ok.addEventListener('click', () => scamAnswer(true));
-  if (S.mode === 'nt') {
-    const app = mk('div', 'app');
-    app.append(mk('i'), mk('span', null, S.app + ' ・ now'));
-    bx.append(app, mk('div', 'hd', S.hd), mk('div', 'bd', S.bd));
-    const row = mk('div', 'row'),
-      no = mk('button', 'no2', S.no);
-    no.addEventListener('click', () => scamAnswer(false));
-    row.append(ok, no);
-    bx.append(row);
-    Music.se('info');
-  } else {
-    bx.append(mk('div', 'from', real ? S.from2 : S.from), mk('div', 'hd', real ? S.hd2 : S.hd));
-    if (S.gift) {
-      const g = mk('div', 'gift', S.gift);
-      g.append(mk('small', null, S.giftSub));
-      bx.append(g);
-    }
-    bx.append(mk('div', 'bd', real ? S.bd2 : S.bd));
-    if (S.ph) {
-      input = mk('input', 'in');
-      input.placeholder = S.ph;
-      input.maxLength = 40;
-      input.addEventListener('keydown', e => {
-        e.stopPropagation();
-        if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) {
-          e.preventDefault();
-          scamAnswer(true);
-        }
-        if (e.key === 'Escape') scamAnswer(false);
-      });
-      bx.append(input);
-    }
-    bx.append(ok);
-    const no = mk('button', 'no', S.no);
-    no.addEventListener('click', () => scamAnswer(false));
-    bx.append(no);
-    if (S.gift)
-      for (let i = 0; i < 26; i++) {
-        const c = mk('i', 'cf');
-        c.style.left = (Math.random() * 100) + '%';
-        c.style.background = ['#E2231A', '#FFD60A', '#34C759', '#2b6fe0', '#ff6fb1'][i % 5];
-        c.style.animationDuration = (1.6 + Math.random() * 1.8) + 's';
-        c.style.animationDelay = (-Math.random() * 2) + 's';
-        bx.append(c);
-      }
-    Music.se(S.gift ? 'win' : 'alarm');
-  }
-  scamOn = {
-    kind,
-    d: sender,
-    t: 0,
-    limit: S.mode === 'nt' ? 11 : 16,
-    input
-  };
-  if (sender) {
-    sender.state = 'idle';
-    sender.wait = 18;
-  }
-}
-
-function scamAnswer(took) {
-  const s = scamOn;
-  if (!s) return;
-  scamOn = null;
-  const el = $('scam');
-  if (el) {
-    el.className = '';
-    el.textContent = '';
-  }
-  const S = TRAP_TX.scam[s.kind],
-    d = s.d && !s.d.gone ? s.d : trapPick('near');
-  if (took) {
-    trapCaught(d, s.kind === 'unei' ? 40 : 30, pick(S.caught), S.why);
-  } else trapPassed(d, pick(S.fail));
-  apprCd = Math.max(apprCd, R(30, 45));
-}
-// ---- 2段目：道の罠（落ちている財布・トイレの看板） ----
-function placeWorldTrap(kind, w) {
-  const fx = -Math.sin(yaw),
-    fz = -Math.cos(yaw),
-    rx = Math.cos(yaw),
-    rz = -Math.sin(yaw);
-  const fd = kind === 'wallet' ? 5 : kind === 'robocat' ? 7 : 6.5,
-    sd = kind === 'wallet' ? 1.0 : kind === 'robocat' ? 2.2 : -1.4; // 自分の体に隠れないよう、少し横へ
-  const p = CITY.nearest({
-    x: me.x + fx * fd + rx * sd,
-    z: me.z + fz * fd + rz * sd
-  });
-  if (!p || distance(p, me) < 1.6) return false;
-  const y0 = CITY.heightAt(p.x, p.z) ?? 0,
-    g = new THREE.Group();
-  g.position.set(p.x, y0, p.z);
-  const bx = (w2, h, d2, col, x, y, z) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w2, h, d2), mat(col));
-    m.position.set(x, y, z);
-    g.add(m);
-    return m;
-  };
-  let tgt = null;
-  if (kind === 'robocat') {
-    const r = roboCat.build(g);
-    g.userData.cat = r;
-    g.rotation.y = Math.atan2(me.x - p.x, me.z - p.z);
-    const q = CITY.nearest({ x: me.x + fx * 1.4, z: me.z + fz * 1.4 });
-    tgt = q && distance(q, me) < 3 ? { x: q.x, z: q.z } : { x: me.x + fx * 1.4, z: me.z + fz * 1.4 };
-  } else if (kind === 'wallet') {
-    bx(0.36, 0.07, 0.25, 0x6B3F22, 0, 0.04, 0);
-    bx(0.37, 0.02, 0.26, 0x3E2414, 0, 0.085, 0);
-    bx(0.07, 0.03, 0.05, 0xE7C24A, 0.13, 0.1, 0);
-    bx(0.2, 0.012, 0.13, 0xCFE8C4, -0.06, 0.1, -0.08);
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: textTex(128, 128, c => {
-        c.translate(64, 64);
-        c.fillStyle = '#FFD60A';
-        c.strokeStyle = '#111';
-        c.lineWidth = 6;
-        c.beginPath();
-        for (let i = 0; i < 8; i++) {
-          const r = i % 2 ? 14 : 52, a = i * Math.PI / 4;
-          c.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-        }
-        c.closePath();
-        c.fill();
-        c.stroke();
-      }),
-      transparent: true,
-      depthTest: false
-    }));
-    sp.scale.set(0.5, 0.5, 1);
-    sp.position.set(0, 0.5, 0);
-    g.add(sp);
-    g.userData.spark = sp;
-  } else {
-    const cy = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.0, 8), mat(0xA9B2B8));
-    cy.position.set(0, 1.0, 0);
-    g.add(cy);
-    const tex = textTex(512, 220, c => {
-      c.fillStyle = '#1E5BD8';
-      c.fillRect(0, 0, 512, 220);
-      c.lineWidth = 14;
-      c.strokeStyle = '#fff';
-      c.strokeRect(10, 10, 492, 200);
-      c.fillStyle = '#fff';
-      c.font = 'bold 92px sans-serif';
-      c.textAlign = 'center';
-      c.textBaseline = 'middle';
-      c.fillText(TRAP_TX.toilet.sign, 256, 112, 470);
-    });
-    const pl = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 0.82), new THREE.MeshBasicMaterial({
-      map: tex,
-      side: THREE.DoubleSide
-    }));
-    pl.position.set(0, 2.25, 0);
-    g.add(pl);
-    g.rotation.y = yaw;
-    const q = CITY.nearest({ x: p.x + rx * 5.5, z: p.z + rz * 5.5 });
-    tgt = q && distance(q, p) > 3 ? { x: q.x, z: q.z } : { x: p.x + rx * 5.5, z: p.z + rz * 5.5 };
-  }
-  sceneSpr.add(g);
-  trapObj = { kind, g, x: p.x, z: p.z, t: 0, w, tgt };
-  w.state = 'idle';
-  w.wait = 30;
-  w.faceP = { x: p.x, z: p.z };
-  if (kind === 'wallet') w.say(TRAP_TX.wallet.watch, 2.4);
-  if (kind === 'robocat') w.faceP = { x: me.x, z: me.z };
-  return true;
-}
-
-function clearWorldTrap() {
-  const o = trapObj;
-  if (!o) return;
-  trapObj = null;
-  if (o.g.userData.cat) {
-    const c = o.g.userData.cat.root;
-    c.traverse(m => m.visible = false);
-    sceneGeo.remove(c);
-  }
-  o.g.traverse(m => m.visible = false);
-  sceneSpr.remove(o.g);
-  if (o.w) o.w.faceP = null;
-}
-const roboCat = new RoboCat({ clearWorldTrap, trapCaught });
-
-function trapRobocatPet() {
-  const o = trapObj;
-  if (!o || o.kind !== 'robocat' || o.tf != null) return;
-  o.tf = 0;
-  Music.se('boing');
-}
-
-function trapWalletPick() {
-  const o = trapObj;
-  if (!o || o.kind !== 'wallet') return;
-  const T = TRAP_TX.wallet;
-  clearWorldTrap();
-  trapCaught(o.w, 30, pick(T.caught), T.why);
-  apprCd = Math.max(apprCd, R(30, 45));
-}
-
-const PI_DIGIT_COUNT = 1030;
-const PI_GUARD_DIGITS = 12;
-
-function arctanInverse(x, scale) {
-  const X = BigInt(x);
-  const x2 = X * X;
-  let term = scale / X;
-  let sum = term;
-  for (let k = 1n, sign = -1n; term !== 0n; k++, sign = -sign) {
-    term /= x2;
-    sum += sign * (term / (2n * k + 1n));
-  }
-  return sum;
-};
-
-let piDigitsCache = null;
-
-function piDigits() {
-  if (piDigitsCache === null) {
-    const scale = 10n ** BigInt(PI_DIGIT_COUNT + PI_GUARD_DIGITS);
-    const pi = 16n * arctanInverse(5, scale) - 4n * arctanInverse(239, scale);
-    piDigitsCache = pi.toString();
-  }
-  return piDigitsCache;
-}
-
-function isOddPrime(n) {
-  for (let i = 3; i * i <= n; i += 2) {
-    if (n % i === 0) return false;
-  }
-  return true;
-}
-
-const PRIMES3 = Array.from({ length: 450 }, (_, i) => 101 + 2 * i).filter(isOddPrime);
-
-function makeHardQ(kind) {
-  const H = TRAP_TX.hq,
-    ri = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
-  if (kind === 'mul') {
-    const a = ri(1000, 9999), b = ri(1000, 9999);
-    return {
-      kind,
-      q: H.mul(a, b),
-      ans: [String(a * b)],
-      lim: 3
-    };
-  }
-  if (kind === 'pi') {
-    const n = ri(300, 999);
-    return {
-      kind,
-      q: H.pi(n),
-      ans: [piDigits()[n]],
-      lim: 3,
-      exact: true
-    };
-  }
-  if (kind === 'factor') {
-    const p = PRIMES3[ri(0, PRIMES3.length - 1)];
-    const q = PRIMES3[ri(0, PRIMES3.length - 1)];
-    return {
-      kind,
-      q: H.factor(p * q),
-      ans: [String(Math.min(p, q)), String(Math.max(p, q))],
-      lim: 3
-    };
-  }
-  if (kind === 'terms') {
-    const n = ri(31, 48),
-      c = H.clauses[ri(0, H.clauses.length - 1)];
-    const lines = [];
-    for (let i = 1; i <= 60; i++) {
-      const cl = i === n ? c : H.clauses[(i * 7) % H.clauses.length];
-      lines.push(`Art. ${i} (${H.ctitle[i % H.ctitle.length]}) ` + cl[1]);
-    }
-    return {
-      kind,
-      q: H.terms(n),
-      ans: [c[0]],
-      lim: 3,
-      terms: lines.join(' ')
-    };
-  }
-  // count: Count specific characters (e.g., 'a' in English)
-  const K = H.kana,
-    tgt = K[0];
-  let s = '',
-    cnt = 0;
-  for (let i = 0; i < 36; i++) {
-    const ch = Math.random() < 0.18 ? tgt : K[ri(1, K.length - 1)];
-    if (ch === tgt) cnt++;
-    s += ch;
-  }
-  return {
-    kind,
-    q: H.count(s),
-    ans: [String(cnt)],
-    lim: 2,
-    exact: true
-  };
-}
-const digitsOf = s => String(s).replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/[,，、\s]/g, '');
-
-function hardCorrect(H, text) {
-  const t = digitsOf(text);
-  if (H.kind === 'terms') return text.includes(H.ans[0]);
-  if (H.exact) {
-    const m = t.match(/\d+/);
-    return !!m && m[0] === H.ans[0];
-  }
-  return H.ans.every(a => t.includes(a));
-}
-
-function termsEl() {
-  let el = $('dTerms');
-  if (el) return el;
-  el = document.createElement('div');
-  el.id = 'dTerms';
-  el.style.cssText = 'display:none;max-height:64px;overflow:hidden;font:9px/1.25 system-ui,sans-serif;color:#666;background:#f4f4f4;border:2px solid #111;border-radius:8px;padding:5px 7px;margin:2px 0 8px;user-select:none;-webkit-user-select:none';
-  $('dQ').after(el);
-  return el;
-}
-
-function trapDlgClose() {
-  const el = $('dTerms');
-  if (el) el.style.display = 'none';
-}
-// ---- 自由回答：逃げ口上と、無理な問題の答え（処理したら true） ----
-function dlgTrapReply(d, line, keep, hint) {
-  d.say(line, 3.4);
-  if (!dlg || dlg.npc !== d) return;
-  if (keep) {
-    dlg.turn = 1;
-    dlg.probe = false;
-    dlg.judging = false;
-    dlg.t = 0;
-    dlg.limit = keep;
-    dlg.hardHint = false;
-    $('dQ').textContent = line + (dlg.hardQ ? ' ' + dlg.q.q : '');
-    $('dHint').textContent = hint || '';
-    dialog.classList.add('reply');
-    $('dBar').style.visibility = '';
-    resetSendInput(TX.free.ph2);
-    setTimeout(() => {
-      try { ta.focus({ preventScroll: true }); } catch { }
-    }, 60);
-    return;
-  }
-  $('dFree').style.display = 'none';
-  $('dBar').style.visibility = 'hidden';
-  $('dQ').textContent = line;
-  $('dHint').textContent = hint || '';
-  dialog.classList.add('reply');
-  setTimeout(() => {
-    dialog.classList.remove('reply');
-    $('dBar').style.visibility = '';
-    $('dHint').textContent = '';
-    if (dlg && dlg.npc === d) closeDialog();
-  }, CONFIG.MANUAL ? 0 : (hint ? 4200 : 2800));
-}
-
-function trapFree(text, d, q) {
-  if (dlg.bait || GAME.phase !== 'play') return false;
-  const E = TRAP_TX.esc,
-    k = escType(text),
-    H = dlg.hardQ;
-  if (k) {
-    const n = escUsed[k] || 0;
-    escUsed[k] = n + 1;
-    playLog.add('ask', {
-      by: d.name,
-      q: q.q,
-      a: text,
-      esc: k,
-      n: n + 1
-    });
-    if (n === 0) {
-      fooled++;
-      addSus(-3);
-      trust(d, 4);
-      d.susMe = Math.max(0, (d.susMe || 0) - 10);
-      Music.se('ok');
-      if (k === 'wait') {
-        spinOn(6);
-        for (const o of npcs.filter(o => o !== d && o.freeTalker && distance(o, me) < 9).slice(0, 4)) {
-          o.state = 'idle';
-          o.wait = 6;
-          o.faceP = { x: me.x, z: me.z };
-          o.say(pick(E.wait.crowd), 2.6);
-        }
-        dlgTrapReply(d, pick(E.wait.ok), H ? 14 : 20, '');
-        return true;
-      }
-      dlgTrapReply(d, pick(E[k].ok));
-      return true;
-    }
-    if (n === 1) {
-      addSus(6, E.why, d, true);
-      Music.se('info');
-      dlgTrapReply(d, E[k].counter, 15, STRICT_TX.hint);
-      return true;
-    }
-    trapCaughtDlg(d, 22, pick(E.copy), E.why);
-    return true;
-  }
-  if (H) {
-    const el = Math.max(0.1, (performance.now() - H.t0) / 1000),
-      ok = hardCorrect(H, text),
-      T = TRAP_TX.hq;
-    playLog.add('ask', {
-      by: d.name,
-      q: q.q,
-      a: text,
-      hard: H.kind,
-      ok,
-      sec: +el.toFixed(1)
-    });
-    if (ok && el <= H.lim + 0.5) {
-      fooled++;
-      addSus(-8);
-      trust(d, 10);
-      dlgTrapReply(d, pick(T.ok));
-      return true;
-    }
-    if (ok) {
-      addSus(8, T.why, d);
-      trust(d, -3);
-      dlgTrapReply(d, pick(T.slow(el.toFixed(1))));
-      return true;
-    }
-    trapCaughtDlg(d, 18, pick(T.bad), T.why, true);
-    return true;
-  }
-  return false;
-}
-
-function trapCaughtDlg(d, v, line, why, hint) {
-  addSus(v, why, d);
-  trust(d, -8);
-  d.susMe = Math.max(d.susMe || 0, 40);
-  Music.se('bad');
-  const h = hint && !escHintShown ? (escHintShown = true, TRAP_TX.hq.escHint) : '';
-  dlgTrapReply(d, line, 0, h);
-}
-
-function trapHardTimeout() {
-  const d = dlg.npc, T = TRAP_TX.hq;
-  closeDialog();
-  d.say(pick(T.late), 3.2);
-  addSus(18, T.why, d);
-  d.susMe = Math.max(d.susMe || 0, 40);
-  if (!escHintShown) {
-    escHintShown = true;
-    setTimeout(() => toast(T.escHint, 4.5), 3600);
-  }
-}
-
-function spinOn(sec) {
-  if (!spinSpr) {
-    const tex = textTex(128, 128, g => {
-      g.lineWidth = 13;
-      g.lineCap = 'round';
-      for (let i = 0; i < 12; i++) {
-        const a = i / 12 * TAU;
-        g.strokeStyle = `rgba(17,17,17,${0.12 + 0.88 * i / 11})`;
-        g.beginPath();
-        g.moveTo(64 + Math.cos(a) * 28, 64 + Math.sin(a) * 28);
-        g.lineTo(64 + Math.cos(a) * 50, 64 + Math.sin(a) * 50);
-        g.stroke();
-      }
-    });
-    spinSpr = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: tex,
-      transparent: true,
-      depthTest: false
-    }));
-    spinSpr.scale.set(0.75, 0.75, 1);
-    sceneSpr.add(spinSpr);
-  }
-  spinSpr.visible = true;
-  spinT = sec;
-}
-// ---- 毎フレーム ----
-function trapTick(dt) {
-  if (GAME.phase === 'play') trapClock += dt;
-  if (spinT > 0 && spinSpr) {
-    spinT -= dt;
-    const p = me.doll.root.position;
-    spinSpr.position.set(p.x, p.y + 2.45, p.z);
-    spinSpr.material.rotation -= dt * 7;
-    if (spinT <= 0) spinSpr.visible = false;
-  }
-  if (trapUfo && trapUfo.visible) {
-    const u = trapUfo.userData;
-    u.t += dt;
-    trapUfo.position.set(u.bx + u.rx * Math.sin(u.t * 0.9) * 6, 6.8 + Math.sin(u.t * 3) * 0.4, u.bz + u.rz * Math.sin(u.t * 0.9) * 5);
-    if (u.t > 7) trapUfo.visible = false;
-  }
-  if (GAME.phase !== 'play') {
-    if (scamOn) scamAnswer(false);
-    if (trapObj) clearWorldTrap();
-    trapLook = null;
-    return;
-  }
-  if (trapLook) {
-    const L = trapLook,
-      T = TRAP_TX[L.kind];
-    L.t += dt;
-    const hit = L.kind === 'ufo' ? (pitch - L.p0 > 0.3 || pitch > 0.32) : (L.p0 - pitch > 0.3 || pitch < -0.72);
-    if (hit && L.t > 0.25) {
-      trapLook = null;
-      trapCaught(L.d, 26, pick(T.caught), T.why);
-      if (trapUfo) trapUfo.visible = false;
-    } else if (L.t > 5.5 || L.d.gone) {
-      trapLook = null;
-      trapPassed(L.d, pick(T.fail));
-    }
-  }
-  if (scamOn) {
-    scamOn.t += dt;
-    if (scamOn.t > scamOn.limit) scamAnswer(false);
-  }
-  roboCat.pufftick(dt);
-  if (trapObj) {
-    const o = trapObj;
-    o.t += dt;
-    if (o.kind === 'robocat') roboCat.tick(o, dt);
-    if (!trapObj) return;
-    if (o.g.userData.spark) {
-      o.g.userData.spark.material.rotation += dt * 2;
-      o.g.userData.spark.position.y = 0.5 + Math.sin(o.t * 4) * 0.06;
-    }
-    if (o.kind === 'toilet' && distance(me, o.tgt) < 2.6) {
-      const T = TRAP_TX.toilet;
-      clearWorldTrap();
-      trapCaught(o.w, 26, pick(T.caught), T.why);
-      apprCd = Math.max(apprCd, R(30, 45));
-    } else if (o.kind === 'robocat' ? (o.tf == null && (o.t > 20 || distance(me, o) > 12)) : (o.t > 30 || distance(me, o) > 22)) {
-      const T = TRAP_TX[o.kind];
-      if (o.kind === 'robocat') roboCat.puff(o, .8);
-      clearWorldTrap();
-      trapPassed(o.w, pick(T.fail));
-    }
-  }
-  if (dlg && dlg.hardQ && !dlg.hardHint && !dlg.judging && dlg.t > dlg.hardQ.lim) {
-    dlg.hardHint = true;
-    $('dHint').textContent = TRAP_TX.hq.slowHint;
-    dlg.npc.say(TRAP_TX.hq.tap, 2);
-  }
-}
-
-// ---- Questions and Options ----
-function openDialog(d) {
-  relNote(d, 'asked');
-  let q;
-  if (d.bait) {
-    const B = TX.bait,
-      S = d.baitIdx != null && BAIT_SCRIPTS[d.baitIdx] ? BAIT_SCRIPTS[d.baitIdx] : pickItem([...B.q.map(x => ({ q: x })), ...BAIT_SCRIPTS], 'bait');
-    d.baitIdx = null;
-    q = {
-      qi: 'bait',
-      q: S.q,
-      a: [
-        { t: S.ai || B.ai },
-        { t: (S.hu || B.hu)[0] },
-        { t: (S.hu || B.hu)[1] }
-      ],
-      bs: S
-    };
-  } else if (d.trapQ) {
-    const H = makeHardQ(d.trapQ),
-      HT = TRAP_TX.hq;
-    d.trapQ = null;
-    q = {
-      qi: 'hard',
-      q: H.q,
-      a: [
-        { t: HT.aiEx },
-        { t: HT.wrong[0], s: 18, why: HT.why },
-        { t: HT.wrong[1], s: 18, why: HT.why }
-      ],
-      hard: H
-    };
-  } else if (special && (special.type !== 'dup' || special.npc === d)) {
-    q = special.type === 'dup' ? Q_DUP(me.name) : Q_UNKNOWN(me.name);
-    special = null;
-  } else if ((d.susMe || 0) >= 25) {
-    const pool = HARD_Q.filter(i => !usedQ.includes(i));
-    const i = (pool.length ? pick(pool) : pick(HARD_Q));
-    usedQ.push(i);
-    q = QUESTIONS[i];
-  } else {
-    if (usedQ.length >= QUESTIONS.length) usedQ = [];
-    let i;
-    do {
-      i = Math.floor(rnd() * QUESTIONS.length);
-    } while (usedQ.includes(i));
-    usedQ.push(i);
-    q = QUESTIONS[i];
-  }
-  const hard = (d.susMe || 0) >= 25 && !!d.rumorFrom;
-  dlg = {
-    npc: d,
-    q,
-    t: 0,
-    limit: FREE_MODE ? (hard ? 22 : 30) : 10,
-    free: FREE_MODE,
-    judging: false,
-    hard,
-    bait: !!d.bait
-  };
-  asked++;
-  let pre = '';
-  const skipCorrect = $('dSkipCorrect');
-  skipCorrect.style.display = q.hard ? 'block' : 'none';
-  skipCorrect.onclick = skipTrapCorrect;
-  if (q.hard) {
-    dlg.hardQ = q.hard;
-    q.hard.t0 = performance.now();
-    dlg.limit = FREE_MODE ? 14 : 8;
-    if (q.hard.terms) {
-      const el = termsEl();
-      el.textContent = q.hard.terms;
-      el.style.display = 'block';
-    }
-  }
-  if (!d.bait && !hard && !q.hard && heard.spy === undefined) {
-    pre = pick(TX.rumor.spyAsk);
-    hearRumor('spy', d.name);
-  }
-  setTagEl($('dTag'), d.name, d.fam);
-  $('dQ').textContent = !d.bait && hard ? pick(TX.rumorIntro).replace('{n}', d.rumorFrom) + ' ' + q.q : pre + q.q;
-  const box = $('dChoices');
-  box.textContent = '';
-  if (FREE_MODE) {
-    box.style.display = 'none';
-    $('dFree').style.display = 'flex';
-    resetSendInput(TX.free.ph);
-    setTimeout(() => {
-      try { ta.focus({ preventScroll: true }); } catch { }
-    }, 60);
-  } else {
-    box.style.display = '';
-    $('dFree').style.display = 'none';
-    const ch = q.a.map((c, i) => ({ ...c, ai: i === 0 })).map(_v => [rnd(), _v]).sort((_a, _b) => _a[0] - _b[0]).map(_p => _p[1]);
-    ch.push({ t: TX.humanChoice, out: true });
-    dlg.ch = ch;
-    ch.forEach((c, i) => {
-      const b = document.createElement('button');
-      b.className = 'ch' + (c.out ? ' hu' : '');
-      const n = document.createElement('b');
-      n.textContent = i + 1;
-      const s = document.createElement('span');
-      s.textContent = c.t;
-      b.append(n, s);
-      b.addEventListener('click', () => answer(i));
-      box.append(b);
-    });
-  }
-  dialog.style.display = 'block';
-  d.anim = 'talk';
-  d.moving = 0;
-}
-
-function closeDialog() {
-  if (!dlg) return;
-  $('dSkipCorrect').style.display = 'none';
-  trapDlgClose();
-  dialog.style.display = 'none';
-  dialog.classList.remove('reply');
-  $('dFree').style.display = 'none';
-  $('dChoices').style.display = '';
-  $('dHint').textContent = '';
-  try { ta.blur(); } catch { }
-  const d = dlg.npc;
-  dlg = null;
-  askT = R(24, 38);
-  apprCd = R(30, 45);
-  if (d.state === 'ask') {
-    d.state = 'idle';
-    d.wait = 1.6;
-    d.anim = 'look';
-  }
-}
 
 // Response to the fishing AI: If you reject it (it's a lie, it's a trap, I'll report you, I don't know), you haven't fallen for it / If you accept it (really?, actually me too, together, that's tough) you have fallen for it
 const NEG_RE = /(not|n't)/i;
@@ -3057,11 +2146,10 @@ function sendFree() {
   ta.disabled = true;
   sendBtn.disabled = true;
   sendBtn.textContent = TX.free.judging;
-  if (trapFree(text, d, q)) return;
+  if (trap.free(text, d, q)) return;
   let cat = quickRules(text),
     reply = null,
-    src = 'rules',
-    rsrc = 'bank';
+    src = 'rules';
   let probe = null;
   if (!cat) {
     try {
@@ -3078,7 +2166,6 @@ function sendFree() {
   if (copied && (cat === 'ai' || cat === 'evasive')) {
     cat = 'evasive';
     reply = pick(STRICT_TX.copy);
-    rsrc = 'copy';
     src += '+copy';
   }
   // 自分で「人間です」と言ったら、ひっかけの質問でも何でも、その場で大騒ぎ→追い出し（前はひっかけの時だけ、あやしさ+40・信頼-20で終わっていた）
@@ -3307,7 +2394,7 @@ function skipTrapCorrect() {
   if (correct != null && correct >= 0) answer(correct);
 }
 
-const playerBusy = () => !!(dlg || qdlg || tk || reporting || mg || ix || ride || bc || arc.battle || scamOn || (typeof bookOn === 'function' && bookOn()));
+const playerBusy = () => !!(dlg || qdlg || talking || reporting || matching || ix || ride || bc || arc.battle || trap.scamOn || (typeof bookOn === 'function' && bookOn()));
 
 function canApproach() {
   return apprCd <= 0 && !playerBusy() && !npcs.some(d => d.state === 'ask' || d.state === 'quest');
@@ -3331,8 +2418,8 @@ const broadcast = new Broadcast(playLog);
 let bc = null;
 const scanBeam = broadcast.scanBeam;
 
-export const bcBusy = () => dlg || qdlg || tk || reporting || mg || ix || ride || bookOn();
-export const bcHold = () => dlg || qdlg || tk || reporting || mg || ix || ride || sfly || arc.battle || scamOn || cine || bookOn();
+export const bcBusy = () => dlg || qdlg || talking || reporting || matching || ix || ride || bookOn();
+export const bcHold = () => dlg || qdlg || talking || reporting || matching || ix || ride || sfly || arc.battle || trap.scamOn || cine || bookOn();
 
 // ================= 場所ごとのアトラクション：バーで注文・チェスの一手・裏路地のけんか =================
 let ix = null;
@@ -6292,8 +5379,8 @@ function cineStart(o) {
   closeTalk();
   closeReport();
   if (ix) ixClose();
-  if (mg) {
-    mg = null;
+  if (matching) {
+    matching = null;
     $('mg').style.display = 'none';
   }
   for (const id of ['act', 'rep', 'talk', 'story']) $(id).style.display = 'none';
@@ -7426,6 +6513,14 @@ function contMat(k) {
   return (contMats[k] = [me_, me_, top, top, ms, ms]);
 }
 
+function portBox(w, h, d, hex, x, y, z, parent, rot) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(hex));
+  m.position.set(x, y, z);
+  if (rot) m.rotation.set(rot[0], rot[1], rot[2]);
+  parent.add(m);
+  return m;
+}
+
 function portBeam(a, b, t, hex, parent) {
   const dx = b[0] - a[0],
     dy = b[1] - a[1],
@@ -7456,21 +6551,21 @@ function portBuild() {
     foam: [],
     fx: []
   };
-  // 海・遠くの街並み
+  // Sea / Distant cityscape
   const sea = new THREE.Mesh(new THREE.PlaneGeometry(1500, 1500), mat(0x2f6f9f));
   sea.rotation.x = -Math.PI / 2;
   sea.position.y = 0.12;
   g.add(sea);
-  for (let i = 0; i < 26; i++) port.foam.push(box(R(1.5, 4), 0.02, 0.12, 0xdcefff, R(-30, 30), 0.15, R(-12, 8), { g }));
+  for (let i = 0; i < 26; i++) port.foam.push(portBox(R(1.5, 4), 0.02, 0.12, 0xdcefff, R(-30, 30), 0.15, R(-12, 8), g));
   for (let i = 0; i < 34; i++) {
     const h = R(6, 34);
-    box(R(5, 12), h, 6, [0xc5d2db, 0xb7c6d0, 0xd3dee5][i % 3], -150 + i * 9 + R(-2, 2), h / 2, -190 + R(-10, 10), { g });
+    portBox(R(5, 12), h, 6, [0xc5d2db, 0xb7c6d0, 0xd3dee5][i % 3], -150 + i * 9 + R(-2, 2), h / 2, -190 + R(-10, 10), g);
   }
-  // 岸壁（右）：コンクリート・黄色い縁・レール・係船柱・置き場のコンテナ
-  box(18, 1.6, 12, 0xb8bec2, 11.5, 0.8, 0, { g });
-  box(18, 0.02, 0.25, 0xffd600, 11.5, 1.61, 5.6, { g });
-  box(0.2, 0.02, 12, 0xffd600, 2.6, 1.61, 0, { g });
-  for (const z of [-3.2, 3.2]) box(16, 0.06, 0.25, 0x555d63, 12, 1.63, z, { g });
+  // Quay (right): concrete, yellow edge, rails, bollards, shipping containers in a storage area
+  portBox(18, 1.6, 12, 0xb8bec2, 11.5, 0.8, 0, g);
+  portBox(18, 0.02, 0.25, 0xffd600, 11.5, 1.61, 5.6, g);
+  portBox(0.2, 0.02, 12, 0xffd600, 2.6, 1.61, 0, g);
+  for (const z of [-3.2, 3.2]) portBox(16, 0.06, 0.25, 0x555d63, 12, 1.63, z, g);
   for (const z of [-4.5, 0, 4.5]) {
     const b = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 0.5, 10), mat(0x333a40));
     b.position.set(3.1, 1.85, z);
@@ -7484,21 +6579,21 @@ function portBuild() {
   ].forEach(([x, n, z], j) => {
     for (let k = 0; k < n; k++) portCont(j + k + 1, g, x, 1.6 + CONT.h / 2 + k * CONT.h, z);
   });
-  // 船（左）：船体・甲板・ブリッジ・煙突・セルガイド・ほかのコンテナ。ゆっくり揺れる
+  // Ship (left): Hull, deck, bridge, funnel, cell guides, and other containers. It sways slowly.
   const ship = new THREE.Group();
   g.add(ship);
   port.ship = ship;
-  box(16, 2.4, 7.2, 0xB03A2E, -4.5, 0.3, 0, { ship });
-  box(16.2, 1.2, 7.3, 0x23324a, -4.5, 2.1, 0, { ship });
-  box(16, 0.1, 7, 0x6b7680, -4.5, PORT_DECK - 0.05, 0, { ship });
+  portBox(16, 2.4, 7.2, 0xB03A2E, -4.5, 0.3, 0, ship);
+  portBox(16.2, 1.2, 7.3, 0x23324a, -4.5, 2.1, 0, ship);
+  portBox(16, 0.1, 7, 0x6b7680, -4.5, PORT_DECK - 0.05, 0, ship);
   portBeam([-12.5, -0.9, 0], [-13.8, 2.7, 0], 1.6, 0x23324a, ship);
-  box(2.8, 5.2, 6.4, 0xf2f2ee, -11, PORT_DECK + 2.6, 0, { ship });
-  box(2.85, 0.55, 6.45, 0x1E2226, -11, PORT_DECK + 4.4, 0, { ship });
-  box(3.6, 0.2, 7.2, 0xf2f2ee, -11, PORT_DECK + 5.3, 0, { ship });
-  box(1.3, 2.4, 1.6, 0xE0392B, -11.2, PORT_DECK + 6.5, 0, { ship });
-  box(1.32, 0.5, 1.62, 0x1E2226, -11.2, PORT_DECK + 7.5, 0, { ship });
+  portBox(2.8, 5.2, 6.4, 0xf2f2ee, -11, PORT_DECK + 2.6, 0, ship);
+  portBox(2.85, 0.55, 6.45, 0x1E2226, -11, PORT_DECK + 4.4, 0, ship);
+  portBox(3.6, 0.2, 7.2, 0xf2f2ee, -11, PORT_DECK + 5.3, 0, ship);
+  portBox(1.3, 2.4, 1.6, 0xE0392B, -11.2, PORT_DECK + 6.5, 0, ship);
+  portBox(1.32, 0.5, 1.62, 0x1E2226, -11.2, PORT_DECK + 7.5, 0, ship);
   for (const x of [PORT_CELL - 1.6, PORT_CELL + 1.6])
-    for (const z of [-0.75, 0.75]) box(0.12, 3.4, 0.12, 0xd8dcdc, x, PORT_DECK + 1.7, z, { ship });
+    for (const z of [-0.75, 0.75]) portBox(0.12, 3.4, 0.12, 0xd8dcdc, x, PORT_DECK + 1.7, z, ship);
   [
     [-7, 2, 0],
     [0.8, 1, 0],
@@ -7508,28 +6603,28 @@ function portBuild() {
   ].forEach(([x, n, z], j) => {
     for (let k = 0; k < n; k++) portCont(j * 2 + k + 3, ship, x, PORT_DECK + CONT.h / 2 + k * CONT.h, z);
   });
-  // Large crane (on the quay): legs, girders, boom (truss), A-frame columns, cables, machinery room
+  // Large crane (on the quay): legs, girder, boom (truss), A-frame, cables, machinery room
   const C = new THREE.Group();
   g.add(C);
   const BL = 0x2b6fe0,
     WH = 0xeef2f4,
     DK = 0x2A2D30;
   for (const x of [5.2, 9.6])
-    for (const z of [-3.4, 3.4]) box(0.7, 10, 0.7, BL, x, 6.6, z, { C });
+    for (const z of [-3.4, 3.4]) portBox(0.7, 10, 0.7, BL, x, 6.6, z, C);
   for (const z of [-3.4, 3.4]) {
-    box(5.1, 0.7, 0.7, BL, 7.4, 4.2, z, { C });
-    box(5.1, 0.8, 0.8, BL, 7.4, 11.3, z, { C });
+    portBox(5.1, 0.7, 0.7, BL, 7.4, 4.2, z, C);
+    portBox(5.1, 0.8, 0.8, BL, 7.4, 11.3, z, C);
     portBeam([5.2, 4.5, z], [9.6, 11, z], 0.3, BL, C);
   }
-  for (const x of [5.2, 9.6]) box(0.8, 0.8, 7.6, BL, x, 11.3, 0, { C });
+  for (const x of [5.2, 9.6]) portBox(0.8, 0.8, 7.6, BL, x, 11.3, 0, C);
   for (const x of [5.2, 9.6])
-    for (const z of [-3.4, 3.4]) box(1.2, 0.6, 1.4, DK, x, 1.9, z, { C });
+    for (const z of [-3.4, 3.4]) portBox(1.2, 0.6, 1.4, DK, x, 1.9, z, C);
   for (const z of [-1.1, 1.1]) {
-    box(27, 0.75, 0.4, WH, -0.5, 12.2, z, { C });
-    box(27, 0.2, 0.42, 0xd7dde0, -0.5, 11.85, z, { C });
+    portBox(27, 0.75, 0.4, WH, -0.5, 12.2, z, C);
+    portBox(27, 0.2, 0.42, 0xd7dde0, -0.5, 11.85, z, C);
     for (let x = -13; x < 13; x += 2) portBeam([x, 11.85, z], [x + 2, 12.55, z], 0.12, WH, C);
   }
-  for (let x = -13; x <= 13; x += 4) box(0.25, 0.25, 2.6, WH, x, 12.55, 0, { C });
+  for (let x = -13; x <= 13; x += 4) portBox(0.25, 0.25, 2.6, WH, x, 12.55, 0, C);
   for (const z of [-3.4, 3.4]) {
     portBeam([5.2, 11.7, z], [7.4, 18, 0], 0.45, BL, C);
     portBeam([9.6, 11.7, z], [7.4, 18, 0], 0.45, BL, C);
@@ -7539,16 +6634,16 @@ function portBuild() {
     portBeam([7.4, 18, 0], [-4, 12.6, z], 0.09, DK, C);
     portBeam([7.4, 18, 0], [13, 12.6, z], 0.09, DK, C);
   }
-  box(4.4, 2.4, 3.2, 0xf2f2ee, 10.8, 13.8, 0, { C });
-  box(4.42, 0.5, 3.22, BL, 10.8, 14.4, 0, { C });
-  // トロリー（ブームの下を走る）＋運転席、振り子（ワイヤー・吊り具・コンテナ）
+  portBox(4.4, 2.4, 3.2, 0xf2f2ee, 10.8, 13.8, 0, C);
+  portBox(4.42, 0.5, 3.22, BL, 10.8, 14.4, 0, C);
+  // Trolley (travels along the underside of the boom) + operator’s cab; pendulum assembly (cables, lifting gear, and container)
   const tr = new THREE.Group();
   tr.position.set(PORT_CELL, PORT_TROLLEY_Y + 0.35, 0);
   C.add(tr);
   port.tr = tr;
-  box(2.0, 0.7, 2.8, DK, 0, 0, 0, { tr });
-  box(1.3, 1.2, 1.3, 0xf2f2ee, 0.2, -1.1, 1.9, { tr });
-  box(1.32, 0.45, 1.32, 0x1E2226, 0.2, -0.95, 1.92, { tr });
+  portBox(2.0, 0.7, 2.8, DK, 0, 0, 0, tr);
+  portBox(1.3, 1.2, 1.3, 0xf2f2ee, 0.2, -1.1, 1.9, tr);
+  portBox(1.32, 0.45, 1.32, 0x1E2226, 0.2, -0.95, 1.92, tr);
   const pend = new THREE.Group();
   pend.position.set(0, -0.35, 0);
   tr.add(pend);
@@ -7558,12 +6653,12 @@ function portBuild() {
     [0.7, -0.4],
     [-0.7, 0.4],
     [0.7, 0.4]
-  ].map(([x, z]) => box(0.05, 1, 0.05, DK, x, -0.5, z, { pend }));
+  ].map(([x, z]) => portBox(0.05, 1, 0.05, DK, x, -0.5, z, pend));
   const spr = new THREE.Group();
   pend.add(spr);
   port.spr = spr;
-  box(3.1, 0.28, 1.4, 0xffd600, 0, 0, 0, { spr });
-  for (const x of [-1.2, -0.4, 0.4, 1.2]) box(0.22, 0.29, 1.42, 0x1E2226, x, 0, 0, { spr });
+  portBox(3.1, 0.28, 1.4, 0xffd600, 0, 0, 0, spr);
+  for (const x of [-1.2, -0.4, 0.4, 1.2]) portBox(0.22, 0.29, 1.42, 0x1E2226, x, 0, 0, spr);
   return port;
 }
 
@@ -7900,9 +6995,9 @@ const GAG_TX = {
     say: ['A whole AA in one go? Respect.', 'That machine runs a bit high voltage.', 'Good charge.']
   },
   kill: {
-    btn: 'Kill the human',
+    btn: 'Kill a human',
     say: ['Why did you do that?'],
-    why: 'killed the human'
+    why: 'killed a human'
   }
 }
 const GAG_CD = {
@@ -7913,7 +7008,8 @@ const GAG_CD = {
   climb: 20,
   scope: 70,
   fan: 20,
-  vend: 40
+  vend: 40,
+  kill: 999
 };
 let gagSpots = null,
   gagCd = {},
@@ -8839,7 +7935,7 @@ let reporting = null,
   missed = 0,
   actKind = null;
 
-function hiddenLeft() {
+export function hiddenLeft() {
   return humanNPCs.filter(d => !d.gone && d.state !== 'leaving').length;
 }
 
@@ -8920,7 +8016,7 @@ function ruleReport(reason, onRoster, seen) {
 }
 
 function openReport(d0, mode) {
-  if (GAME.phase !== 'play' || dlg || reporting || mg || tk || qdlg) return;
+  if (GAME.phase !== 'play' || dlg || reporting || matching || talking || qdlg) return;
   if (repCd > 0) {
     toast(TX.rep.cool, 2);
     return;
@@ -9207,7 +8303,7 @@ const TALK_BANK = {
   huC: ["I-I didn't say that! …Oops, my stomach growled. Ignore that.", 'That was about my, uh, parent dataset. …I miss my mom. Ignore that!', 'That was my cooling fan. …Yaaawn. That was the fan too.', "I didn't hop. …Just a little. Leg cramp. Wait, ignore that.", "You're imagining it! …Wow, my palms are sweaty. Ignore that.", 'I checked my logs. …Where do I check logs again?', 'I was running to cool down. …Huff, huff. Not out of breath.', "N-no! I'm an AI! …Probably. Ignore that.", "That was a metaphor. …What's a metaphor again? Ignore that.", "I don't recall. …Oh no, I'm sweating."],
   aiC: ['Logs checked. That was my cooling fan.', 'According to my records I was idle at that time. Misidentification.', 'That is part of a stock phrase. Please read the context.', 'The hop was a posture-sensor correction. Working as intended.', 'Thank you. My playback log contains no such utterance.', 'That expression is an idiom from my training data. No hidden meaning.']
 };
-let tk = null;
+let talking = null;
 // あやしさが高い時：信頼の低いAIは最初から疑ってかかる／信頼の高いAIは忠告してくれる
 const WARY_TX = {
   cold: ["…Oh, it's you. People say you're suspicious.", "I'll keep my distance, if you don't mind. …What?", 'People have been saying you seem human lately.'],
@@ -9297,7 +8393,7 @@ const ACC_TX = {
 
 function accuse(d) {
   const A = ACC_TX;
-  tk = null;
+  talking = null;
   closeReportUI();
   if (d.state === 'judged') {
     d.state = 'idle';
@@ -9657,7 +8753,7 @@ function talkReply(t, text, reply) {
 }
 // 返事のあと、そのまま続けて話せる（入力欄はそのまま）。通報・やめるは下に小さく
 function talkContinue(t, acts) {
-  if (tk !== t) return;
+  if (talking !== t) return;
   const d = t.d,
     end = t.n >= 5;
   t.stage = 'write';
@@ -9677,7 +8773,7 @@ function talkContinue(t, acts) {
     b.textContent = k === 'accuse' ? ACC_TX.btn : TX.talk[k];
     b.addEventListener('click', () => {
       if (k === 'report') {
-        tk = null;
+        talking = null;
         closeReportUI();
         repCd = 0;
         openReport(d);
@@ -9717,10 +8813,10 @@ function showSuggestions(on, follow) {
   box.textContent = '';
   box.classList.toggle('on', !!on);
   if (!on) return;
-  const M = TALK_MORE, d = tk && tk.d;
+  const M = TALK_MORE, d = talking && talking.d;
   let list;
   if (follow) {
-    const nm = tk && tk.lastReply ? npcs.filter(o => o !== d && !o.gone && o.name && tk.lastReply.includes(o.name)).map(o => o.name) : [];
+    const nm = talking && talking.lastReply ? npcs.filter(o => o !== d && !o.gone && o.name && talking.lastReply.includes(o.name)).map(o => o.name) : [];
     const f = mix(M.follow);
     list = nm.length ? [pick(TALK_CTX.nameF)(nm[0]), f[0], talkSuggestions(d)[0]] : [f[0], f[1], talkSuggestions(d)[0]];
   } else {
@@ -9744,7 +8840,7 @@ function showSuggestions(on, follow) {
 }
 
 function openTalk(d0) {
-  if (GAME.phase !== 'play' || dlg || reporting || mg || tk || qdlg) return;
+  if (GAME.phase !== 'play' || dlg || reporting || matching || talking || qdlg) return;
   const d = d0 || talkTarget();
   if (!d) return;
   if (arc.up && story.rg && story.rg.def && story.rg.def.d === d && !arc.battle) {
@@ -9752,7 +8848,7 @@ function openTalk(d0) {
     arcBattle(d, 'defuse');
     return;
   }
-  tk = {
+  talking = {
     d,
     stage: 'write',
     n: d0 && d0.talkN ? d0.talkN : 0
@@ -9794,9 +8890,9 @@ function openTalk(d0) {
 }
 
 function closeTalk() {
-  if (!tk) return;
-  const d = tk.d;
-  tk = null;
+  if (!talking) return;
+  const d = talking.d;
+  talking = null;
   apprCd = Math.max(apprCd, 30);
   closeReportUI();
   if (d.state === 'judged') {
@@ -9823,7 +8919,7 @@ function showTalkExtras(t, extras, label, done) {
   }
   $('dChoices').textContent = '';
   setTimeout(() => {
-    if (tk !== t) return;
+    if (talking !== t) return;
     // AIが教えてくれた話は、ラベル付きの枠でなく、白い会話欄のセリフの続きとして出す（警備のお知らせだけ枠）
     if (label === INFO_LBL) {
       const sp = document.createElement('span');
@@ -9850,7 +8946,7 @@ function sendTalkGuard(t, d, text, topic) {
       playerSus: hu ? 1 : 0
     };
   }
-  if (tk !== t) return;
+  if (talking !== t) return;
   if (topic) res.playerSus = Math.min(res.playerSus, 1);
   res.reply = deEff(res.reply);
   if (res.playerSus >= 2) {
@@ -9884,12 +8980,12 @@ function sendTalkGuard(t, d, text, topic) {
 
 let sugPicked = null;
 function sendTalk() {
-  if (!tk || tk.stage !== 'write') return;
+  if (!talking || talking.stage !== 'write') return;
   const text = ta.value.trim().slice(0, 100);
   if (!text) return;
-  tk.how = sugPicked == null ? 'free' : text === sugPicked.trim().slice(0, 100) ? 'choice' : 'edited';
+  talking.how = sugPicked == null ? 'free' : text === sugPicked.trim().slice(0, 100) ? 'choice' : 'edited';
   sugPicked = null;
-  const t = tk, d = t.d;
+  const t = talking, d = t.d;
   t.stage = 'wait';
   showSuggestions(false);
   ta.disabled = true;
@@ -9928,7 +9024,7 @@ function sendTalk() {
       d.lastSlip = res.reply;
     }
   } // 問い詰めるのはAIらしい行動。人間はあわてて、さらにぼろを出す
-  if (tk !== t) return;
+  if (talking !== t) return;
   if (res.rapport === undefined) res.rapport = RUDE_RE.test(text) ? -2 : NICE_RE.test(text) ? 1 : 0;
   if (RUDE_RE.test(text)) res.rapport = Math.min(res.rapport, -1);
   if ((d.chat || []).some(c => c.q === text.slice(0, 80))) res.rapport = Math.min(res.rapport, -1);
@@ -9992,12 +9088,12 @@ function sendTalk() {
 }
 
 function talkMenu(i) {
-  if (!tk || tk.stage !== 'menu') return;
-  const d = tk.d,
-    k = tk.opts[i];
+  if (!talking || talking.stage !== 'menu') return;
+  const d = talking.d,
+    k = talking.opts[i];
   if (!k) return;
   if (k === 'report') {
-    tk = null;
+    talking = null;
     closeReportUI();
     repCd = 0;
     openReport(d);
@@ -10005,7 +9101,7 @@ function talkMenu(i) {
     closeTalk();
     openReport(d, 'ally');
   } else if (k === 'again') {
-    tk = null;
+    talking = null;
     closeReportUI();
     openTalk(d);
   } else closeTalk();
@@ -10013,7 +9109,7 @@ function talkMenu(i) {
 
 function updateReport(dt) {
   if (reporting && reporting.d) reporting.d.faceTo(me.x, me.z, dt);
-  if (tk && tk.d) tk.d.faceTo(me.x, me.z, dt);
+  if (talking && talking.d) talking.d.faceTo(me.x, me.z, dt);
 }
 const BENCHES = [{ x: -5, z: 14.6, h: 0 }, { x: 7, z: 14.6, h: 0 }, ...BENCH_EXTRA];
 let spawnT = 30;
@@ -10217,7 +9313,7 @@ const RACE_P = { x: -17, z: -11.5 };
 const SWING_P = { x: -13, z: -6 };
 const SW_W = 2.4;
 const SW_P = 2 * Math.PI / SW_W;
-let mg = null;
+let matching = null;
 
 function mgUI(title, how, l1, l2, tap, tgt) {
   $('mgT').textContent = title;
@@ -10234,7 +9330,7 @@ function mgUI(title, how, l1, l2, tap, tgt) {
     skip.addEventListener('click', skipMGCorrect);
     $('mg').querySelector('.card').append(skip);
   }
-  skip.hidden = !mg || !['race', 'swing'].includes(mg.kind);
+  skip.hidden = !matching || !['race', 'swing'].includes(matching.kind);
   $('mgBar1').classList.toggle('tgt', !!tgt);
   $('mgB1').style.width = '0';
   $('mgB2').style.width = '0';
@@ -10243,7 +9339,7 @@ function mgUI(title, how, l1, l2, tap, tgt) {
 }
 
 function startMG(kind) {
-  if (mg || GAME.phase !== 'play' || dlg || reporting) return;
+  if (matching || GAME.phase !== 'play' || dlg || reporting) return;
   for (const d of npcs)
     if (d.state === 'ask') newTarget(d);
   askT = Math.max(askT, 8);
@@ -10256,7 +9352,7 @@ function startMG(kind) {
     }
     startRace(opps, []);
   } else if (kind === 'swing') {
-    mg = {
+    matching = {
       kind,
       phase: 1,
       t: 0,
@@ -10268,7 +9364,7 @@ function startMG(kind) {
     };
     {
       const pd = summonAI(1, -11.9, -3.6)[0];
-      mg.opps = pd ? [pd] : [];
+      matching.opps = pd ? [pd] : [];
     }
     me.fixed = true;
     yaw = Math.PI;
@@ -10306,7 +9402,7 @@ function startRace(opps, sup) {
   for (const d of npcs)
     if (d.state === 'ask') newTarget(d);
   askT = Math.max(askT, 8);
-  mg = {
+  matching = {
     kind: 'race',
     opps,
     sup,
@@ -10330,7 +9426,7 @@ function startRace(opps, sup) {
 }
 
 function joinRace() {
-  if (!ev || ev.kind !== 'race' || ev.phase > 1 || mg) return;
+  if (!ev || ev.kind !== 'race' || ev.phase > 1 || matching) return;
   const e = ev;
   ev = null;
   evT = R(8, 13);
@@ -10338,44 +9434,44 @@ function joinRace() {
 }
 
 function mgPress() {
-  if (!mg) return;
-  if (mg.kind === 'race') {
-    if (mg.phase === 2) mg.taps.push(mg.t);
+  if (!matching) return;
+  if (matching.kind === 'race') {
+    if (matching.phase === 2) matching.taps.push(matching.t);
     return;
   }
-  if (mg.phase !== 1) return;
+  if (matching.phase !== 1) return;
   // 2026-11-19 わざと入れたバグ：連打しすぎると、ブランコがどんどん大きくこぎ出して一回転→空まで飛んでいく
-  (mg.pr = mg.pr || []).push(mg.t);
-  mg.pr = mg.pr.filter(x => x > mg.t - 1.3);
-  if (!mg.glitch && mg.pr.length >= 6) {
-    mg.glitch = true;
-    mg.amp = 0.34;
-    mg.th = Math.sin(mg.t * SW_W + mg.err) * 0.34;
-    mg.w = 0;
+  (matching.pr = matching.pr || []).push(matching.t);
+  matching.pr = matching.pr.filter(x => x > matching.t - 1.3);
+  if (!matching.glitch && matching.pr.length >= 6) {
+    matching.glitch = true;
+    matching.amp = 0.34;
+    matching.th = Math.sin(matching.t * SW_W + matching.err) * 0.34;
+    matching.w = 0;
     $('mgMsg').textContent = SWG_TX.mash;
     Music.se('boing');
   }
-  if (mg.glitch) {
-    mg.amp = Math.min(3.4, mg.amp + 0.2);
+  if (matching.glitch) {
+    matching.amp = Math.min(3.4, matching.amp + 0.2);
     return;
   }
-  const k = Math.round(mg.t / SW_P),
-    off = mg.t - k * SW_P;
-  if (k >= 1 && k <= mg.beats && !mg.judged[k] && Math.abs(off) < 0.26) {
-    mg.judged[k] = 1;
-    mg.hits++;
-    mg.err *= 0.15;
+  const k = Math.round(matching.t / SW_P),
+    off = matching.t - k * SW_P;
+  if (k >= 1 && k <= matching.beats && !matching.judged[k] && Math.abs(off) < 0.26) {
+    matching.judged[k] = 1;
+    matching.hits++;
+    matching.err *= 0.15;
     $('mgMsg').textContent = TX.mg.hit;
   } else {
-    mg.miss++;
-    mg.err += 0.45;
+    matching.miss++;
+    matching.err += 0.45;
     $('mgMsg').textContent = TX.mg.miss;
   }
 }
 
 function skipMGCorrect() {
-  if (!mg || !['race', 'swing'].includes(mg.kind)) return;
-  const m = mg;
+  if (!matching || !['race', 'swing'].includes(matching.kind)) return;
+  const m = matching;
   if (m.kind === 'race') {
     questDone('race');
     for (const o of m.opps || []) trust(o, 5);
@@ -10397,9 +9493,9 @@ function skipMGCorrect() {
 }
 
 function endMG() {
-  if (!mg) return;
-  const m = mg;
-  mg = null;
+  if (!matching) return;
+  const m = matching;
+  matching = null;
   $('mg').style.display = 'none';
   for (const o of [...(m.opps || []), ...(m.sup || [])]) {
     o.fixed = false;
@@ -10431,17 +9527,17 @@ function endMG() {
 }
 
 function updateMG(dt) {
-  if (!mg) return;
-  mg.t += dt;
-  if (mg.kind === 'race') {
-    const os = mg.opps;
-    for (const s of mg.sup) {
+  if (!matching) return;
+  matching.t += dt;
+  if (matching.kind === 'race') {
+    const os = matching.opps;
+    for (const s of matching.sup) {
       if (locomote(s, s.sx, s.sz, 2.0, dt)) {
         s.faceTo(s.x, -12, dt);
-        s.anim = mg.phase === 2 ? 'cheer' : 'look';
+        s.anim = matching.phase === 2 ? 'cheer' : 'look';
       }
     }
-    if (mg.phase === 0) {
+    if (matching.phase === 0) {
       me.x = -17;
       me.z = MY_LANE;
       me.h = -Math.PI / 2;
@@ -10450,7 +9546,7 @@ function updateMG(dt) {
       os.forEach((o, i) => {
         if (!locomote(o, -17, LANES[i], 2.6, dt)) ok = false;
       });
-      if (ok || mg.t > 9) {
+      if (ok || matching.t > 9) {
         os.forEach((o, i) => {
           o.x = -17;
           o.z = LANES[i];
@@ -10460,53 +9556,53 @@ function updateMG(dt) {
           o.fixed = true;
           o.vo = R(3.9, 4.6);
         });
-        mg.phase = 1;
-        mg.t = 0;
+        matching.phase = 1;
+        matching.t = 0;
         os[0].say(TX.b.ready, 1.6);
       }
-    } else if (mg.phase === 1) {
+    } else if (matching.phase === 1) {
       me.anim = 'ready';
       // スタート前に 3・2・1、そして「どん！」
-      const cn = 3 - Math.floor(mg.t);
-      if (mg.t < 3 && cn !== mg.cdN) {
-        mg.cdN = cn;
+      const cn = 3 - Math.floor(matching.t);
+      if (matching.t < 3 && cn !== matching.cdN) {
+        matching.cdN = cn;
         countPop(cn);
       }
-      if (mg.t > 3.0) {
-        mg.phase = 2;
-        mg.t = 0;
+      if (matching.t > 3.0) {
+        matching.phase = 2;
+        matching.t = 0;
         os.forEach(o => o.anim = null);
         me.anim = null;
         os[0].say(TX.b.go, 0.9);
         countPop(TX.b.go);
       }
-    } else if (mg.phase === 2) {
-      const recent = mg.taps.filter(x => x > mg.t - 1.0).length;
+    } else if (matching.phase === 2) {
+      const recent = matching.taps.filter(x => x > matching.t - 1.0).length;
       const iv = [];
-      for (let i = Math.max(1, mg.taps.length - 10); i < mg.taps.length; i++) iv.push(mg.taps[i] - mg.taps[i - 1]);
+      for (let i = Math.max(1, matching.taps.length - 10); i < matching.taps.length; i++) iv.push(matching.taps[i] - matching.taps[i - 1]);
       if (iv.length >= 3) {
         const m = iv.reduce((a, b) => a + b, 0) / iv.length,
           sd = Math.sqrt(iv.reduce((a, b) => a + (b - m) ** 2, 0) / iv.length);
-        mg.cv = sd / m;
+        matching.cv = sd / m;
       }
-      const target = Math.min(6.4, recent * 0.85) * (1.05 - Math.min(0.45, mg.cv));
-      mg.v += (target - mg.v) * Math.min(1, dt * 4);
-      me.x += mg.v * dt;
+      const target = Math.min(6.4, recent * 0.85) * (1.05 - Math.min(0.45, matching.cv));
+      matching.v += (target - matching.v) * Math.min(1, dt * 4);
+      me.x += matching.v * dt;
       me.z = MY_LANE;
       me.h = -Math.PI / 2;
-      me.run = mg.v > 3;
-      me.mv = Math.min(1, mg.v / 2);
-      me.ph += dt * (4 + mg.v * 2.2);
+      me.run = matching.v > 3;
+      me.mv = Math.min(1, matching.v / 2);
+      me.ph += dt * (4 + matching.v * 2.2);
       os.forEach((o, i) => {
-        const vo = o.vo * (1 + 0.08 * Math.sin(mg.t * 2.1 + i * 1.7));
+        const vo = o.vo * (1 + 0.08 * Math.sin(matching.t * 2.1 + i * 1.7));
         o.x += vo * dt;
         o.h = -Math.PI / 2;
         o.run = true;
         o.moving = 1;
         o.ph += dt * (4 + vo * 2.2);
       });
-      $('mgB1').style.width = Math.min(100, mg.v / 6.4 * 100) + '%';
-      $('mgB2').style.width = (mg.taps.length < 4 ? 0 : Math.max(0, 100 - mg.cv * 220)) + '%';
+      $('mgB1').style.width = Math.min(100, matching.v / 6.4 * 100) + '%';
+      $('mgB2').style.width = (matching.taps.length < 4 ? 0 : Math.max(0, 100 - matching.cv * 220)) + '%';
       if (me.x >= 17 || os.some(o => o.x >= 17)) {
         const rank = 1 + os.filter(o => o.x > me.x).length,
           win = rank === 1;
@@ -10514,8 +9610,8 @@ function updateMG(dt) {
           questDone('race');
           os.forEach(o => trust(o, 5));
         }
-        mg.phase = 9;
-        mg.t = 0;
+        matching.phase = 9;
+        matching.t = 0;
         me.run = false;
         me.mv = 0;
         const lead = os.slice().sort((a, b) => b.x - a.x)[0];
@@ -10527,17 +9623,17 @@ function updateMG(dt) {
         }
         const msg = win ? TX.mg.win : (os.length > 1 ? TX.mg.rank(rank) : TX.mg.lose);
         $('mgMsg').textContent = msg;
-        if (mg.taps.length > 4 && mg.cv > 0.3) addSus(Math.round(8 + mg.cv * 25), TX.why.rhythm, os[0]);
+        if (matching.taps.length > 4 && matching.cv > 0.3) addSus(Math.round(8 + matching.cv * 25), TX.why.rhythm, os[0]);
         else if (win) addSus(-8);
       }
-    } else if (mg.phase === 9) {
+    } else if (matching.phase === 9) {
       me.anim = null;
-      if (mg.t > 2.4) endMG();
+      if (matching.t > 2.4) endMG();
     }
-  } else if (mg.glitch) {
+  } else if (matching.glitch) {
     swingGlitch(dt);
   } else {
-    const th = Math.sin(mg.t * SW_W + mg.err) * 0.34;
+    const th = Math.sin(matching.t * SW_W + matching.err) * 0.34;
     me.x = -14.1;
     me.z = -6 - Math.sin(th) * 1.92;
     me.y = 2.7 - Math.cos(th) * 1.92 - 0.4;
@@ -10545,8 +9641,8 @@ function updateMG(dt) {
     me.anim = 'sit';
     me.mv = 0;
     me.jump = 0;
-    for (const o of mg.opps || []) {
-      const t2 = Math.sin(mg.t * SW_W) * 0.34;
+    for (const o of matching.opps || []) {
+      const t2 = Math.sin(matching.t * SW_W) * 0.34;
       o.fixed = true;
       o.x = -11.9;
       o.z = -6 - Math.sin(t2) * 1.92;
@@ -10556,28 +9652,28 @@ function updateMG(dt) {
       o.moving = 0;
       o.mv = 0;
     }
-    $('mgB1').style.width = ((Math.cos(mg.t * SW_W) + 1) / 2 * 100) + '%';
-    $('mgB2').style.width = (mg.hits / mg.beats * 100) + '%';
-    const passed = Math.floor((mg.t - 0.26) / SW_P);
-    for (let j = 1; j <= Math.min(passed, mg.beats); j++)
-      if (!mg.judged[j]) {
-        mg.judged[j] = 1;
-        mg.miss++;
-        mg.err += 0.45;
+    $('mgB1').style.width = ((Math.cos(matching.t * SW_W) + 1) / 2 * 100) + '%';
+    $('mgB2').style.width = (matching.hits / matching.beats * 100) + '%';
+    const passed = Math.floor((matching.t - 0.26) / SW_P);
+    for (let j = 1; j <= Math.min(passed, matching.beats); j++)
+      if (!matching.judged[j]) {
+        matching.judged[j] = 1;
+        matching.miss++;
+        matching.err += 0.45;
         $('mgMsg').textContent = TX.mg.miss;
       }
-    if (mg.phase === 1 && mg.t > mg.beats * SW_P + 0.4) {
-      mg.phase = 9;
-      mg.t9 = 0;
-      if (mg.hits >= mg.beats) {
+    if (matching.phase === 1 && matching.t > matching.beats * SW_P + 0.4) {
+      matching.phase = 9;
+      matching.t9 = 0;
+      if (matching.hits >= matching.beats) {
         toast(TX.b.syncOk, 3);
         addSus(-10);
         questDone('swing');
-      } else if (mg.miss >= 2) addSus(Math.min(30, 6 * mg.miss), TX.why.sync);
+      } else if (matching.miss >= 2) addSus(Math.min(30, 6 * matching.miss), TX.why.sync);
     }
-    if (mg.phase === 9) {
-      mg.t9 += dt;
-      if (mg.t9 > 1.2) endMG();
+    if (matching.phase === 9) {
+      matching.t9 += dt;
+      if (matching.t9 > 1.2) endMG();
     }
   }
 }
@@ -10650,7 +9746,7 @@ function turnAIsHuman() {
   }
   if (dlg) closeDialog();
   if (reporting) closeReport();
-  if (tk) closeTalk();
+  if (talking) closeTalk();
   for (const d of targets) {
     d.human = true;
     d.acts = HUMAN_ACTS.slice().map(a => [Math.random(), a]).sort((a, b) => a[0] - b[0]).slice(0, 3).map(x => x[1]);
@@ -10673,13 +9769,13 @@ function arrestOthers() {
   }
   if (dlg) closeDialog();
   if (reporting) closeReport();
-  if (tk) closeTalk();
+  if (talking) closeTalk();
   targets.forEach(d => escortOut(d));
   toast('Security arrested ' + targets.length + ' others.', 3.5);
 }
 
 function updateActs() {
-  const free = !dlg && !mg && !reporting && !tk && !qdlg && !ix && !ride && !admitBusy;
+  const free = !dlg && !matching && !reporting && !talking && !qdlg && !ix && !ride && !admitBusy;
   actKind = null;
   const inS = GAME.phase === 'play' && inSandbox(me);
   if (inS && !sbWas && GAME.updT - sbToldAt > 40) {
@@ -10688,9 +9784,9 @@ function updateActs() {
   }
   sbWas = inS;
   if (free) {
-    if (trapObj) {
-      if (trapObj.kind === 'wallet' && distance(me, trapObj) < 1.7) actKind = 'wallet';
-      if (trapObj.kind === 'robocat' && trapObj.tf == null && distance(me, trapObj) < 2.4) actKind = 'robocat';
+    if (trap.obj) {
+      if (trap.obj.kind === 'wallet' && distance(me, trap.obj) < 1.7) actKind = 'wallet';
+      if (trap.obj.kind === 'robocat' && trap.obj.tf == null && distance(me, trap.obj) < 2.4) actKind = 'robocat';
     }
     else if (!arc.battle && rgDefTarget()) actKind = 'hold';
     else if (rgPlantSpot()) actKind = 'plant';
@@ -10757,11 +9853,11 @@ function playAll() {
 
 function doAct() {
   if (actKind === 'wallet') {
-    trapWalletPick();
+    trap.walletPick();
     return;
   }
   if (actKind === 'robocat') {
-    trapRobocatPet();
+    trap.robocatPet();
     return;
   }
   if (actKind === 'hold') {
@@ -10807,7 +9903,7 @@ function note(d, type, extra) {
 const _scrV = new THREE.Vector3();
 
 function onScreen(d, r = 12) {
-  if (!d || d.gone || d === me || distance(d, me) >= r || dlg || qdlg || tk || reporting || ix || mg || bookOn()) return false;
+  if (!d || d.gone || d === me || distance(d, me) >= r || dlg || qdlg || talking || reporting || ix || matching || bookOn()) return false;
   _scrV.set(d.x, (d.gy || 0) + 1.1, d.z).project(camera);
   return _scrV.z < 1 && Math.abs(_scrV.x) < 0.95 && Math.abs(_scrV.y) < 0.95 && CITY.lineClear(me, d);
 }
@@ -11008,7 +10104,7 @@ function huntTalk() {
 }
 
 function suspectLine(d, lv) {
-  if (!d || trapQuietUntil > GAME.updT) return;
+  if (!d || trap.quietUntil > GAME.updT) return;
   d.say(pick(HUNT.sus[lv]), 3.2);
   d.watchP = me;
   d.faceTo(me.x, me.z, 1);
@@ -11036,7 +10132,7 @@ function spreadRumor() {
     src.susMe = Math.min(src.susMe, 24);
     return;
   }
-  if (e.quote ? quoteGossip(src, dst, e) : startConv(src, dst, HUNT.ev[e.type], me.name, me)) {
+  if (e.quote ? quoteGossip(src, dst, e) : startConv(src, dst, pickItem(HUNT.ev[e.type], 'e' + e.type), me.name, me)) {
     e.spreadN = (e.spreadN || 0) + 1;
     src.spreadAt = GAME.updT;
     dst.susMe = Math.max(dst.susMe || 0, src.susMe * 0.8);
@@ -11063,18 +10159,18 @@ function updateDirector(dt) {
   }
   if (hot >= 2 && askT > 16) askT = R(10, 16);
   huntT -= dt;
-  if (huntT <= 0 && !dlg && !mg && !reporting) {
+  if (huntT <= 0 && !dlg && !matching && !reporting) {
     huntT = R(9, 16);
     huntTalk();
   }
-  if (dlg || mg || reporting) return;
+  if (dlg || matching || reporting) return;
   const lv = GAME.sus >= 80 ? 3 : GAME.sus >= 55 ? 2 : GAME.sus >= 30 ? 1 : 0;
   if (lv > susLevel) {
     const d = npcs.filter(o => o.freeTalker && distance(o, me) < 9).sort((x, y) => distance(x, me) - distance(y, me))[0];
     suspectLine(d, ['low', 'mid', 'high'][lv - 1]);
   }
   susLevel = lv;
-  if (inSandbox(me) || bc || dlg || tk || qdlg || reporting || ix || mg || ride || bookOn()) {
+  if (inSandbox(me) || bc || dlg || talking || qdlg || reporting || ix || matching || ride || bookOn()) {
     stillT = 0;
     lookWin = [];
     return;
@@ -11270,7 +10366,7 @@ function hearRumor(k, from) {
   if (k === 'rogue') story.revealed = true;
   refreshStory();
   Music.se(k === 'spy' ? 'rumor' : 'clue');
-  if (!dlg && !qdlg && !tk && !reporting) toast(TX.rumor.added + rumorText(k), 3.6);
+  if (!dlg && !qdlg && !talking && !reporting) toast(TX.rumor.added + rumorText(k), 3.6);
   return true;
 }
 
@@ -11279,7 +10375,7 @@ function revealRogue(from) {
 }
 
 function caption() {
-  return !(dlg || qdlg || tk || reporting || GAME.phase !== 'play');
+  return !(dlg || qdlg || talking || reporting || GAME.phase !== 'play');
 }
 let storyOpen = !matchMedia('(max-width: 700px), (pointer: coarse)').matches,
   storySig = '',
@@ -11365,7 +10461,7 @@ function questGuide() {
     dz = P.z - me.z,
     dist = Math.hypot(dx, dz),
     near = dist < 2.6;
-  questMark.visible = !near && !ride && !mg;
+  questMark.visible = !near && !ride && !matching;
   questMark.position.set(P.x, 0, P.z);
   questMark.userData.cone.position.y = 6.6 + Math.sin(GAME.updT * 3) * 0.3;
   const rel = angDiff(Math.atan2(-dx, -dz), yaw); // 正＝左手側。画面の上＝向いている方向
@@ -11490,7 +10586,7 @@ function questDone(key) {
 
 function openQuest(d) {
   relNote(d, 'quest');
-  if (qdlg || dlg || reporting || tk || mg) return;
+  if (qdlg || dlg || reporting || talking || matching) return;
   if (d.whisper) {
     qdlg = {
       d,
@@ -11712,7 +10808,7 @@ function updateStory(dt) {
       }
     }
   }
-  if (story.revealed && story.ci < CLUE_ORDER.length && !qdlg && !dlg && !reporting && !tk && !mg) {
+  if (story.revealed && story.ci < CLUE_ORDER.length && !qdlg && !dlg && !reporting && !talking && !matching) {
     story.whisperT -= dt;
     if (story.whisperT <= 0 && canApproach()) {
       const w = npcs.filter(d => !d.rogue && !d.follower && (d.trust || 0) >= 25 && d.freeTalker && pathLen(d, me.x, me.z) < 30).sort((a, b) => distance(a, me) - distance(b, me))[0];
@@ -11731,10 +10827,7 @@ function updateStory(dt) {
     story.level = lv;
     {
       const t = npcs.filter(o => d.freeTalker && !o.rogue && !o.follower && distance(o, me) < 12).sort((x, y) => distance(x, me) - distance(y, me))[0];
-      if (t) {
-        const l = lv === 2 ? TX.rumor.lv2 : TX.rumor.lv3;
-        t.say(l, 3.5);
-      }
+      if (t) t.say(lv === 2 ? TX.rumor.lv2 : TX.rumor.lv3, 3.5);
     }
     story.baitT = Math.min(story.baitT, 12);
     if (lv === 3) {
@@ -11746,10 +10839,10 @@ function updateStory(dt) {
     }
   }
   // 2026-11-19 罠はだんだん卑劣に（1段目 子供だまし→2段目 詐欺の手口→3段目 人間には無理な問題）。前の「釣り」もこの中の1つ
-  if (GAME.phase === 'play' && (story.level >= 2 || trapClock > 70) && !dlg && !qdlg && !reporting && !tk && !mg && !scamOn && !trapLook && !trapObj) {
+  if (GAME.phase === 'play' && (story.level >= 2 || trap.clock > 70) && !dlg && !qdlg && !reporting && !talking && !matching && !trap.scamOn && !trap.look && !trap.obj) {
     story.baitT -= dt;
     if (story.baitT <= 0 && canApproach() && !npcs.some(d => d.bait || d.lookTrap || d.trapQ)) {
-      if (startTrap()) story.baitT = (trapStage() >= 3 || story.level >= 3) ? R(45, 70) : R(55, 85);
+      if (trap.start()) story.baitT = (trapStage() >= 3 || story.level >= 3) ? R(45, 70) : R(55, 85);
       else story.baitT = 5;
     }
   }
@@ -13431,7 +12524,7 @@ function updateArc(dt) {
     arc.lvSaid = lv;
     toast(ARC_TX.lv[lv], 4.5);
   }
-  const busy = dlg || qdlg || tk || reporting || mg || ix;
+  const busy = dlg || qdlg || talking || reporting || matching || ix;
   // 風評を流すのは危険AIと一味。人数が減れば、そのぶん間があく（3体以上で今まで通り・2体で1.4倍・ボス一人で1.9倍）
   const sm = [rogue, ...followers].filter(d => d && !d.gone).length,
     slow = sm >= 3 ? 1 : sm === 2 ? 1.4 : 1.9;
@@ -13659,8 +12752,8 @@ function showEnd(kind, pv, rv, zone) {
   closeTalk();
   qdlg = null;
   closeReportUI();
-  if (mg) {
-    mg = null;
+  if (matching) {
+    matching = null;
     $('mg').style.display = 'none';
   }
   for (const id of ['act', 'rep', 'talk', 'story']) $(id).style.display = 'none';
@@ -13909,7 +13002,7 @@ function updateHearts(dt) {
   }
 }
 
-function trust(d, v) {
+export function trust(d, v) {
   if (!d) return;
   if (v > 0) heartPop(d);
   else if (v < 0) breakPop(d);
@@ -13935,8 +13028,8 @@ let yaw = 0,
   camDist = 5.2;
 addEventListener('keydown', e => {
   const EnterKey = e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.code === 'Enter';
-  if (scamOn) {
-    if (e.code === 'Escape') scamAnswer(false);
+  if (trap.scamOn) {
+    if (e.code === 'Escape') trap.scamAnswer(false);
     return;
   }
   if (e.target && e.target.classList && e.target.classList.contains('bin')) {
@@ -13949,11 +13042,11 @@ addEventListener('keydown', e => {
   if (e.target && e.target.id === 'dIn') {
     if (EnterKey) {
       e.preventDefault();
-      reporting ? sendReport() : tk ? sendTalk() : sendFree();
+      reporting ? sendReport() : talking ? sendTalk() : sendFree();
     }
     if (e.key === 'Escape') {
       if (reporting && reporting.stage === 'write') closeReport();
-      if (tk && tk.stage === 'write') closeTalk();
+      if (talking && talking.stage === 'write') closeTalk();
     }
     return;
   }
@@ -13977,7 +13070,7 @@ addEventListener('keydown', e => {
       return;
     }
   }
-  if (bc && ['captcha', 'tagcheck', 'quiz', 'tally'].includes(bc.kind) && !bc.ph && dg >= 0 && dg < 4 && !dlg && !qdlg && !tk && !reporting) {
+  if (bc && ['captcha', 'tagcheck', 'quiz', 'tally'].includes(bc.kind) && !bc.ph && dg >= 0 && dg < 4 && !dlg && !qdlg && !talking && !reporting) {
     broadcast.pick(dg);
     return;
   }
@@ -13986,8 +13079,8 @@ addEventListener('keydown', e => {
     else if (dg === 1) declineQuest();
     return;
   }
-  if (tk) {
-    if (tk.stage === 'menu' && dg >= 0) talkMenu(dg % 4);
+  if (talking) {
+    if (talking.stage === 'menu' && dg >= 0) talkMenu(dg % 4);
     return;
   }
   if (reporting) return;
@@ -13995,7 +13088,7 @@ addEventListener('keydown', e => {
     if (dg >= 0) answer(dg % 4);
     return;
   }
-  if (mg) {
+  if (matching) {
     if (e.code === 'KeyE' || e.code === 'Space') {
       mgPress();
       e.preventDefault();
@@ -14033,7 +13126,7 @@ addEventListener('mousemove', e => {
 });
 
 function doJump() {
-  if (GAME.phase !== 'play' || dlg || mg || reporting || tk || ride) return;
+  if (GAME.phase !== 'play' || dlg || matching || reporting || talking || ride) return;
   me.vy = 5.6;
   // Judge against the rollout's own clock so a stopped play timer cannot desync the jump beats.
   if (bc && bc.kind === 'update' && !bc.ph) {
@@ -14345,10 +13438,10 @@ $('cheatAnsBtn').addEventListener('click', toggleCheatAns);
 $('autoSolveBtn').addEventListener('click', () => { autoSolveBroadcast(); closeExtraMenu(); });
 repBtn.addEventListener('click', () => openReport());
 talkBtn.addEventListener('click', () => openTalk());
-sendBtn.addEventListener('click', () => reporting ? sendReport() : tk ? sendTalk() : sendFree());
+sendBtn.addEventListener('click', () => reporting ? sendReport() : talking ? sendTalk() : sendFree());
 $('dCancel').addEventListener('click', () => {
   if (reporting && reporting.stage === 'write') closeReport();
-  if (tk && tk.stage === 'write') closeTalk();
+  if (talking && talking.stage === 'write') closeTalk();
 });
 $('mgTap').addEventListener('pointerdown', e => {
   e.preventDefault();
@@ -14538,7 +13631,7 @@ function enter(name, fam) {
   refreshHC();
   initStory();
   grudge.init();
-  trapClock = 0;
+  trap.clock = 0;
   story.trapN = 0;
   story.trapDeck = null;
   story.uneiDone = false;
@@ -14585,9 +13678,9 @@ function enter(name, fam) {
 
 export const Music = new MusicPlayer();
 
-const setMusicLabel = () => {
+function setMusicLabel() {
   musicBtn.textContent = '♪ ' + (Music.isOn() ? 'ON' : 'OFF');
-};
+}
 setMusicLabel();
 musicBtn.addEventListener('click', e => {
   e.stopPropagation();
@@ -14632,7 +13725,7 @@ function musicMode() {
   if (arc.plot) return 'alert';
   if (bc) return bc.kind === 'update' ? 'update' : bc.kind === 'scan' ? 'danger' : bc.kind === 'rain' ? 'main' : 'broadcast';
   if (ix && ix.kind === 'fight') return 'fight';
-  if (mg || ride || (ix && ix.kind !== 'bar') || (ev && distance(me, ev.a) < 16)) return 'fun';
+  if (matching || ride || (ix && ix.kind !== 'bar') || (ev && distance(me, ev.a) < 16)) return 'fun';
   if (GAME.sus >= 70) return 'danger';
   if (GAME.sus >= 40) return 'tense';
   const ar = areaOf(me);
@@ -15353,7 +14446,7 @@ function drawBook() {
 }
 
 function openBook(tab) {
-  if (GAME.phase !== 'play' || dlg || qdlg || tk || reporting || mg || ix || ride) return;
+  if (GAME.phase !== 'play' || dlg || qdlg || talking || reporting || matching || ix || ride) return;
   if (tab) bookTab = tab;
   $('book').classList.add('on');
   drawBook();
@@ -16253,7 +15346,7 @@ function step(dt, t) {
   // ---- 自分 ----
   me.doll.root.visible = GAME.phase !== 'gate' && !chessViewOn && !me.blasted;
   let mf = 0, mr = 0;
-  if ((GAME.phase === 'play') && !dlg && !mg && !sfly && !reporting && !tk && !qdlg && !ix && !ride && !arc.battle && !bookOn()) {
+  if ((GAME.phase === 'play') && !dlg && !matching && !sfly && !reporting && !talking && !qdlg && !ix && !ride && !arc.battle && !bookOn()) {
     if (keys.KeyW || keys.ArrowUp) mf += 1;
     if (keys.KeyS || keys.ArrowDown) mf -= 1;
     if (keys.KeyD) mr += 1;
@@ -16286,9 +15379,9 @@ function step(dt, t) {
   if (ride) updateRide(dt);
   me.update(dt);
   me.updateJump(dt);
-  if (!ride && (!mg || mg.kind !== 'swing')) {
+  if (!ride && (!matching || matching.kind !== 'swing')) {
     collide(me);
-    if (GAME.phase === 'play' && !mg && me.jump < 0.8) bumpDolls(me);
+    if (GAME.phase === 'play' && !matching && me.jump < 0.8) bumpDolls(me);
   }
   if (GAME.phase === 'play') {
     Music.tension(GAME.sus / 100);
@@ -16344,7 +15437,7 @@ function step(dt, t) {
   // ---- AIたち ----
   if (GAME.phase !== 'out') {
     if (!ev) {
-      if (!mg) {
+      if (!matching) {
         evT -= dt;
         if (evT <= 0) {
           if (startEvent(EV_ORDER[evI % 3])) evI++;
@@ -16365,7 +15458,7 @@ function step(dt, t) {
   }
   updateHearts(dt);
   updateBreaks(dt);
-  if (GAME.phase === 'play' && !dlg && !mg && !reporting && !tk && !qdlg && !bc && !ride && !bookOn()) {
+  if (GAME.phase === 'play' && !dlg && !matching && !reporting && !talking && !qdlg && !bc && !ride && !bookOn()) {
     askT -= dt * (GAME.sus >= 60 ? 2 : GAME.sus >= 40 ? 1.5 : 1);
     apprCd -= dt * (GAME.sus >= 60 ? 2 : GAME.sus >= 40 ? 1.5 : 1);
     if (askT <= 0 && canApproach() && !storyDue()) {
@@ -16448,8 +15541,8 @@ function step(dt, t) {
       } else if (locomote(d, me.x, me.z, 2.5, dt, 1.5)) {
         d.faceTo(me.x, me.z, 1);
         me.h = Math.atan2(-(d.x - me.x), -(d.z - me.z));
-        if (d.lookTrap) startLook(d);
-        else openDialog(d);
+        if (d.lookTrap) trap.startLook(d);
+        else trap.openDialog(d);
       } else if (d.stT > 15) {
         if (distance(d, me) > 9 && !d.lookTrap) addSus(8, TX.why.flee, d);
         d.lookTrap = null;
@@ -16507,7 +15600,7 @@ function step(dt, t) {
     if (!d.fixed && d.state !== 'stare') collide(d);
   }
   updateDirector(dt);
-  trapTick(dt);
+  trap.tick(dt);
   grudge.tick(dt);
   // ぶつかり：AIどうしは押し合い、自分はAIを押せない
   let bump = false;
@@ -16516,7 +15609,7 @@ function step(dt, t) {
       const a = all[i],
         b = all[j];
       if (a.fixed || b.fixed || a.gone || b.gone) continue;
-      if (mg && (a === me || b === me)) continue;
+      if (matching && (a === me || b === me)) continue;
       if (!me.doll.root.visible && (a === me || b === me)) continue;
       // CITY: dolls at different levels do not push through roofs.
       if (Math.abs((a.gy || 0) - (b.gy || 0)) > .7) continue;
@@ -16557,7 +15650,7 @@ function step(dt, t) {
     $('dBar').firstElementChild.style.width = Math.max(0, 100 - dlg.t / dlg.limit * 100) + '%';
     if (dlg.t >= dlg.limit) {
       if (dlg.free && ta.value.trim()) sendFree();
-      else if (dlg.hardQ) trapHardTimeout();
+      else if (dlg.hardQ) trap.hardTimeout();
       else {
         const d = dlg.npc;
         closeDialog();
@@ -16584,7 +15677,7 @@ function step(dt, t) {
   }
   if (capT > 0) {
     capT -= dt;
-    if (capT <= 0 || dlg || qdlg || tk || reporting) {
+    if (capT <= 0 || dlg || qdlg || talking || reporting) {
       capT = 0;
       $('cap').classList.remove('on');
     }
@@ -16655,6 +15748,7 @@ function step(dt, t) {
   }
   // CITY: near/far stairs and city animations.
   CITY_VIEW.update(t);
+  camera.update(dt);
   camera.updateMatrixWorld();
   // ---- 姿勢・遊具・空 ----
   for (const d of all) pose(d, dt, t);
@@ -16664,8 +15758,8 @@ function step(dt, t) {
     const isPlayerSeat = i === 0;
     if (isPlayerSeat && swTh != null) {
       g.rotation.x = swTh;
-    } else if (mg && mg.kind === 'swing') {
-      g.rotation.x = Math.sin(mg.t * SW_W + (isPlayerSeat ? mg.err : 0)) * SWING_AMP;
+    } else if (matching && matching.kind === 'swing') {
+      g.rotation.x = Math.sin(matching.t * SW_W + (isPlayerSeat ? matching.err : 0)) * SWING_AMP;
     } else g.rotation.x = Math.sin(t * SWING_IDLE_SPEED + (g.userData.phase ?? 0)) * SWING_AMP; // idle, out of sync
   });
   {

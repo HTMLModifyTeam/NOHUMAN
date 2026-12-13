@@ -1,5 +1,5 @@
 import { ob } from '../../city/objects.js';
-import { Character } from './Character.js';
+import Character from './Character.js';
 
 export default class Guard extends Character {
   constructor(x, z) {

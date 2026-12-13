@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mat } from '../../../data/Materials.js';
 import { sceneGeo } from '../../../utils/GeoUtils.js';
-import { ylerp } from '../../../utils/MathUtils.js';
+import { TAU, ylerp } from '../../../utils/MathUtils.js';
 import YeetKind from '../YeetKind.js';
 
 export default class Ufo extends YeetKind {

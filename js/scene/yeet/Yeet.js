@@ -9,34 +9,45 @@ import { clamp, distance } from '../../utils/MathUtils.js';
 import { Balloon, Box, Cannon, Catapult, Dou, Fan, Golf, Hammer, Rocket, Seesaw, Sling, Tramp, Trash, Ufo } from './kinds/Kinds.js';
 
 class Yeet {
+  /**
+   * 
+   * @param {import("../../objects/Characters/Character.js").default} d 
+   * @param {*} kind 
+   * @param {*} station 
+   * @param {function()} onDone 
+   */
   constructor(d, kind, station, onDone) {
-    const gy = d.gy || 0;
     const len = Math.hypot(station.x, station.z);
-    Object.assign(this, {
-      d,
-      kind,
-      onDone,
-      gy,
-      S: station,
-      dir: len > 3 ? { x: station.x / len, z: station.z / len } : { x: 0, z: 1 },
-      st: 'grab',
-      t: 0,
-      tt: 0,
-      ph: 0,
-      x: d.x,
-      z: d.z,
-      px: d.x,
-      py: gy,
-      pz: d.z,
-      rx: 0,
-      ry: d.h,
-      sq: 1,
-      spin: 0,
-      crew: [],
-      meshes: [],
-      drag: [],
-      grow: []
-    });
+    this.d = d;
+    this.kind = kind;
+
+    /** @type {Function} */
+    this.onDone = onDone;
+
+    this.gy = d.gy || 0;
+    this.S = station;
+    this.dir = len > 3 ? { x: station.x / len, z: station.z / len } : { x: 0, z: 1 };
+
+    this.st = 'grab';
+    this.t = 0;
+    this.tt = 0;
+    this.ph = 0;
+
+    this.x = d.x;
+    this.z = d.z;
+
+    this.px = d.x;
+    this.py = gy;
+    this.pz = d.z;
+    this.rx = 0;
+    this.ry = d.h;
+    this.sq = 1;
+    this.spin = 0;
+
+    this.crew = [];
+    this.meshes = [];
+    this.drag = [];
+    this.grow = [];
   }
 
   next(state) {
@@ -109,6 +120,11 @@ export default class YeetShow {
     }
   }
 
+  /**
+   * @param {import("../../objects/Characters/Character.js").default} actor 
+   * @param {import("../../objects/Characters/Character.js").default} target 
+   * @param {number} radius 
+   */
   teleportNear(actor, target, radius) {
     const a = R(0, 6.28);
     const p = CITY.nearest({
@@ -153,9 +169,7 @@ export default class YeetShow {
     const gy = d.gy || 0;
     const base = Math.hypot(d.x, d.z) > 3 ? Math.atan2(-d.x, -d.z) : 0;
     const open = (x, z) => isOpenAtLevel(x, z, gy);
-    const hasRoom = (x, z) => kind === 'seesaw'
-      ? open(x - 2.3, z) && open(x + 2.3, z) && open(x + 3.5, z)
-      : open(x + 1.8, z) && open(x - 1.8, z) && open(x, z + 1.8) && open(x, z - 1.8);
+    const hasRoom = (x, z) => kind === 'seesaw' ? open(x - 2.3, z) && open(x + 2.3, z) && open(x + 3.5, z) : open(x + 1.8, z) && open(x - 1.8, z) && open(x, z + 1.8) && open(x, z - 1.8);
     for (const r of [6.4, 5.4, 4.4, 3.4, 2.4]) {
       for (let k = 0; k < 12; k++) {
         const a = base + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * Math.PI / 6;
@@ -183,6 +197,7 @@ export default class YeetShow {
       convBusy: null,
       mate: null
     });
+
     for (let k = 0; k < 2; k++) {
       const g = this.recruitGuard(d);
       if (g) Y.drag.push(g);
@@ -422,9 +437,7 @@ export default class YeetShow {
       if (who) who.say(LW_TX.ask, 3.2);
       lastWordsNudge();
     }
-    const done = Y.d !== me
-      ? Y.tt >= 3.8
-      : Y.askLast && (Y.tt - Y.askLast >= 5 || (lwCount > Y.lwN0 && performance.now() - lwAt > 1600));
+    const done = Y.d !== me ? Y.tt >= 3.8 : Y.askLast && (Y.tt - Y.askLast >= 5 || (lwCount > Y.lwN0 && performance.now() - lwAt > 1600));
     if (done) {
       Y.next('count');
       Y.cn = -1;
@@ -471,8 +484,7 @@ export default class YeetShow {
         Y.fy += Y.vy * dt;
         Y.fz += Y.vz * dt;
         break;
-      case 'gone':
-        break;
+      case 'gone':  break;
       default:
         Y.vy -= 5.2 * dt;
         Y.fx += Y.vx * dt;
@@ -510,9 +522,7 @@ export default class YeetShow {
     Y.ft += dt;
     this.moveFlight(Y, K, dt);
     Y.sq = 1;
-    Y.drag.forEach(g => {
-      g.anim = 'cheer';
-    });
+    Y.drag.forEach(g => g.anim = 'cheer');
     K.fly(Y, dt);
     const mine = Y.d === me;
     const starAt = Y.float === true ? 2.6 : Y.float === 'rocket' ? 1.6 : 1.4;
@@ -553,9 +563,7 @@ export default class YeetShow {
     if (Y.star) sceneSpr.remove(Y.star);
     for (const P of Y.puffs || []) this.removePuff(P);
     for (const m of Y.meshes) {
-      m.traverse(o => {
-        o.visible = false;
-      });
+      m.traverse(o => o.visible = false);
       m.parent?.remove(m);
     }
     for (const o of [...Y.drag, ...Y.crew]) {

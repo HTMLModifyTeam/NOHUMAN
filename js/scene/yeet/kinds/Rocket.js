@@ -3,6 +3,7 @@ import { mat } from '../../../data/Materials.js';
 import { sceneGeo } from '../../../utils/GeoUtils.js';
 import { R } from '../../../utils/Random.js';
 import YeetKind from '../YeetKind.js';
+import { TAU } from '../../../utils/MathUtils.js';
 
 export default class Rocket extends YeetKind {
   make(Y) {

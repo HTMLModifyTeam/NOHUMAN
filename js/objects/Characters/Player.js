@@ -1,4 +1,4 @@
-import { Character } from './Character.js';
+import Character from './Character.js';
 
 const GRAVITY = 16;
 const MOVE_THRESHOLD = 0.1;

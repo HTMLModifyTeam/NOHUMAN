@@ -1,6 +1,7 @@
 import { FONT } from '../data/data.js';
 import { ALL_TX as TX } from '../data/TX.js';
 import { canvasTex, makeCanvas } from '../utils/CanvasUtils.js';
+import { TAU } from '../utils/MathUtils.js';
 
 const W = 512, H = 332, BORDER = 8;
 const INNER_W = W - BORDER * 2, INNER_H = H - BORDER * 2;

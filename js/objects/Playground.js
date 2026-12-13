@@ -3,7 +3,7 @@ import { ob } from '../city/objects.js';
 import { mat } from '../data/Materials.js';
 import { box, sceneGeo } from '../utils/GeoUtils.js';
 
-// ブランコ
+// Swing
 export const swingSeats = [];
 export function buildSwingSet(position = [0, 0], o = {}) {
   const [cx, cz] = Array.isArray(position) ? [position[0] ?? 0, position[1] ?? 0] : [position.x ?? 0, position.z ?? 0];
@@ -37,7 +37,7 @@ export function buildSwingSet(position = [0, 0], o = {}) {
   }
 
   const chainGeo = new THREE.BoxGeometry(0.035, chainLength, 0.035);
-  const seatGeo  = new THREE.BoxGeometry(0.64, 0.07, 0.28);
+  const seatGeo = new THREE.BoxGeometry(0.64, 0.07, 0.28);
   const hangerGeo = new THREE.BoxGeometry(0.08, 0.08, 0.08);
   const chainMat = mat(chainColor);
   const seatMat = mat(seatColor);

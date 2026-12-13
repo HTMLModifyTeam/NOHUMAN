@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CITY, me, sceneSpr } from '../../main.js';
+import { CITY, me, sceneSpr, apprCd } from '../../main.js';
 import { mat, shadowMat } from '../data/Materials.js';
 import { TRAP_TX } from '../data/TRAP.js';
 import bubbleTexture from '../textures/Bubble.js';
@@ -8,6 +8,7 @@ import { sceneGeo, shadowGeo } from '../utils/GeoUtils.js';
 import { pick, R } from '../utils/Random.js';
 import DollFactory from './Doll.js';
 import { TAU } from '../utils/MathUtils.js';
+import Trap from '../scene/Trap.js';
 
 const COLORS = Object.freeze({
   fur: 0xF4F1EA,
@@ -34,14 +35,9 @@ const PUFF_COUNT = 5;
 export default class RoboCat {
   #puffs = [];
   #puffTexture = null;
-  #env;
 
-  constructor(env = {}) {
-    this.#env = env;
-  }
-
-  #dep(name) {
-    return this.#env[name] ?? globalThis[name];
+  constructor(trap) {
+    this.trap = trap;
   }
 
   #place(parent, mesh, x, y, z) {
@@ -228,7 +224,7 @@ export default class RoboCat {
     const T = TRAP_TX.robocat;
     const alive = () => w && !w.gone;
 
-    this.#dep('clearWorldTrap')();
+    trap.clear();
 
     if (alive()) {
       Object.assign(w, {
@@ -244,8 +240,8 @@ export default class RoboCat {
       w.faceTo(me.x, me.z, 1);
     }
 
-    this.#dep('trapCaught')(w, 30, pick(T.caught), T.why);
-    this.#env.onCaught?.(R(30, 45));
+    trap.caught(w, 30, pick(T.caught), T.why);
+    apprCd = Math.max(apprCd, R(30, 45));
 
     if (alive()) {
       Object.assign(w, {

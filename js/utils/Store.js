@@ -13,11 +13,10 @@ function resolveStorage() {
 export default class Store {
   /**
    * @param {string} [namespace] prefix for all keys, e.g. "myapp"
-   * @param {Storage} [backend]  inject for tests; defaults to localStorage
    */
-  constructor(namespace = "", backend = resolveStorage()) {
+  constructor(namespace = "") {
     this.prefix = namespace ? `${namespace}:` : "";
-    this.backend = backend;
+    this.backend = resolveStorage();
     this.memory = new Map(); // fallback when storage is unavailable or full
   }
 

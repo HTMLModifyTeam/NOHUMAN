@@ -6,23 +6,6 @@ export function resEl(card, cls, before) {
   return el;
 }
 
-const ESCAPE = {
-  '&': '&amp;',
-  '<': '&lt;',
-  '>': '&gt;',
-  '"': '&quot;'
-};
-
-/**
- * @param {string} s 
- */
-export const escH = s => String(s).replace(/[&<>"]/g, c => (ESCAPE)[c]);
-
-/**
- * @param {number} t 
- */
-export const mmss = t => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
-
 export function defineSingleton(cls) {
   cls.getInstance = () => {
     if (!Object.hasOwn(cls, '_instance')) cls._instance = new cls();
