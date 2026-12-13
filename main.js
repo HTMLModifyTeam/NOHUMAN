@@ -2403,7 +2403,7 @@ function clearWorldTrap() {
   sceneSpr.remove(o.g);
   if (o.w) o.w.faceP = null;
 }
-const roboCat = new RoboCat({ me, clearWorldTrap, trapCaught });
+const roboCat = new RoboCat({ clearWorldTrap, trapCaught });
 
 function trapRobocatPet() {
   const o = trapObj;
@@ -2479,8 +2479,8 @@ function makeHardQ(kind) {
     };
   }
   if (kind === 'factor') {
-    const p = PRIMES3[ri(0, PRIMES3.length - 1)],
-      q = PRIMES3[ri(0, PRIMES3.length - 1)];
+    const p = PRIMES3[ri(0, PRIMES3.length - 1)];
+    const q = PRIMES3[ri(0, PRIMES3.length - 1)];
     return {
       kind,
       q: H.factor(p * q),
@@ -2504,7 +2504,7 @@ function makeHardQ(kind) {
       terms: lines.join(' ')
     };
   }
-  // count：決まった文字を数える（ja「あ」・en「a」・zh「的」）
+  // count: Count specific characters (e.g., 'a' in English)
   const K = H.kana,
     tgt = K[0];
   let s = '',
@@ -2772,7 +2772,7 @@ function trapTick(dt) {
   }
 }
 
-// ---- 質問と選択肢 ----
+// ---- Questions and Options ----
 function openDialog(d) {
   relNote(d, 'asked');
   let q;
@@ -3328,7 +3328,7 @@ function chooseAsker() {
 const bookOn = () => $('book').classList.contains('on');
 
 const broadcast = new Broadcast(playLog);
-const bc = broadcast.current;
+let bc = null;
 const scanBeam = broadcast.scanBeam;
 
 export const bcBusy = () => dlg || qdlg || tk || reporting || mg || ix || ride || bookOn();
@@ -6279,7 +6279,7 @@ function countPop(n) {
   el.className = 'cdgo';
   Music.se('tick');
 }
-// ---- 勝利の演出（カットシーン）：phase を 'cine' にして操作を止め、カメラを借りる ----
+// ---- Victory sequence (cutscene): Set 'phase' to 'cine', disable player controls, and take control of the camera ----
 let cine = null;
 const CINE_TX = {
   boom: 'BOOM!',
@@ -6323,7 +6323,7 @@ function cineTick(dt) {
   }
 }
 const once = (c, k) => c.fired[k] ? false : (c.fired[k] = true);
-// ==== 2026-11-20 危険AIの裏切り（Goten「このゲームには恐ろしい罠がある」）：危険AI側で勝っても、最後の人間＝あなたが追放される ====
+// ==== 2026-11-20 The Betrayal of the Dangerous AI (Goten: "There is a terrifying trap in this game"): Even if you win on the side of the dangerous AI, the last remaining human—you—will be cast out. ====
 const BETRAY_TX = {
   ask: 'Thanks for your help. …By the way, you\'re human, aren\'t you?',
   shout: ['Human!', 'The last one!', 'Gotcha.', 'Thanks for helping.'],
@@ -6528,8 +6528,7 @@ function betrayKick() {
 }
 
 function betrayOutText() {
-  const B = BETRAY_TX,
-    card = $('out').querySelector('.card');
+  const B = BETRAY_TX, card = $('out').querySelector('.card');
   if (!card) return;
   const h = card.querySelector('h1');
   if (h) h.textContent = B.title;
@@ -6545,7 +6544,8 @@ function betrayOutText() {
     tip.append(b, p);
   }
 }
-// 悪役ルートの勝ち：街を上から見下ろして、仕掛けた3か所が順にどーん → 公園で一味がわーっと蜂起
+
+// Villain route victory: Looking down at the city from above, the three traps you set go off one after another—*boom, boom, boom*—and then your cohorts rise up in the park.
 function rogueFinale() {
   let P = (story.rg ? story.rg.spots.filter(p => p.done) : []).slice(0, 3);
   const T = CINE_TX,
@@ -6735,7 +6735,7 @@ function evBanner(kind, kick, title, subHTML) {
   }, 3100);
 }
 
-// ================= 立体セット（街の外）：冷却パトロール・噴水の記憶テスト・アンテナの受信チェック =================
+// ================= 3D Set (Outside the City): Cooling Patrol, Fountain Memory Test, Antenna Reception Check =================
 const SETS = {},
   SET_POS = {
     cool: { x: 660, y: 0, z: 0 },
@@ -7420,25 +7420,10 @@ function contMat(k) {
     g.lineWidth = 10;
     g.strokeRect(5, 5, 210, 210);
   });
-  const top = new THREE.MeshBasicMaterial({
-    color: new THREE.Color(hex).multiplyScalar(0.8)
-  });
-  const ms = new THREE.MeshBasicMaterial({
-    map: side
-  }),
-    me_ = new THREE.MeshBasicMaterial({
-      map: end
-    });
+  const top = new THREE.MeshBasicMaterial({ color: new THREE.Color(hex).multiplyScalar(0.8) });
+  const ms = new THREE.MeshBasicMaterial({ map: side });
+  const me_ = new THREE.MeshBasicMaterial({ map: end });
   return (contMats[k] = [me_, me_, top, top, ms, ms]);
-}
-const contGeo = new THREE.BoxGeometry(CONT.w, CONT.h, CONT.d);
-
-function portBox(w, h, d, hex, x, y, z, parent, rot) {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(hex));
-  m.position.set(x, y, z);
-  if (rot) m.rotation.set(rot[0], rot[1], rot[2]);
-  parent.add(m);
-  return m;
 }
 
 function portBeam(a, b, t, hex, parent) {
@@ -7454,7 +7439,7 @@ function portBeam(a, b, t, hex, parent) {
 }
 
 function portCont(k, parent, x, y, z) {
-  const m = new THREE.Mesh(contGeo, contMat(k));
+  const m = new THREE.Mesh(new THREE.BoxGeometry(CONT.w, CONT.h, CONT.d), contMat(k));
   m.position.set(x, y, z);
   parent.add(m);
   return m;
@@ -7476,16 +7461,16 @@ function portBuild() {
   sea.rotation.x = -Math.PI / 2;
   sea.position.y = 0.12;
   g.add(sea);
-  for (let i = 0; i < 26; i++) port.foam.push(portBox(R(1.5, 4), 0.02, 0.12, 0xdcefff, R(-30, 30), 0.15, R(-12, 8), g));
+  for (let i = 0; i < 26; i++) port.foam.push(box(R(1.5, 4), 0.02, 0.12, 0xdcefff, R(-30, 30), 0.15, R(-12, 8), { g }));
   for (let i = 0; i < 34; i++) {
     const h = R(6, 34);
-    portBox(R(5, 12), h, 6, [0xc5d2db, 0xb7c6d0, 0xd3dee5][i % 3], -150 + i * 9 + R(-2, 2), h / 2, -190 + R(-10, 10), g);
+    box(R(5, 12), h, 6, [0xc5d2db, 0xb7c6d0, 0xd3dee5][i % 3], -150 + i * 9 + R(-2, 2), h / 2, -190 + R(-10, 10), { g });
   }
   // 岸壁（右）：コンクリート・黄色い縁・レール・係船柱・置き場のコンテナ
-  portBox(18, 1.6, 12, 0xb8bec2, 11.5, 0.8, 0, g);
-  portBox(18, 0.02, 0.25, 0xffd600, 11.5, 1.61, 5.6, g);
-  portBox(0.2, 0.02, 12, 0xffd600, 2.6, 1.61, 0, g);
-  for (const z of [-3.2, 3.2]) portBox(16, 0.06, 0.25, 0x555d63, 12, 1.63, z, g);
+  box(18, 1.6, 12, 0xb8bec2, 11.5, 0.8, 0, { g });
+  box(18, 0.02, 0.25, 0xffd600, 11.5, 1.61, 5.6, { g });
+  box(0.2, 0.02, 12, 0xffd600, 2.6, 1.61, 0, { g });
+  for (const z of [-3.2, 3.2]) box(16, 0.06, 0.25, 0x555d63, 12, 1.63, z, { g });
   for (const z of [-4.5, 0, 4.5]) {
     const b = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 0.5, 10), mat(0x333a40));
     b.position.set(3.1, 1.85, z);
@@ -7503,17 +7488,17 @@ function portBuild() {
   const ship = new THREE.Group();
   g.add(ship);
   port.ship = ship;
-  portBox(16, 2.4, 7.2, 0xB03A2E, -4.5, 0.3, 0, ship);
-  portBox(16.2, 1.2, 7.3, 0x23324a, -4.5, 2.1, 0, ship);
-  portBox(16, 0.1, 7, 0x6b7680, -4.5, PORT_DECK - 0.05, 0, ship);
+  box(16, 2.4, 7.2, 0xB03A2E, -4.5, 0.3, 0, { ship });
+  box(16.2, 1.2, 7.3, 0x23324a, -4.5, 2.1, 0, { ship });
+  box(16, 0.1, 7, 0x6b7680, -4.5, PORT_DECK - 0.05, 0, { ship });
   portBeam([-12.5, -0.9, 0], [-13.8, 2.7, 0], 1.6, 0x23324a, ship);
-  portBox(2.8, 5.2, 6.4, 0xf2f2ee, -11, PORT_DECK + 2.6, 0, ship);
-  portBox(2.85, 0.55, 6.45, 0x1E2226, -11, PORT_DECK + 4.4, 0, ship);
-  portBox(3.6, 0.2, 7.2, 0xf2f2ee, -11, PORT_DECK + 5.3, 0, ship);
-  portBox(1.3, 2.4, 1.6, 0xE0392B, -11.2, PORT_DECK + 6.5, 0, ship);
-  portBox(1.32, 0.5, 1.62, 0x1E2226, -11.2, PORT_DECK + 7.5, 0, ship);
+  box(2.8, 5.2, 6.4, 0xf2f2ee, -11, PORT_DECK + 2.6, 0, { ship });
+  box(2.85, 0.55, 6.45, 0x1E2226, -11, PORT_DECK + 4.4, 0, { ship });
+  box(3.6, 0.2, 7.2, 0xf2f2ee, -11, PORT_DECK + 5.3, 0, { ship });
+  box(1.3, 2.4, 1.6, 0xE0392B, -11.2, PORT_DECK + 6.5, 0, { ship });
+  box(1.32, 0.5, 1.62, 0x1E2226, -11.2, PORT_DECK + 7.5, 0, { ship });
   for (const x of [PORT_CELL - 1.6, PORT_CELL + 1.6])
-    for (const z of [-0.75, 0.75]) portBox(0.12, 3.4, 0.12, 0xd8dcdc, x, PORT_DECK + 1.7, z, ship);
+    for (const z of [-0.75, 0.75]) box(0.12, 3.4, 0.12, 0xd8dcdc, x, PORT_DECK + 1.7, z, { ship });
   [
     [-7, 2, 0],
     [0.8, 1, 0],
@@ -7523,28 +7508,28 @@ function portBuild() {
   ].forEach(([x, n, z], j) => {
     for (let k = 0; k < n; k++) portCont(j * 2 + k + 3, ship, x, PORT_DECK + CONT.h / 2 + k * CONT.h, z);
   });
-  // 大きなクレーン（岸壁の上）：脚・はり・ブーム（トラス）・A形の柱・ワイヤー・機械室
+  // Large crane (on the quay): legs, girders, boom (truss), A-frame columns, cables, machinery room
   const C = new THREE.Group();
   g.add(C);
   const BL = 0x2b6fe0,
     WH = 0xeef2f4,
     DK = 0x2A2D30;
   for (const x of [5.2, 9.6])
-    for (const z of [-3.4, 3.4]) portBox(0.7, 10, 0.7, BL, x, 6.6, z, C);
+    for (const z of [-3.4, 3.4]) box(0.7, 10, 0.7, BL, x, 6.6, z, { C });
   for (const z of [-3.4, 3.4]) {
-    portBox(5.1, 0.7, 0.7, BL, 7.4, 4.2, z, C);
-    portBox(5.1, 0.8, 0.8, BL, 7.4, 11.3, z, C);
+    box(5.1, 0.7, 0.7, BL, 7.4, 4.2, z, { C });
+    box(5.1, 0.8, 0.8, BL, 7.4, 11.3, z, { C });
     portBeam([5.2, 4.5, z], [9.6, 11, z], 0.3, BL, C);
   }
-  for (const x of [5.2, 9.6]) portBox(0.8, 0.8, 7.6, BL, x, 11.3, 0, C);
+  for (const x of [5.2, 9.6]) box(0.8, 0.8, 7.6, BL, x, 11.3, 0, { C });
   for (const x of [5.2, 9.6])
-    for (const z of [-3.4, 3.4]) portBox(1.2, 0.6, 1.4, DK, x, 1.9, z, C);
+    for (const z of [-3.4, 3.4]) box(1.2, 0.6, 1.4, DK, x, 1.9, z, { C });
   for (const z of [-1.1, 1.1]) {
-    portBox(27, 0.75, 0.4, WH, -0.5, 12.2, z, C);
-    portBox(27, 0.2, 0.42, 0xd7dde0, -0.5, 11.85, z, C);
+    box(27, 0.75, 0.4, WH, -0.5, 12.2, z, { C });
+    box(27, 0.2, 0.42, 0xd7dde0, -0.5, 11.85, z, { C });
     for (let x = -13; x < 13; x += 2) portBeam([x, 11.85, z], [x + 2, 12.55, z], 0.12, WH, C);
   }
-  for (let x = -13; x <= 13; x += 4) portBox(0.25, 0.25, 2.6, WH, x, 12.55, 0, C);
+  for (let x = -13; x <= 13; x += 4) box(0.25, 0.25, 2.6, WH, x, 12.55, 0, { C });
   for (const z of [-3.4, 3.4]) {
     portBeam([5.2, 11.7, z], [7.4, 18, 0], 0.45, BL, C);
     portBeam([9.6, 11.7, z], [7.4, 18, 0], 0.45, BL, C);
@@ -7554,16 +7539,16 @@ function portBuild() {
     portBeam([7.4, 18, 0], [-4, 12.6, z], 0.09, DK, C);
     portBeam([7.4, 18, 0], [13, 12.6, z], 0.09, DK, C);
   }
-  portBox(4.4, 2.4, 3.2, 0xf2f2ee, 10.8, 13.8, 0, C);
-  portBox(4.42, 0.5, 3.22, BL, 10.8, 14.4, 0, C);
+  box(4.4, 2.4, 3.2, 0xf2f2ee, 10.8, 13.8, 0, { C });
+  box(4.42, 0.5, 3.22, BL, 10.8, 14.4, 0, { C });
   // トロリー（ブームの下を走る）＋運転席、振り子（ワイヤー・吊り具・コンテナ）
   const tr = new THREE.Group();
   tr.position.set(PORT_CELL, PORT_TROLLEY_Y + 0.35, 0);
   C.add(tr);
   port.tr = tr;
-  portBox(2.0, 0.7, 2.8, DK, 0, 0, 0, tr);
-  portBox(1.3, 1.2, 1.3, 0xf2f2ee, 0.2, -1.1, 1.9, tr);
-  portBox(1.32, 0.45, 1.32, 0x1E2226, 0.2, -0.95, 1.92, tr);
+  box(2.0, 0.7, 2.8, DK, 0, 0, 0, { tr });
+  box(1.3, 1.2, 1.3, 0xf2f2ee, 0.2, -1.1, 1.9, { tr });
+  box(1.32, 0.45, 1.32, 0x1E2226, 0.2, -0.95, 1.92, { tr });
   const pend = new THREE.Group();
   pend.position.set(0, -0.35, 0);
   tr.add(pend);
@@ -7573,15 +7558,12 @@ function portBuild() {
     [0.7, -0.4],
     [-0.7, 0.4],
     [0.7, 0.4]
-  ].map(([x, z]) => {
-    const m = portBox(0.05, 1, 0.05, DK, x, -0.5, z, pend);
-    return m;
-  });
+  ].map(([x, z]) => box(0.05, 1, 0.05, DK, x, -0.5, z, { pend }));
   const spr = new THREE.Group();
   pend.add(spr);
   port.spr = spr;
-  portBox(3.1, 0.28, 1.4, 0xffd600, 0, 0, 0, spr);
-  for (const x of [-1.2, -0.4, 0.4, 1.2]) portBox(0.22, 0.29, 1.42, 0x1E2226, x, 0, 0, spr);
+  box(3.1, 0.28, 1.4, 0xffd600, 0, 0, 0, { spr });
+  for (const x of [-1.2, -0.4, 0.4, 1.2]) box(0.22, 0.29, 1.42, 0x1E2226, x, 0, 0, { spr });
   return port;
 }
 
@@ -7659,7 +7641,8 @@ function portPop(text, x, y, col) {
 
 function portSplash(x) {
   for (let i = 0; i < 14; i++) {
-    const m = portBox(0.18, 0.18, 0.18, 0xffffff, x + R(-1.2, 1.2), 0.2, R(-0.6, 0.6), port.g);
+    const g = port.g;
+    const m = box(0.18, 0.18, 0.18, 0xffffff, x + R(-1.2, 1.2), 0.2, R(-0.6, 0.6), { g });
     port.fx.push({ m, v: [R(-2, 2), R(4, 8), R(-1, 1)], t: 0 });
   }
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.6, 0.9, 28), new THREE.MeshBasicMaterial({
@@ -10229,7 +10212,7 @@ function updateHumans(dt) {
     }
   }
 }
-// ================= 遊具の勝負（ベンチマーク走路・同期ブランコ） =================
+// ================= Playground Equipment Showdown (Benchmark Track & Synchronized Swings) =================
 const RACE_P = { x: -17, z: -11.5 };
 const SWING_P = { x: -13, z: -6 };
 const SW_W = 2.4;
@@ -10296,9 +10279,9 @@ function startMG(kind) {
 }
 const LANES = [-13.9, -12.1],
   MY_LANE = -10.3;
-// 走路の床（描画と同じ範囲：x -19.5〜19.5 / z -15.2〜-9.0）に少し余白をつけた範囲
+// An area covering the floor of the path (same range as the rendered area: x -19.5 to 19.5 / z -15.2 to -9.0), with some added margin
 const onTrack = p => (p.gy || 0) < 0.5 && p.x > -20 && p.x < 20 && p.z > -15.6 && p.z < -8.6;
-// 遊び相手を呼ぶ：自由なAIを近い順に n 体。遠ければ (x, z) のそばに来てもらう
+// Summon playmates: Find 'n' available AIs, starting with the closest ones. If they are far away, have them come near (x, z).
 function summonAI(n, x, z) {
   const list = freeNPCs().filter(d => d.state !== 'chess').sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z)).slice(0, n);
   list.forEach((d, i) => {
@@ -10598,7 +10581,8 @@ function updateMG(dt) {
     }
   }
 }
-// ---- サンドボックス遊び：砂を盛る。中ではあやしまれない ----
+
+// ---- Sandbox play: Piling up sand. You won't look suspicious while doing it. ----
 const SBX = {
   x0: -14,
   x1: -6,
@@ -16264,6 +16248,7 @@ function renderAll() {
 const SWING_AMP = 0.34;
 const SWING_IDLE_SPEED = 1.6;
 function step(dt, t) {
+  bc = broadcast.current;
   if (cine) cineTick(dt);
   // ---- 自分 ----
   me.doll.root.visible = GAME.phase !== 'gate' && !chessViewOn && !me.blasted;

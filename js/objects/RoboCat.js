@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CITY, sceneSpr } from '../../main.js';
+import { CITY, me, sceneSpr } from '../../main.js';
 import { mat, shadowMat } from '../data/Materials.js';
 import { TRAP_TX } from '../data/TRAP.js';
 import bubbleTexture from '../textures/Bubble.js';
@@ -186,7 +186,6 @@ export default class RoboCat {
   }
 
   #tickIdle(o, r, dt) {
-    const me = this.#dep('me');
     o.g.rotation.y = Math.atan2(me.x - o.x, me.z - o.z) + Math.PI;
 
     r.legs.forEach((leg, i) => {
@@ -225,7 +224,6 @@ export default class RoboCat {
   }
 
   #finishTransform(o) {
-    const me = this.#dep('me');
     const { w } = o;
     const T = TRAP_TX.robocat;
     const alive = () => w && !w.gone;
