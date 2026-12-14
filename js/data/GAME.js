@@ -1,4 +1,4 @@
-export let GAME = {
+export const GAME = {
   phase: 'gate',
   special: null,
   dlg: null,

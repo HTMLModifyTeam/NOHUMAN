@@ -865,7 +865,7 @@ export default class Trap {
 
     const hard = (d.susMe || 0) >= 25 && !!d.rumorFrom;
     const FREE = CONFIG.FREE_MODE;
-    dlg = {
+    GAME.dlg = {
       npc: d,
       q,
       t: 0,

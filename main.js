@@ -10267,11 +10267,11 @@ ALL_TX.story.q.chess = {
   done: ''
 };
 
-for (const k in QX) {
-  ALL_TX.rumor.q['x_' + k] = QX[k][0];
+for (const [k, v] of Object.entries(QX)) {
+  ALL_TX.rumor.q['x_' + k] = v[0];
   ALL_TX.story.q['x_' + k] = {
-    ask: QX[k][0],
-    goal: QX[k][1],
+    ask: v[0],
+    goal: v[1],
     done: 'Thanks. That really helped.'
   };
 }
