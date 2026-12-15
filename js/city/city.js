@@ -169,6 +169,7 @@ const SKYLINE_OFFSET = EDGE + 5;
 
 export default class City {
   static COLORS = COLORS;
+  static instance = null;
 
   seed;
   #random;

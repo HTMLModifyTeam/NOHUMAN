@@ -1,10 +1,11 @@
 import * as THREE from 'three';
-import { CITY, sceneSpr } from '../../../main.js';
+import { sceneSpr } from '../../../main.js';
 import bubbleTexture from '../../textures/Bubble.js';
 import { tagTexture } from '../../textures/Tag.js';
 import { R } from '../../utils/Random.js';
 import { angDiff, clamp, TAU } from '../../utils/MathUtils.js';
 import DollFactory from '../Doll.js';
+import City from '../../city/city.js';
 
 const doll = new DollFactory();
 const heartLevel = v => v >= 35 ? 3 : v >= 20 ? 2 : v >= 8 ? 1 : 0;
@@ -18,7 +19,7 @@ export default class Character {
     this.x = x;
     this.y = 0;
     this.z = z;
-    this.gy = CITY.heightAt(x, z) ?? 0;
+    this.gy = City.instance.heightAt(x, z) ?? 0;
     this.tx = x;
     this.tz = z;
     this._citySafe = { x: 0, z: 0 };

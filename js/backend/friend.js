@@ -1,4 +1,5 @@
-import { CITY, locomote, me, Music, npcs, store } from '../../main.js';
+import { locomote, me, Music, npcs, store } from '../../main.js';
+import City from '../city/city.js';
 import { FRIEND_TX } from '../data/FRIEND.js';
 import { CONFIG, GAME } from '../data/GAME.js';
 import { distance } from '../utils/MathUtils.js';
@@ -83,7 +84,7 @@ export default class Friend {
   }
 
   place(npc, target) {
-    const spot = CITY.nearest(target);
+    const spot = City.instance.nearest(target);
     npc.x = spot.x;
     npc.z = spot.z;
     npc.gy = spot.y || 0;

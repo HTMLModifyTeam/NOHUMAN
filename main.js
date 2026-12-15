@@ -103,7 +103,7 @@ const RESUME = (() => {
 
 
 const CITY = new City(RESUME ? RESUME.seed : params.has('city') ? Number(params.get('city')) : crypto.getRandomValues(new Uint32Array(1))[0]);
-export { CITY };
+City.instance = CITY;
 reqBGM(CITY.seed);
 
 const TX = ALL_TX;
@@ -10567,10 +10567,7 @@ function openQuest(d) {
   relNote(d, 'quest');
   if (qdlg || GAME.dlg || reporting || talking || matching) return;
   if (d.whisper) {
-    qdlg = {
-      d,
-      whisper: true
-    };
+    qdlg = { d, whisper: true };
     d.state = 'judged';
     d.moving = 0;
     d.anim = 'talk';

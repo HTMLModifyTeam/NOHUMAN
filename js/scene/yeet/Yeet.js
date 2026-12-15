@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { camera, CITY, guards, isOpenAtLevel, locomote, me, Music, npcs, ofx, refreshHC, sceneSpr, starPop, newTarget } from '../../../main.js';
+import { camera, guards, isOpenAtLevel, locomote, me, Music, npcs, ofx, refreshHC, sceneSpr, starPop, newTarget } from '../../../main.js';
 import { GUARD_POST } from '../../data/data.js';
 import { GRUDGE_TX } from '../../data/GRUDGE.js';
 import { JEER_TX, YEET_KINDS, YEET_SHOW_TX, YEET_TX } from '../../data/YEET.js';
@@ -7,6 +7,7 @@ import { textTex } from '../../utils/CanvasUtils.js';
 import { pick, pickItem, R } from '../../utils/Random.js';
 import { clamp, distance } from '../../utils/MathUtils.js';
 import { Balloon, Box, Cannon, Catapult, Dou, Fan, Golf, Hammer, Rocket, Seesaw, Sling, Tramp, Trash, Ufo } from './kinds/Kinds.js';
+import City from '../../city/city.js';
 
 class Yeet {
   /**
@@ -127,7 +128,7 @@ export default class YeetShow {
    */
   teleportNear(actor, target, radius) {
     const a = R(0, 6.28);
-    const p = CITY.nearest({
+    const p = City.instance.nearest({
       x: target.x + Math.cos(a) * radius,
       z: target.z + Math.sin(a) * radius
     });
@@ -175,7 +176,7 @@ export default class YeetShow {
         const a = base + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * Math.PI / 6;
         const x = d.x + Math.sin(a) * r;
         const z = d.z + Math.cos(a) * r;
-        if (open(x, z) && hasRoom(x, z) && CITY.lineClear({ x: d.x, z: d.z, gy }, { x, z, gy })) return { x, z };
+        if (open(x, z) && hasRoom(x, z) && City.instance.lineClear({ x: d.x, z: d.z, gy }, { x, z, gy })) return { x, z };
       }
     }
     return { x: d.x, z: d.z };
