@@ -15,7 +15,7 @@ export const escH = s => String(s).replace(/[&<>"]/g, c => (ESCAPE)[c]);
  * @param {string} s 
  * @returns {string}
  */
-const digitsOf = s => String(s).replace(/[,\s]/g, '');
+export const digitsOf = s => String(s).replace(/[,\s]/g, '');
 
 /**
  * @param {number} t 

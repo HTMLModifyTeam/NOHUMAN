@@ -1,4 +1,5 @@
 export const YEET_KINDS = ['dou', 'hammer', 'catapult', 'seesaw', 'cannon', 'sling', 'balloon', 'tramp', 'rocket', 'ufo', 'golf', 'trash', 'box'];
+
 export const YEET_TX = {
   dou: 'Heave-ho!',
   douGo: 'Up you go!',
@@ -23,6 +24,7 @@ export const YEET_TX = {
   fly: ['Waaaah', 'Eeeeek', 'Noooo'],
   cheer: ['It flew!', 'Bye-bye!', 'Human, ejected!', 'Nice distance.', 'See ya!']
 };
+
 export const YEET_SHOW_TX = {
   grab: ['Noooo!', 'Let me go!', 'W-wait!'],
   drag: ['*drag drag*', 'Ow ow ow', 'I can walk, you know'],

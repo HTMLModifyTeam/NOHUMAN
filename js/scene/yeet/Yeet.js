@@ -37,7 +37,7 @@ class Yeet {
     this.z = d.z;
 
     this.px = d.x;
-    this.py = gy;
+    this.py = this.gy;
     this.pz = d.z;
     this.rx = 0;
     this.ry = d.h;

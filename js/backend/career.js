@@ -100,7 +100,7 @@ export default class Career {
       clears: clear ? 1 : 0,
       runs: end ? 1 : 0
     };
-    for (const [key, values] of Object.enties(current)) {
+    for (const [key, values] of Object.entries(current)) {
       const already = this.runAdded[key] || 0;
       data[key] = (data[key] || 0) + Math.max(0, values - already);
       this.runAdded[key] = Math.max(already, values);

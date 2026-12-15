@@ -1,4 +1,3 @@
-import { paintCity } from '../city/city.js';
 import { canvasTex, makeCanvas } from '../utils/CanvasUtils.js';
 import { TAU } from '../utils/MathUtils.js';
 
@@ -96,9 +95,7 @@ function paintBenchmarkTrack(g, S) {
   fillWorldRect(g, S.lane, -19.5, -15.2, 39, 6.2);
 
   g.fillStyle = COLORS.white;
-  for (const z of LANE_LINES_Z) {
-    g.fillRect(PX(-18.5), PX(z) - 3, PL(37), 6);
-  }
+  for (const z of LANE_LINES_Z) g.fillRect(PX(-18.5), PX(z) - 3, PL(37), 6);
   g.fillRect(PX(-17) + PL(0.45), PX(-14.85), 7, PL(trackHeight));
 
   for (let row = 0; row < checkerRows; row++) {
@@ -137,7 +134,7 @@ function paintFloorLabel(g) {
   g.fillText('AI ONLY', PX(0), PX(13.2));
 }
 
-export function paintGround(S) {
+export function paintGround(S, CITY) {
   const g = groundCanvas.getContext('2d');
 
   paintBackground(g, S);
@@ -147,7 +144,7 @@ export function paintGround(S) {
   paintSandbox(g, S);
   paintTokens(g);
   paintFloorLabel(g);
-  paintCity(g, S, PX, PL);
+  CITY.paint(g, S, PX, PL);
 
   groundTex.needsUpdate = true;
 }

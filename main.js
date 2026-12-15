@@ -3,8 +3,7 @@ import Career from './js/backend/career.js';
 import Friend from './js/backend/friend.js';
 import Grudge from './js/backend/grudge.js';
 import PlayLog from './js/backend/PlayLog.js';
-import { generateCity } from './js/city/city.js';
-import { buildCity, createCityBatcher } from './js/city/city_build.js';
+import City from './js/city/city.js';
 import { bench, crowns, ob, obstacles, tree } from './js/city/objects.js';
 import { CAST, EXTRA_ROSTER, FAM, NUMS, SUFS, WORDS } from './js/data/AI.js';
 import { ARC_TX, arc } from './js/data/ARC.js';
@@ -102,7 +101,8 @@ const RESUME = (() => {
   } catch { return null; }
 })();
 
-const CITY = generateCity(RESUME ? RESUME.seed : params.has('city') ? Number(params.get('city')) : crypto.getRandomValues(new Uint32Array(1))[0]);
+
+const CITY = new City(RESUME ? RESUME.seed : params.has('city') ? Number(params.get('city')) : crypto.getRandomValues(new Uint32Array(1))[0]);
 export { CITY };
 reqBGM(CITY.seed);
 
@@ -313,8 +313,8 @@ const randIn = a => CITY.randIn(a);
 
 // CITY: replace the entire fixed plaza/cafe/alley mesh block.
 const CITY_SIGNS = [];
-const CITY_VIEW = buildCity(CITY_SIGNS);
-const CITY_BATCH = createCityBatcher(sceneGeo);
+const CITY_VIEW = CITY.build(CITY_SIGNS);
+const CITY_BATCH = City.createBatcher(sceneGeo);
 // 舞うもの（花びら・落ち葉・雪）
 const PART_N = 420,
   partPos = new Float32Array(PART_N * 3),
@@ -1957,7 +1957,7 @@ function sflyAbort() {
 }
 [againBtn, eAgainBtn].forEach(v => v.addEventListener('click', () => location.reload()));
 
-const trap = new Trap({ closeDialog, focusInput, resetSendInput, answer, playLog, story });
+const trap = new Trap({ closeDialog, focusInput, resetSendInput, answer, playLog });
 const trapStage = () => (story.trapN || 0) < 2 ? 1 : (story.trapN || 0) < 6 ? 2 : 3;
 
 function closeDialog() {

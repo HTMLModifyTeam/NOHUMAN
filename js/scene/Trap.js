@@ -8,6 +8,7 @@ import RoboCat from '../objects/RoboCat.js';
 import { textTex } from '../utils/CanvasUtils.js';
 import { sceneGeo } from '../utils/GeoUtils.js';
 import { arctanInverse, distance } from '../utils/MathUtils.js';
+import { digitsOf } from '../utils/StringUtils.js';
 import { pick, R } from '../utils/Random.js';
 import { $ } from '../utils/utils.js';
 import Story from './Story.js';
@@ -343,7 +344,7 @@ export default class Trap {
   }
 
   tickHardHint() {
-    if (!dlg?.hardQ || GAME.dlg.hardHint || GAME.dlg.judging || GAME.dlg.t <= GAME.dlg.hardQ.lim) return;
+    if (!GAME.dlg?.hardQ || GAME.dlg.hardHint || GAME.dlg.judging || GAME.dlg.t <= GAME.dlg.hardQ.lim) return;
     GAME.dlg.hardHint = true;
     $('dHint').textContent = HQ.slowHint;
     GAME.dlg.npc.say(HQ.tap, 2);
