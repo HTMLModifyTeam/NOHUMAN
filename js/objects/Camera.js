@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { setV } from '../../main.js';
 
 export default class Camera extends THREE.PerspectiveCamera {
   #shakeTime = 0;

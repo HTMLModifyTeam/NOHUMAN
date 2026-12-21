@@ -1,10 +1,10 @@
-import { bcBusy, bcHold, camera, escorts, guards, hiddenLeft, Music, npcs } from '../../main.js';
+import { bcBusy, bcHold, camera, escorts, guards, hiddenLeft, Music, npcs, relNote } from '../../main.js';
 import { arc } from '../data/ARC.js';
 import { BC_TX } from '../data/BROADCAST.js';
 import { GAME } from '../data/GAME.js';
 import RainFx from '../fx/RainFx.js';
 import ScanBeam from '../objects/ScanBeam.js';
-import { pick, R, rnd } from '../utils/Random.js';
+import { pick, R, rnd, shuffle } from '../utils/Random.js';
 import { $ } from '../utils/utils.js';
 import { MINIGAMES } from './minigames/index.js';
 import { EXCLUDED_STATES } from './minigames/Minigame.js';
@@ -27,21 +27,12 @@ const SWEEP_TEXT = {
 
 const COOLDOWN = () => R(90, 120);
 
-function shuffle(list) {
-  const out = [...list];
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [out[i], out[j]] = [out[j], out[i]];
-  }
-  return out;
-}
-
 const BC_ORDER = shuffle(Object.keys(MINIGAMES));
 
 export default class Broadcast {
   #jumpBtn = $('jump');
 
-  constructor(playLog, trap) {
+  constructor(env) {
     this.playLog = playLog;
     this.trap = trap;
 
@@ -52,6 +43,12 @@ export default class Broadcast {
     this.order = 0;
     this.rainFx = new RainFx(camera);
     this.scanBeam = new ScanBeam();
+
+    Object.assign(this, {
+      playLog: null,
+      trap: null,
+      note: () => null,
+    }, env);
   }
 
   get root() {
@@ -191,6 +188,7 @@ export default class Broadcast {
       this.sweepQueue = null;
       return;
     }
+
     this.updateSweep();
     if (!this.current) {
       this.timer -= dt;
@@ -199,10 +197,12 @@ export default class Broadcast {
       else this.timer = 3;
       return;
     }
+
     if (bcHold()) {
       this.hold(dt);
       return;
     }
+
     this.resume();
     const cur = this.current;
     const prevSecond = Math.floor(cur.t);

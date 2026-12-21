@@ -6,8 +6,11 @@ export const EXCLUDED_STATES = ['leaving', 'event', 'chess', 'judged'];
 export default class Minigame {
   static kind = '';
 
+  /** @param {import('../Broadcast.js').default} host  */
   constructor(host) {
+    /** @type {import('../Broadcast.js').default} */
     this.host = host;
+
     this.kind = new.target.kind;
     this.t = 0;
     this.ph = 0;
@@ -34,6 +37,7 @@ export default class Minigame {
     this.fails.push(npc);
   }
 
+  /** @returns {Boolean} */
   shouldTick() {
     return false;
   }

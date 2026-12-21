@@ -53,7 +53,7 @@ const zeroFindBtn = $('findZeroBtn');
 const musicBtn = $('musicBtn');
 
 const ixEl = $('ix');
-const lwInput = $('lw');
+let lwInput = $('lw');
 const meter = $('meter');
 const ta = $('dIn');
 const sendBtn = $('dSend');
@@ -67,7 +67,6 @@ const params = new URLSearchParams(location.search);
 if (CONFIG.MANUAL || CONFIG.SKIP) document.body.classList.add('qc');
 
 const onRosterName = n => CAST.some(c => c[0] === n) || EXTRA_ROSTER.some(c => c[0] === n);
-const FREE_MODE = params.get('mode') !== 'choice';
 
 function resetSendInput(ph) {
   const send = $('dSend');
@@ -101,7 +100,6 @@ const RESUME = (() => {
   } catch { return null; }
 })();
 
-
 const CITY = new City(RESUME ? RESUME.seed : params.has('city') ? Number(params.get('city')) : crypto.getRandomValues(new Uint32Array(1))[0]);
 City.instance = CITY;
 reqBGM(CITY.seed);
@@ -119,7 +117,7 @@ document.querySelectorAll('[data-t]').forEach(el => {
   if (typeof v === 'string') el.innerHTML = v;
 });
 
-// ================= レンダラー =================
+// ================= Renderer =================
 const renderer = new THREE.WebGLRenderer({ powerPreference: 'high-performance' });
 renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
 renderer.autoClear = false;
@@ -138,7 +136,7 @@ for (const [x, z, w, d] of [[0, -460, 1600, 800], [0, 460, 1600, 800], [-444, 0,
   sceneGeo.add(m);
 }
 
-// ================= 柵と門 =================
+// ================= Fences and Gates =================
 buildFence();
 buildGate(0, 17);
 
@@ -151,7 +149,6 @@ export function board(tex, x, z, ry, y = 1.55, w = 1.7) {
 }
 
 {
-  const tex = boardTexture(null, true);
   for (const [x, z, ry] of [
     [5.6, 17.07, 0],
     [-22.07 + 0.14, 6, Math.PI / 2],
@@ -160,7 +157,7 @@ export function board(tex, x, z, ry, y = 1.55, w = 1.7) {
     [9, -17 + 0.07, 0],
     [-12, 17 - 0.07, Math.PI],
     [12, 17 - 0.07, Math.PI]
-  ]) board(tex, x, z, ry);
+  ]) board(boardTexture(null, true), x, z, ry);
 }
 // Name tags for playground equipment (adapted for AI)
 function eqSign(x, z, ry, ja, sub, en) {
@@ -329,7 +326,7 @@ const partMat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.13 });
 const parts = new THREE.Points(partGeo, partMat);
 parts.frustumCulled = false;
 sceneSpr.add(parts);
-// 光：上・前・左から。トゥーン素材（人形）にだけ効き、ほかの塗りっぱなしの絵には影響しない
+// Lighting: From above, the front, and the left. Affects only the toon-shaded elements (the figures); has no impact on the rest of the illustration, which uses flat coloring.
 {
   const sun = new THREE.DirectionalLight(0xffffff, 0.58 * Math.PI);
   sun.position.set(-0.5, 1, 0.55);
@@ -342,14 +339,14 @@ export const npcs = CAST.map(([n, f]) => {
   return new Character(n, f, q.x, q.z);
 });
 {
-  const pool = EXTRA_ROSTER.slice().map(_v => [rnd(), _v]).sort((_a, _b) => _a[0] - _b[0]).map(_p => _p[1]),
-    who = npcs.slice().map(_v => [rnd(), _v]).sort((_a, _b) => _a[0] - _b[0]).map(_p => _p[1]).slice(0, 6);
+  const pool = mix(EXTRA_ROSTER, rnd);
+  const who = mix(npcs, rnd).slice(0, 6);
   who.forEach((d, i) => {
     const e = pool[i];
     if (e) d.setName(e[0], e[1]);
   });
 }
-// 人間の名乗り：たいていは名簿にある（今いない）AIの名前。ときどき公園のAIと同じ名前、まれに名簿にない名前
+// Human-adopted names: Usually the names of AIs that appear on the registry (though not currently present). Sometimes they match the names of AIs in the park; rarely, they are names not found on the registry at all.
 function humanName() {
   const r = rnd(),
     live = n => npcs.some(d => d.name === n && !d.gone);
@@ -372,7 +369,7 @@ function humanName() {
   } while ((onRosterName(name) || live(name)) && ++guard < 50);
   return { name, f };
 }
-// まぎれた人間役（AIのふりをした人間。こちらで動かす）。毎回ちがう名前・場所・くせ。1体は本物と同じ名前を名乗ることがある
+// A human posing as an AI (controlled by us). Each instance features a different name, location, and set of quirks. In some cases, one of these may use the same name as the genuine AI.
 {
   for (let i = 0; i < 4; i++) {
     const { name, f } = humanName();
@@ -1237,7 +1234,7 @@ function outSkipKeys() {
 }
 
 function lastWordsOpen() {
-  let lwInput = $('lw');
+  lwInput = $('lw');
   const T = LW_TX;
   if (!lwInput) {
     lwInput = document.createElement('div');
@@ -1289,7 +1286,7 @@ function lastWordsNudge() {
   r.classList.remove('nudge');
   void r.offsetWidth;
   r.classList.add('nudge');
-  el.querySelector('.in').placeholder = LW_TX.askPh;
+  lwInput.querySelector('.in').placeholder = LW_TX.askPh;
 }
 
 function lastWordsClose(now) {
@@ -1968,7 +1965,7 @@ function closeDialog() {
   $('dFree').style.display = 'none';
   $('dChoices').style.display = '';
   $('dHint').textContent = '';
-  try { ta.blur(); } catch {}
+  try { ta.blur(); } catch { }
   const d = GAME.dlg.npc;
   GAME.dlg = null;
   askT = R(24, 38);
@@ -2326,7 +2323,7 @@ function sendFree() {
 
 function answer(i) {
   if (!GAME.dlg) return;
-  const c = GAME.dlg.ch[i], d = GAME.dlg.npc;
+  const c = GAME.dlg.ch[i], d = GAME.dlg.npc, qq = GAME.dlg.q?.q;
   if (!c) return;
   closeDialog();
   if (c.out) {
@@ -2397,7 +2394,11 @@ function chooseAsker() {
 
 const bookOn = () => $('book').classList.contains('on');
 
-const broadcast = new Broadcast(playLog, trap);
+const broadcast = new Broadcast({
+  playLog: playLog,
+  trap: trap,
+  note: note
+});
 let bc = null;
 const scanBeam = broadcast.scanBeam;
 
@@ -5179,7 +5180,7 @@ function rgDefTick(dt) {
   const defSet = dirArrow(d, me);
   if (!arc.battle) arcBar(true, `<b>${T.bar}</b>${escH(T.go(d.name))} <span>${escH(T.left(Math.round(dd)))}</span><i>${escH(T.you(defSet))}</i>`);
 }
-// ボス（と一味）が、ほかのAIにきみのよい評判を話す
+// The boss (and his crew) speak well of you to other AIs
 function rgPraise() {
   const G = RG_TX,
     a = [rogue, ...followers].filter(d => d.arcFree).map(_v => [Math.random(), _v]).sort((_a, _b) => _a[0] - _b[0]).map(_p => _p[1])[0];
@@ -5674,7 +5675,7 @@ function rogueFinale() {
             if (!d.gone) d.say(pick(T.rise), 2.8);
           }, 200 + i * 260);
         });
-        c.tagOnly = crew; // 一味以外の名札は隠す（カメラの前に大きく出ていた）
+        c.tagOnly = crew; // Hide name tags other than those of the crew members (as they were prominently visible in front of the camera)
         arcFlash('rgba(255,79,154,.5)');
         Music.win();
         countPop(RG_TX.up.rise);
@@ -5806,22 +5807,22 @@ function evBanner(kind, kick, title, subHTML) {
 }
 
 // ================= 3D Set (Outside the City): Cooling Patrol, Fountain Memory Test, Antenna Reception Check =================
-const SETS = {},
-  SET_POS = {
-    cool: { x: 660, y: 0, z: 0 },
-    memory: { x: -660, y: 0, z: 0 },
-    antenna: { x: 0, y: 0, z: 660 }
-  };
+const SETS = {};
+const SET_POS = {
+  cool: { x: 660, y: 0, z: 0 },
+  memory: { x: -660, y: 0, z: 0 },
+  antenna: { x: 0, y: 0, z: 660 }
+};
 let setOn = null;
-const setV = new THREE.Vector3(),
-  setRay = new THREE.Raycaster();
+export const setV = new THREE.Vector3();
+const setRay = new THREE.Raycaster();
 setRay.layers.enableAll();
 
 function setShow(k) {
   setOn = k;
-  for (const n in SETS) {
-    SETS[n].g.visible = n === k;
-    SETS[n].soft.visible = n === k;
+  for (const [k, v] of Object.entries(SETS)) {
+    v.g.visible = n === k;
+    v.soft.visible = n === k;
   }
   $('tap3d').style.display = k === 'cool' || k === 'memory' ? 'block' : 'none';
 }
@@ -6880,6 +6881,7 @@ function portStep(dt) {
 }
 // 遊んでいる間のカメラ：岸壁の手前の高いところから、クレーンと船を見る（パネルの上の空きに収まるよう距離を合わせる）
 const portV = new THREE.Vector3();
+const PORT_OFFSETS = [[-12.5, 2.4, 0], [5, 2.4, 0], [-12.5, 12.2, 0], [5, 12.2, 0], [-12.5, 2.4, 2.4], [5, 2.4, 2.4]];
 
 function portCam() {
   // スマホ（縦長）：クレーン全体でなく、トロリーが動く範囲と積む場所に寄せる。パネルの上の空きの真ん中に来るよう少し持ち上げる
@@ -9886,8 +9888,8 @@ function onScreen(d, r = 12) {
   _scrV.set(d.x, (d.gy || 0) + 1.1, d.z).project(camera);
   return _scrV.z < 1 && Math.abs(_scrV.x) < 0.95 && Math.abs(_scrV.y) < 0.95 && CITY.lineClear(me, d);
 }
-const sightings = [];
 
+const sightings = [];
 function witness(d, type) {
   if (!TX.tip.act[type]) return;
   if (onScreen(d)) relNote(d, 'tell', type); // 「きみが見た」は、本当に画面に映っていた時だけ
@@ -10190,7 +10192,7 @@ const ROGUE_SPOTS = {
   gym: { x: 13, z: -2.6 },
   ...CITY.rogueSpots
 };
-const CLUE_ORDER = ['spot', 'speech', 'habit'].map(_v => [Math.random(), _v]).sort((_a, _b) => _a[0] - _b[0]).map(_p => _p[1]).concat(['follower']);
+const CLUE_ORDER = mix(['spot', 'speech', 'habit']).concat(['follower']);
 // 名前ではわからない手がかり（危険AIは実在のAIの名札をつけているので、名前で見分けられない）
 const CLUE2_TX = {
   speech: 'The dangerous AI plotting human extinction keeps saying "efficient" when it talks.',
@@ -10802,7 +10804,7 @@ function updateStory(dt) {
   if (lv > story.level) {
     story.level = lv;
     {
-      const t = npcs.filter(o => d.freeTalker && !o.rogue && !o.follower && distance(o, me) < 12).sort((x, y) => distance(x, me) - distance(y, me))[0];
+      const t = npcs.filter(o => o.freeTalker && !o.rogue && !o.follower && distance(o, me) < 12).sort((x, y) => distance(x, me) - distance(y, me))[0];
       if (t) t.say(lv === 2 ? TX.rumor.lv2 : TX.rumor.lv3, 3.5);
     }
     story.baitT = Math.min(story.baitT, 12);
@@ -12433,7 +12435,7 @@ function friendMsgTick(dt) {
   if ((F.wait -= dt) > 0) return;
   F.wait = 2;
   const pool = npcs.filter(o => o.isAvailable && !o.rogue && !o.follower && o.freeTalker && pathLen(o, me.x, me.z) < 60);
-  F.by = pool.filter(o => (o.trust || 0) >= 15).sort((a, b) => distance(a, me) - distance(b, me))[0] || pool.filter(o => (o.trust || 0) >= 5).sort((a, b) => distance(a, me) - distance(b, me))[0] || pool.filter(o => (o.susMe || 0) < 25 && distance(o, me) < 30).sort((a, b) => distance(a, me) - distance(b, me))[0] || null;
+  F.by = pool.filter(o => o.trust >= 15).sort((a, b) => distance(a, me) - distance(b, me))[0] || pool.filter(o => o.trust >= 5).sort((a, b) => distance(a, me) - distance(b, me))[0] || pool.filter(o => o.susMe < 25 && distance(o, me) < 30).sort((a, b) => distance(a, me) - distance(b, me))[0] || null;
   F.walk = 0;
 }
 // あやしさが70を超えたら、取り返し方を教えに来る（55を下回ったら、また教えてくれる）
@@ -13482,7 +13484,7 @@ const endTouch = e => {
 };
 canvas.addEventListener('touchend', endTouch);
 canvas.addEventListener('touchcancel', endTouch);
-// ================= 入口（ロボット確認と名札） =================
+// ================= Entrance (Robot Verification and Name Tag) =================
 const sel = {
   fam: 'GEMINI',
   word: '',
@@ -13527,7 +13529,7 @@ chips('rNum', NUMS, 'num');
 chips('rSuf', SUFS, 'suf');
 for (const id of ['customName', 'customFamily']) $(id).addEventListener('input', refreshBuilder);
 refreshBuilder();
-$('how').textContent = FREE_MODE ? (CONFIG.IS_TOUCH ? TX.free.howTouch : TX.free.howPC) : (CONFIG.IS_TOUCH ? TX.howTouch : TX.howPC);
+$('how').textContent = CONFIG.FREE_MODE ? (CONFIG.IS_TOUCH ? TX.free.howTouch : TX.free.howPC) : (CONFIG.IS_TOUCH ? TX.howTouch : TX.howPC);
 let gateStareT = 0;
 
 function gateFront() {
@@ -13536,7 +13538,7 @@ function gateFront() {
     [-0.4, 20.3],
     [0.9, 21.6],
     [-1.3, 22.4]
-  ]; // 門の外で歩けるのは門からの通路（x -2〜1）だけ。入場カード（PCは左）に隠れない門の正面に並べる   // 門の外で歩けるのは門からの通路（x -2〜1）だけ。入場カード（PCは左）に隠れない門の正面に並べる
+  ]; // Outside the gate, movement is restricted to the path leading from the gate (x: -2 to 1). Line up directly in front of the gate, in a spot not obscured by the entry card (which is on the left).
   const pool = npcs.filter(d => d.isAvailable).sort((a, b) => distance(a, { x: 0, z: 17 }) - distance(b, { x: 0, z: 17 }));
   for (const [x, z] of P) {
     const q = CITY.nearest({ x, z });
@@ -13774,7 +13776,7 @@ const relNodes = new Map(),
 let relSel = null,
   bookTab = 'rel';
 
-function relNote(d, key, extra) {
+export function relNote(d, key, extra) {
   if (!d || d === me || d.state === 'guard' || GAME.phase !== 'play') return;
   let n = relNodes.get(d);
   if (!n) {
@@ -15069,18 +15071,18 @@ function battleLive(dt) {
     }
     return;
   }
-  // 流れるコメント：形勢で、味方寄り・敵寄りのコメントが増える
+  // Scrolling comments: The number of comments favoring one's own side or the opposing side shifts based on the state of play.
   if ((nicoT -= dt) <= 0) {
     nicoT = R(0.8, 1.7);
     const r = rnd(),
       list = r < 0.25 + (B.p - 0.5) * 0.6 ? 'pro' : r < 0.5 + (B.p - 0.5) * 0.2 ? 'neu' : 'anti';
     nico(pickItem(T[list], 'nl' + list), list === 'pro' ? 'g' : list === 'anti' ? 'b' : '');
   }
-  // 大型ビジョンの前にいるAIは、立ち止まって見上げる
+  // The AI ​​in front of the large-scale display stops and looks up.
   if ((watchT -= dt) <= 0) {
     watchT = R(2.5, 4.5);
-    const inCrowd = new Set(B.crowd.map(m => m.d)),
-      S = screens.filter(S => distance(S, me) < 45).sort((a, b) => distance(a, me) - distance(b, me))[0];
+    const inCrowd = new Set(B.crowd.map(m => m.d));
+    const S = screens.filter(S => distance(S, me) < 45).sort((a, b) => distance(a, me) - distance(b, me))[0];
     if (S) {
       const v = npcs.filter(o => !o.gone && !inCrowd.has(o) && o !== B.c && (o.state === 'wander' || o.state === 'idle') && !o.convBusy && distance(o, S) < 24).map(_v => [rnd(), _v]).sort((_a, _b) => _a[0] - _b[0]).map(_p => _p[1])[0];
       if (v) {

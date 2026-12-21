@@ -1,4 +1,5 @@
-import { CITY, guards, me, npcs } from '../../../main.js';
+import { guards, me, npcs } from '../../../main.js';
+import City from '../../city/city.js';
 import Minigame, { EXCLUDED_STATES } from './Minigame.js';
 
 const IDLE_STATES = ['wander', 'idle'];
@@ -10,7 +11,7 @@ export default class AssemblyMinigame extends Minigame {
     this.limit = 20;
     for (const d of npcs) {
       if (d.gone || EXCLUDED_STATES.includes(d.state)) continue;
-      const spot = CITY.randIn('park');
+      const spot = City.instance.randIn('park');
       Object.assign(d, {
         tx: spot.x,
         tz: spot.z,

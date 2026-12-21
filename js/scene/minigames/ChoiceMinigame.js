@@ -64,10 +64,12 @@ export default class ChoiceMinigame extends Minigame {
     this.end(false, B.late, this.lateSuspicion, B.why);
   }
 
+  /** @override */
   shouldTick() {
     return true;
   }
 
+  /** @override */
   update() {
     this.show(this.text.t, this.body, Math.max(0, Math.ceil(this.limit - this.t)));
     this.timedOut();

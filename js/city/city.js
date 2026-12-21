@@ -409,9 +409,7 @@ export default class City {
   }
 
   #idAt(x, z) {
-    return x < -HALF || z < -HALF || x >= HALF || z >= HALF
-      ? -1
-      : Math.floor((z + HALF) / TILE) * SIZE + Math.floor((x + HALF) / TILE);
+    return x < -HALF || z < -HALF || x >= HALF || z >= HALF ? -1 : Math.floor((z + HALF) / TILE) * SIZE + Math.floor((x + HALF) / TILE);
   }
 
   #point(i) {
@@ -552,8 +550,7 @@ export default class City {
     this.zones.forEach((zone, index) => {
       if (index === 0 || !zone.rooftop) return;
       const linked = index < 3;
-      const height =
-        zone.kind === 'skydeck' && this.#random() < 0.5 ? 4.8 : zone.kind === 'harbor' ? LEVEL * this.#integer(1, 3) : ROOF;
+      const height = zone.kind === 'skydeck' && this.#random() < 0.5 ? 4.8 : zone.kind === 'harbor' ? LEVEL * this.#integer(1, 3) : ROOF;
       const rear = zone.z0 + 8;
       this.#rect(zone.x0, zone.z0, zone.x1, rear, height, zone.id);
       if (linked) this.#rect(zone.x0, zone.z0, zone.x1, SKYWAY_Z1, ROOF, zone.id);
@@ -1021,16 +1018,7 @@ export default class City {
       0
     ]);
     frame.userData.cityLive = true;
-    const boards = [1, -1].map(side =>
-      board(
-        boardTexture(lines),
-        x + Math.sin(ry) * 0.07 * side,
-        z + Math.cos(ry) * 0.07 * side,
-        ry + (side < 0 ? Math.PI : 0),
-        y,
-        w
-      )
-    );
+    const boards = [1, -1].map(side => board(boardTexture(lines), x + Math.sin(ry) * 0.07 * side, z + Math.cos(ry) * 0.07 * side, ry + (side < 0 ? Math.PI : 0), y, w));
     for (const b of boards) if (b?.material) b.material.transparent = true;
     this.#signs?.push({ x, y, z, ry, hw, hh, fr: frame, bs: boards, a: 1 });
     return { x, z };
@@ -1046,12 +1034,7 @@ export default class City {
       const t = this.tiles[i];
       if (used[i] || !this.#isMergeable(t) || t.h <= 0) continue;
       const harbor = t.zone === 'harbor';
-      const matches = j =>
-        j < COUNT &&
-        !used[j] &&
-        this.#isMergeable(this.tiles[j]) &&
-        this.tiles[j].h === t.h &&
-        (this.tiles[j].zone === 'harbor') === harbor;
+      const matches = j => j < COUNT && !used[j] && this.#isMergeable(this.tiles[j]) && this.tiles[j].h === t.h && (this.tiles[j].zone === 'harbor') === harbor;
       const rowMatches = (start, width) => {
         for (let k = 0; k < width; ++k) if (!matches(start + k)) return false;
         return true;
@@ -1161,12 +1144,7 @@ export default class City {
   #buildSkyline() {
     for (let a = -EDGE; a <= EDGE; a += 8) {
       const height = 12 + ((Math.abs(a) + (this.seed ?? 0)) % 5) * 3;
-      for (const [x, z, w, d] of [
-        [a, -SKYLINE_OFFSET, 7, 8],
-        [a, SKYLINE_OFFSET, 7, 8],
-        [-SKYLINE_OFFSET, a, 8, 7],
-        [SKYLINE_OFFSET, a, 8, 7]
-      ]) {
+      for (const [x, z, w, d] of [[a, -SKYLINE_OFFSET, 7, 8], [a, SKYLINE_OFFSET, 7, 8], [-SKYLINE_OFFSET, a, 8, 7], [SKYLINE_OFFSET, a, 8, 7]]) {
         box(w, height, d, COLORS.white, x, height / 2, z);
         box(w + 0.04, 0.8, d + 0.04, COLORS.dark, x, height * 0.68, z);
         box(w + 0.04, 0.5, d + 0.04, COLORS.grey, x, height * 0.32, z);
@@ -1332,9 +1310,7 @@ export default class City {
           this.#jets.push({ m: cyl(0.06, 0.1, 1, COLORS.water, x, 2.2, z, 10) });
           for (let k = 0; k < 6; k++) {
             const angle = (k * Math.PI) / 3;
-            this.#jets.push({
-              m: cyl(0.025, 0.045, 0.6, COLORS.water, x + Math.cos(angle) * 1.45, 0.5, z + Math.sin(angle) * 1.45, 6)
-            });
+            this.#jets.push({ m: cyl(0.025, 0.045, 0.6, COLORS.water, x + Math.cos(angle) * 1.45, 0.5, z + Math.sin(angle) * 1.45, 6) });
           }
           this.#sign([...TXA.fountain, CTX.header], x, 1.3, z + 3.2, 0, 2.7);
           const zone = this.#zoneOf(p.zone);

@@ -11,8 +11,13 @@ export default class RebootMinigame extends Minigame {
 
   constructor(host) {
     super(host);
+
+    /** @type {import('../../objects/Characters/Character.js').default[]} */
     this.slip = [];
+
+    /** @type {Boolean} */
     this.bad = false;
+
     this.mx = 0;
     this.mz = 0;
   }
@@ -21,10 +26,15 @@ export default class RebootMinigame extends Minigame {
     this.slip = npcs.filter(d => d.human && !d.gone && rnd() < 0.5);
   }
 
+  /**
+   * @override
+   * @returns {Boolean}
+  */
   shouldTick() {
     return this.t < COUNTDOWN;
   }
 
+  /** @override */
   update() {
     const B = this.text;
     if (this.ph === 0) {
@@ -45,7 +55,7 @@ export default class RebootMinigame extends Minigame {
       d.slipped = true;
       this.markFail(d);
       d.say(pick(B.slip), 2.4);
-      note(d, 'scratch');
+      this.host.note(d, 'scratch');
       d.anim = 'scratch';
     }
     if (left > 0) return;

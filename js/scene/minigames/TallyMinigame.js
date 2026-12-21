@@ -17,6 +17,7 @@ export default class TallyMinigame extends ChoiceMinigame {
       if (d.gone || areaOf(d) !== 'park') continue;
       counts[d.fam] = (counts[d.fam] || 0) + 1;
     }
+
     const families = Object.keys(counts);
     const pool = [3, 2, 1].map(min => families.filter(k => counts[k] >= min)).find(list => list.length) || [];
     const family = pool.length ? pick(pool) : 'GPT';

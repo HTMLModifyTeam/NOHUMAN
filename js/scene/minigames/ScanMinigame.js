@@ -22,10 +22,15 @@ export default class ScanMinigame extends Minigame {
     for (const d of npcs) d.flinched = false;
   }
 
+  /**
+   * @override
+   * @returns {Boolean}
+  */
   shouldTick() {
     return this.t < WARMUP;
   }
 
+  /** @override */
   update() {
     const B = this.text;
     if (this.t < WARMUP) {

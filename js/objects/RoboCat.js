@@ -1,14 +1,14 @@
 import * as THREE from 'three';
-import { CITY, me, sceneSpr } from '../../main.js';
+import { me, sceneSpr } from '../../main.js';
+import City from '../city/city.js';
 import { mat, shadowMat } from '../data/Materials.js';
 import { TRAP_TX } from '../data/TRAP.js';
 import bubbleTexture from '../textures/Bubble.js';
 import { textTex } from '../utils/CanvasUtils.js';
 import { sceneGeo, shadowGeo } from '../utils/GeoUtils.js';
+import { TAU } from '../utils/MathUtils.js';
 import { pick, R } from '../utils/Random.js';
 import DollFactory from './Doll.js';
-import { TAU } from '../utils/MathUtils.js';
-import Trap from '../scene/Trap.js';
 
 const COLORS = Object.freeze({
   fur: 0xF4F1EA,
@@ -170,7 +170,7 @@ export default class RoboCat {
     const { position, rotation } = o.g;
     position.x = o.x;
     position.z = o.z;
-    position.y = CITY.heightAt(o.x, o.z) ?? position.y;
+    position.y = City.instance.heightAt(o.x, o.z) ?? position.y;
     rotation.y = Math.atan2(dx, dz) + Math.PI;
 
     r.walk += dt * 11;
@@ -230,7 +230,7 @@ export default class RoboCat {
       Object.assign(w, {
         x: o.x,
         z: o.z,
-        gy: CITY.heightAt(o.x, o.z) ?? w.gy,
+        gy: City.instance.heightAt(o.x, o.z) ?? w.gy,
         state: 'idle',
         wait: 6,
         moving: 0,
@@ -249,7 +249,7 @@ export default class RoboCat {
         wait: 4.5,
         moving: 0,
         path: null,
-        gy: CITY.heightAt(w.x, w.z) ?? w.gy,
+        gy: City.instance.heightAt(w.x, w.z) ?? w.gy,
         convBusy: true
       });
       setTimeout(() => w.convBusy = false, 3800);

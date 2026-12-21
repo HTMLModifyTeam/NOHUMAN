@@ -1,4 +1,5 @@
-import { CITY, me, npcs } from '../../../main.js';
+import { me, npcs } from '../../../main.js';
+import City from '../../city/city.js';
 import { R, pick, rnd } from '../../utils/Random.js';
 import Minigame from './Minigame.js';
 
@@ -18,7 +19,7 @@ export default class RainMinigame extends Minigame {
     this.bad = false;
     for (const d of npcs) {
       if (!d.human || d.gone || d.state === 'leaving' || rnd() >= 0.6) continue;
-      const spot = CITY.randIn('cafe');
+      const spot = City.instance.randIn('cafe');
       Object.assign(d, {
         tx: spot.x,
         tz: spot.z,

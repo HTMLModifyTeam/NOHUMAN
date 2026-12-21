@@ -1,4 +1,5 @@
-import { CITY, guards, locomote, me, Music, npcs, store } from '../../main.js';
+import { guards, locomote, me, Music, npcs, store } from '../../main.js';
+import City from '../city/city.js';
 import { GAME } from '../data/GAME.js';
 import { GRUDGE_TX } from '../data/GRUDGE.js';
 import { distance } from '../utils/MathUtils.js';
@@ -94,7 +95,7 @@ export default class Grudge {
     const heading = me.h || 0;
     const fx = -Math.sin(heading);
     const fz = -Math.cos(heading);
-    const spot = CITY.nearest({
+    const spot = City.instance.nearest({
       x: me.x + fx * 2.8 + 0.5,
       z: me.z + fz * 2.8
     });

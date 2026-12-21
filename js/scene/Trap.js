@@ -1,4 +1,5 @@
-import { CITY, me, Music, npcs, sceneSpr } from '../../main.js';
+import { me, Music, npcs, relNote, sceneSpr } from '../../main.js';
+import City from '../city/city.js';
 import { Q_SCORE } from '../data/data.js';
 import { CONFIG, GAME } from '../data/GAME.js';
 import { mat } from '../data/Materials.js';
@@ -8,8 +9,8 @@ import RoboCat from '../objects/RoboCat.js';
 import { textTex } from '../utils/CanvasUtils.js';
 import { sceneGeo } from '../utils/GeoUtils.js';
 import { arctanInverse, distance } from '../utils/MathUtils.js';
-import { digitsOf } from '../utils/StringUtils.js';
 import { pick, R } from '../utils/Random.js';
+import { digitsOf } from '../utils/StringUtils.js';
 import { $ } from '../utils/utils.js';
 import Story from './Story.js';
 
@@ -527,13 +528,13 @@ export default class Trap {
       rz = -Math.sin(yaw);
     const fd = isWallet ? 5 : isRoboCat ? 7 : 6.5;
     const sd = isWallet ? 1.0 : isRoboCat ? 2.2 : -1.4;
-    const p = CITY.nearest({
+    const p = City.instance.nearest({
       x: me.x + fx * fd + rx * sd,
       z: me.z + fz * fd + rz * sd
     });
     if (!p || distance(p, me) < 1.6) return false;
     this.clear();
-    const y0 = CITY.heightAt(p.x, p.z) ?? 0;
+    const y0 = City.instance.heightAt(p.x, p.z) ?? 0;
     const g = new THREE.Group();
     g.position.set(p.x, y0, p.z);
     const bx = (w2, h, d2, col, x, y, z) => {
@@ -547,7 +548,7 @@ export default class Trap {
       const r = this.roboCat.build(g);
       g.userData.cat = r;
       g.rotation.y = Math.atan2(me.x - p.x, me.z - p.z);
-      const q = CITY.nearest({ x: me.x + fx * 1.4, z: me.z + fz * 1.4 });
+      const q = City.instance.nearest({ x: me.x + fx * 1.4, z: me.z + fz * 1.4 });
       tgt = q && distance(q, me) < 3 ? { x: q.x, z: q.z } : { x: me.x + fx * 1.4, z: me.z + fz * 1.4 };
     } else if (isWallet) {
       bx(0.36, 0.07, 0.25, 0x6B3F22, 0, 0.04, 0);
@@ -595,7 +596,7 @@ export default class Trap {
       pl.position.set(0, 2.25, 0);
       g.add(pl);
       g.rotation.y = yaw;
-      const q = CITY.nearest({ x: p.x + rx * 5.5, z: p.z + rz * 5.5 });
+      const q = City.instance.nearest({ x: p.x + rx * 5.5, z: p.z + rz * 5.5 });
       tgt = q && distance(q, p) > 3 ? { x: q.x, z: q.z } : { x: p.x + rx * 5.5, z: p.z + rz * 5.5 };
     }
     sceneSpr.add(g);
@@ -846,7 +847,7 @@ export default class Trap {
         ],
         hard: H
       };
-    } else if (special && (GAME.special.type !== 'dup' || GAME.special.npc === d)) {
+    } else if (GAME.special && (GAME.special.type !== 'dup' || GAME.special.npc === d)) {
       q = GAME.special.type === 'dup' ? Q_DUP(me.name) : Q_UNKNOWN(me.name);
       GAME.special = null;
     } else if ((d.susMe || 0) >= 25) {
