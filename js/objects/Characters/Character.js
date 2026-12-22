@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { sceneSpr } from '../../../main.js';
+import { refreshStory, sceneSpr, moodEffect } from '../../../main.js';
+import City from '../../city/city.js';
 import bubbleTexture from '../../textures/Bubble.js';
 import { tagTexture } from '../../textures/Tag.js';
-import { R } from '../../utils/Random.js';
 import { angDiff, clamp, TAU } from '../../utils/MathUtils.js';
+import { R } from '../../utils/Random.js';
 import DollFactory from '../Doll.js';
-import City from '../../city/city.js';
 
 const doll = new DollFactory();
 const heartLevel = v => v >= 35 ? 3 : v >= 20 ? 2 : v >= 8 ? 1 : 0;
@@ -58,6 +58,7 @@ export default class Character {
 
     this.rogue = false;
     this.follower = false;
+    this.isPlayer = false;
 
     this.convBusy = null;
 
@@ -96,7 +97,7 @@ export default class Character {
       console.warn(`Character "${this.name}" tried to say undefined`);
       return;
     }
-  
+
     const { material } = this.bubble;
     material.map?.dispose();
     material.map = bubbleTexture(this.rogue ? text : String(text));
@@ -133,6 +134,24 @@ export default class Character {
     if (level === this.heartLv) return;
     this.heartLv = level;
     this.setName(this.name, this.fam);
+  }
+
+  /**
+   * @param {number} v 
+   */
+  trust(v) {
+    if (v > 0) moodEffect.heartPop(d);
+    else if (v < 0) moodEffect.breakPop(d);
+    if (v) moodEffect.moodIcon(d, v);
+    if (this.human) {
+      this.fakeTrust = clamp(this.fakeTrust + v, -50, 100);
+      this.refreshHearts();
+    }
+
+    if (this.isPlayer || this.human) return;
+    this.trust = clamp(this.trust + v, -50, 100);
+    this.refreshHearts();
+    refreshStory();
   }
 
   hold(isEvent = true) {

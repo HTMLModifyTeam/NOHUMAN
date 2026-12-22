@@ -39,6 +39,7 @@ import { TAU, angDiff, clamp, clamp01, distance, smooth } from './js/utils/MathU
 import { R, mix, pick, pickItem, rnd } from './js/utils/Random.js';
 import { escH } from './js/utils/StringUtils.js';
 import { $, resEl } from './js/utils/utils.js';
+import MoodEffects from './js/scene/MoodEffect.js';
 
 export const store = new Store("NHA");
 THREE.ColorManagement.enabled = false;
@@ -2187,7 +2188,7 @@ function sendFree() {
         question: q.q
       });
       d.susMe = Math.max(d.susMe || 0, 60);
-      trust(d, -20);
+      d.trust(-20);
     } else if (vague) {
       susQA = {
         q: q.q,
@@ -2195,10 +2196,10 @@ function sendFree() {
         ai: q.a && q.a[0] ? q.a[0].t : ''
       };
       addSus(12, TX.free.why(text.length > 18 ? text.slice(0, 18) + '…' : text), d);
-      trust(d, -5);
+      d.trust(-5);
     } else {
       addSus(-4);
-      trust(d, 6);
+      d.trust(6);
     }
     d.say(line, 3.4);
     if (!GAME.dlg || GAME.dlg.npc !== d) return;
@@ -2238,7 +2239,7 @@ function sendFree() {
       GAME.fooled++;
       addSus(-6 + (d.fam === me.fam ? -2 : 0));
       d.susMe = Math.max(0, (d.susMe || 0) - 15);
-      trust(d, 12);
+      d.trust(12);
     } else {
       const add = (cat === 'evasive' ? 14 : 28) + (D0.hard ? 4 : 0);
       susQA = {
@@ -2247,7 +2248,7 @@ function sendFree() {
         ai: q.a && q.a[0] ? q.a[0].t : ''
       };
       addSus(add, TX.free.why(quote), d);
-      trust(d, -10);
+      d.trust(-10);
       note(me, 'talk', {
         quote: text,
         question: q.q
@@ -2262,7 +2263,7 @@ function sendFree() {
         GAME.fooled++;
         addSus(-6 + (d.fam === me.fam ? -2 : 0));
         d.susMe = Math.max(0, (d.susMe || 0) - 15);
-        trust(d, 12);
+        d.trust(12);
       } else {
         susQA = {
           q: D0.aiLine,
@@ -2270,7 +2271,7 @@ function sendFree() {
           ai: ''
         };
         addSus(cat === 'evasive' ? 16 : 26, TX.free.why(quote), d);
-        trust(d, -10);
+        d.trust(-10);
         note(me, 'talk', {
           quote: text,
           question: D0.aiLine
@@ -2282,7 +2283,7 @@ function sendFree() {
       GAME.fooled++;
       addSus(-Math.round((D0.added || 14) * (D0.hard ? 0.5 : 0.7)) - 4);
       d.susMe = Math.max(0, (d.susMe || 0) - 20);
-      trust(d, 6);
+      d.trust(6);
     } else addSus(12, TX.free.why(quote), d);
   }
   d.say(reply, 3.4);
@@ -2548,7 +2549,7 @@ function chessView(on) {
   if (!on) chessPvReset();
   chessViewOn = !!on;
   document.body.classList.toggle('chessMode', !!on);
-  // 盤の近くのキャラ（対局者・見ている人・自分）は、選んでいる間だけ消す
+  // Hide characters near the board (players, spectators, and the player themselves) only while a selection is being made.
   if (on && CHESS_P) {
     chessHidden = [...npcs, me, ...guards].filter(d => d.doll.root.visible && Math.hypot(d.x - CHESS_P.x, d.z - CHESS_P.z) < 9);
     for (const d of chessHidden) {
@@ -2593,7 +2594,7 @@ function chessView(on) {
         opacity: 0.9,
         depthTest: false
       });
-    // 行き先のマスを塗る
+    // Color the destination square
     const tile = new THREE.Mesh(new THREE.PlaneGeometry(CH_SQ * 0.92, CH_SQ * 0.92), new THREE.MeshBasicMaterial({
       color: col,
       transparent: true,
@@ -2604,7 +2605,7 @@ function chessView(on) {
     tile.position.set(b.x, y, b.z);
     tile.renderOrder = 20;
     chessMarks.add(tile);
-    // 駒から行き先への矢印（帯＋先の三角）
+    // Arrow from a piece to its destination (a strip plus a triangle at the tip)
     const dx = b.x - a.x,
       dz = b.z - a.z,
       L = Math.hypot(dx, dz),
@@ -2619,7 +2620,7 @@ function chessView(on) {
     tri.position.set(b.x - dx / L * 0.04, y + 0.005, b.z - dz / L * 0.04);
     tri.renderOrder = 21;
     chessMarks.add(tri);
-    // 番号の札
+    // Numbered tag
     const tx = textTex(128, 128, g => {
       g.fillStyle = col;
       g.beginPath();
@@ -2649,7 +2650,7 @@ function chessView(on) {
       sp: sp.material
     };
   });
-  // 動かす駒の上に「①② ナイト」、相手のキングの上に「相手のキング」
+  // "①② Knight" on the piece being moved; "Opponent's King" on the opponent's king
   const bySq = {};
   ix.ch.forEach((o, i) => {
     if (o.from && o.san) {
@@ -2681,7 +2682,7 @@ function chessView(on) {
     sp.renderOrder = 23;
     chessMarks.add(sp);
   };
-  // 動かす駒の名札は出さない（盤が隠れるため。選択肢に駒の名前がある）
+  // Do not display labels for the pieces being moved (as they would obscure the board; the piece names are already provided in the selection options).
   if (chessPuz) {
     const enemyW = !chessPuz.w;
     for (const [sq, pc] of Object.entries(chessPieces))
@@ -2705,7 +2706,7 @@ function chessHelpUI() {
     p.textContent = l;
     box.append(p);
   }
-  // 開いている間は時間を止める（読むのに時間がかかるので）
+  // Pause time while open (since it takes time to read)
   const set = on => {
     box.style.display = on ? 'block' : 'none';
     bt.textContent = on ? 'x' : '?';
@@ -2943,7 +2944,7 @@ function setupFEN(fen) {
 }
 
 function pickPuzzle() {
-  // 最初の2回は一手詰め・クイーン取り。そのあとは半分が二手詰め
+  // The first two instances are one-move checkmates involving the capture of a queen. Thereafter, half are two-move checkmates.
   const pool = CHESS_PUZ.filter((p, i) => !chessSeen.has(i) && (chessPuzN < 2 ? p[0] !== 2 : rnd() < 0.5 ? p[0] === 2 : p[0] !== 2));
   const list = pool.length ? pool : CHESS_PUZ;
   const pz = pick(list);
@@ -3451,7 +3452,7 @@ function ixPick(i, direct) {
       const fr = ixFresh('chess');
       if (fr) {
         addSus(sv);
-        if (ix.d) trust(ix.d, tv);
+        if (ix.d) ix.d.trust(tv);
       }
       ixResult(T.ok2(ix.cat), 3600, true);
       if (story.quest === 'chess') setTimeout(() => questDone('chess'), 0);
@@ -3461,7 +3462,7 @@ function ixPick(i, direct) {
         quote: o.san,
         question: T.t
       });
-      if (ix.d) trust(ix.d, tv);
+      if (ix.d) ix.d.trust(tv);
       ixResult(T.bad2(), 3600, false);
     }
   } else if (ix.kind === 'fight') {
@@ -3483,7 +3484,7 @@ function ixPick(i, direct) {
       return;
     }
     addSus(-6);
-    trust(ix.d, 10);
+    ix.d.trust(10);
     const tip = ixTip();
     ixResult((tip ? T.win + '\n' + tip : T.winCalm) + effLine(-6, ix.d, 10), tip ? 5600 : 3800, true);
   }
@@ -3524,7 +3525,7 @@ function updateIX(dt) {
         chessPuzT = 6;
         addSus(10, T.slowWhy, ix.d);
         note(me, 'slow');
-        if (ix.d) trust(ix.d, -4);
+        if (ix.d) ix.d.trust(-4);
         ixResult(T.slow(), 3600, false);
       }
       return;
@@ -3845,14 +3846,14 @@ function ix2End(ok, text, why) {
     const fr = ixFresh(ix.kind);
     if (fr) {
       addSus(-4);
-      if (d) trust(d, 8);
+      if (d) d.trust(8);
     }
     const tip = fr && rnd() < 0.6 ? ixTip() : null;
     ixResult((tip ? text + '\n' + IX2_TX.tipPre + tip : text) + (fr ? effLine(-4, d, 8) : ''), tip ? 6000 : 4200, true);
   } else {
     addSus(14, why, d);
     note(me, 'slow');
-    if (d) trust(d, -4);
+    if (d) d.trust(-4);
     ixResult(text + effLine(14, d, -4), 4600, false);
   }
 }
@@ -4614,7 +4615,7 @@ const IX2 = {
       } else {
         ix2Quiet(pick(G.scoutNo));
         addSus(10, G.scoutWhy, d);
-        trust(d, -8);
+        d.trust(-8);
         d.susMe = Math.max(d.susMe || 0, 40);
         toast(G.scoutFail(d.name), 4);
         Music.se('bad');
@@ -4683,7 +4684,7 @@ const IX2 = {
       }
       ix2Quiet(pick(S.refused));
       addSus(-5);
-      trust(d, -3);
+      d.trust(-3);
       arc.smearT = Math.min(arc.smearT, 12);
     },
     tick() {
@@ -5195,7 +5196,7 @@ function rgPraise() {
   if (distance(a, me) < 16) c.cap = true;
   relNote(a, 'praised');
   b.rgPraised = true;
-  trust(b, 4);
+  b.trust(4);
   b.susMe = Math.max(0, (b.susMe || 0) - 20);
   addSus(-2);
   return true;
@@ -5726,12 +5727,12 @@ function heroFinale(cx, cz) {
           setTimeout(() => {
             if (!d.gone) {
               d.say(pick(T.cheer), 2.6);
-              heartPop(d, 1.6);
+              moodEffect.heartPop(d, 1.6);
             }
           }, 150 + i * 170);
         });
         me.anim = 'cheer';
-        if (!heartTex) heartPop(me, 1);
+        if (!heartTex) moodEffect.heartPop(me, 1);
         bigHeart = new THREE.Sprite(new THREE.SpriteMaterial({
           map: heartTex,
           transparent: true,
@@ -7342,7 +7343,7 @@ function gagDone(r) {
     f.say(pick(L.say), 3.2);
   }
   if (g.id === 'coin' && f) addSus(6, L.why, f); // The wishes are human-like.
-  else fans.forEach(d => trust(d, 2));
+  else fans.forEach(d => d.trust(2));
 }
 // ================= Playing on playground equipment: slides, jungle gyms, and seesaws (benchmark apparatus for AIs) =================
 const RIDE_TX = {
@@ -7578,7 +7579,7 @@ function updateRide(dt) {
       me.z = SEE.z + 1.4;
       me.y = 0;
       if (r.d) {
-        trust(r.d, 4);
+        r.d.trust(4);
         r.d.say(pick(['That was fun! Again sometime.', 'Nice balance.', 'Just right with two.']), 2.8);
         r.d.fixed = false;
         r.d.x = SEE.x + 2.0;
@@ -7627,7 +7628,7 @@ function updateRide(dt) {
     const fans = npcs.filter(d => d.isAvailable && d.state !== 'leaving' && distance(d, me) < 10);
     if (fans.length) {
       pick(fans).say(pick(RIDE_TX.say[r.kind]), 3);
-      fans.forEach(d => trust(d, 2));
+      fans.forEach(d => d.trust(2));
     }
   }
 }
@@ -7891,7 +7892,7 @@ function tryHelp() {
     const team = ev.team[PILES.indexOf(p)];
     team[0].say(TX.b.thanks, 2);
     addSus(-6);
-    team.forEach(o => trust(o, 8));
+    team.forEach(o => o.trust(8));
   }
 }
 
@@ -7931,7 +7932,7 @@ function praiseCrowd(out, kind) {
     o.mate = null;
   });
   npcs.forEach(o => {
-    if (!o.gone && o !== out && !c.includes(o)) trust(o, 3);
+    if (!o.gone && o !== out && !c.includes(o)) o.trust(3);
   });
 }
 // ほめに来たAIは、カメラから見て自分の向こう側に横並びで立つ（顔がこちらを向いて見える）
@@ -7956,8 +7957,8 @@ function praiseArrive(d) {
   d.faceTo(me.x, me.z);
   const line = pick(d.prKind === 'f' ? P.f : P.h);
   d.say(line, 3.4);
-  trust(d, PRAISE_AMT);
-  heartPop(d, 1.7);
+  d.trust(PRAISE_AMT);
+  moodEffect.heartPop(d, 1.7);
   Music.se('info');
 }
 
@@ -8230,7 +8231,7 @@ function sendReport() {
     toast(TX.rep.framed(nm), 4);
     addSus(25, TX.why.frame, d);
     npcs.forEach(o => {
-      if (!o.gone && o !== d) trust(o, distance(o, me) < 14 ? -8 : -3);
+      if (!o.gone && o !== d) o.trust(distance(o, me) < 14 ? -8 : -3);
     });
     line = res.reply || TX.rep.framed(nm);
   } else {
@@ -8239,9 +8240,9 @@ function sendReport() {
     d.say(TX.b.notHuman, 3);
     toast(TX.rep.failed(nm), 3);
     addSus(22, TX.why.frame, d);
-    trust(d, -15);
+    d.trust(-15);
     npcs.forEach(o => {
-      if (!o.gone && o !== d && distance(o, me) < 14) trust(o, -4);
+      if (!o.gone && o !== d && distance(o, me) < 14) o.trust(-4);
     });
     line = res.reply || TX.rep.failed(nm);
   }
@@ -8387,9 +8388,9 @@ function accuse(d) {
     d.say(A.angry, 2.8);
     toast(A.bad(d.name), 4);
     addSus(18, A.why, d);
-    trust(d, -20);
+    d.trust(-20);
     npcs.forEach(o => {
-      if (!o.gone && o !== d && distance(o, me) < 14) trust(o, -4);
+      if (!o.gone && o !== d && distance(o, me) < 14) o.trust(-4);
     });
   }
 }
@@ -9021,7 +9022,7 @@ function sendTalk() {
     addSus(6, TX.talk.why, d);
     dTr = Math.min(dTr, -4);
   }
-  if (dTr) trust(d, dTr);
+  if (dTr) d.trust(dTr);
   if (!d.rogue) res.reply = deEff(res.reply);
   // 危険AIは話すとやたら「効率」と言う（手がかり）
   if (d.rogue && t.tic && !EFF_RE.test(res.reply)) res.reply = res.reply + ' ' + pick(tic().lines);
@@ -9438,7 +9439,7 @@ function skipMGCorrect() {
   const m = matching;
   if (m.kind === 'race') {
     questDone('race');
-    for (const o of m.opps || []) trust(o, 5);
+    for (const o of m.opps || []) o.trust(5);
     addSus(-8);
     $('mgMsg').textContent = TX.mg.win;
     m.phase = 9;
@@ -9572,7 +9573,7 @@ function updateMG(dt) {
           win = rank === 1;
         if (win) {
           questDone('race');
-          os.forEach(o => trust(o, 5));
+          os.forEach(o => o.trust(5));
         }
         matching.phase = 9;
         matching.t = 0;
@@ -10100,7 +10101,7 @@ function spreadRumor() {
     src.spreadAt = GAME.updT;
     dst.susMe = Math.max(dst.susMe || 0, src.susMe * 0.8);
     dst.rumorFrom = src.name;
-    trust(dst, -6);
+    dst.trust(-6);
     askT = Math.min(askT, R(12, 18));
   }
 }
@@ -10432,7 +10433,7 @@ function questGuide() {
   }
 }
 
-function refreshStory() {
+export function refreshStory() {
   const el = $('story');
   if (!el) return;
   el.style.display = GAME.phase === 'play' ? 'block' : 'none';
@@ -10527,7 +10528,7 @@ function questDone(key) {
   story.stage++;
   story.quest = null;
   story.nextT = R(60, 90);
-  trust(story.giver, 25);
+  story.giver.trust(25);
   addSus(-8);
   if (story.stage >= story.order.length) story.order.push(...questDeck(false, key));
   if (story.revealed && story.ci < CLUE_ORDER.length) addClue(TX.rumor.favorClue + ' ', story.giver);
@@ -10633,8 +10634,8 @@ function declineQuest() {
     return;
   }
   d.say(pick(TX.rumor.declineSay), 2.6);
-  trust(d, -2);
-  // 断った頼みごとは後回し。次は別の頼みごとが、しばらくしてから来る
+  d.trust(-2);
+  // Requests that you turn down are simply set aside; a different request will come along later on.
   story.order.splice(story.stage, 1);
   story.order.push(key);
   story.nextT = R(60, 90);
@@ -10655,7 +10656,7 @@ function acceptQuest() {
     d.state = 'idle';
     d.wait = 1.5;
     d.anim = 'look';
-    trust(d, 5);
+    d.trust(5);
     addClue(TX.rumor.share + ' ', d);
     return;
   }
@@ -10666,7 +10667,7 @@ function acceptQuest() {
   d.anim = 'look';
   story.quest = key;
   if (key === 'sand') story.sbMade = 0;
-  refreshStory(); // 場所はお願いの文で言ったので、通知は出さない（情報の重複）
+  refreshStory(); // Since the location was already mentioned in the request, no separate notification will be sent (to avoid redundant information).
 }
 
 function startRecruit() {
@@ -10866,13 +10867,13 @@ function arcSmear() {
   relNote(a, 'smeared', why);
   if (def) {
     relNote(def, 'defended');
-    trust(def, 2);
+    def.trust(2);
   } else {
     for (const o of ls)
       if (distance(o, a) < 10) {
         o.susMe = Math.max(o.susMe || 0, 28);
         o.rumorFrom = a.name;
-        trust(o, -3);
+        o.trust(-3);
       }
     const lv = threatLv(),
       add = [0, 0, 3, 5, 7][lv] || 0;
@@ -10913,7 +10914,7 @@ function updateTipoff(dt) {
       f.moving = 0;
       f.faceTo(me.x, me.z);
       f.say(l, 5);
-      heartPop(f);
+      moodEffect.heartPop(f);
       Music.se('info');
       relNote(it.a, 'smeared', it.why);
       relNote(f, 'warned');
@@ -10977,7 +10978,7 @@ function arcGood() {
   if (distance(a, me) < 16) c.cap = true;
   relNote(a, 'praised');
   if (!b.follower) {
-    trust(b, 3);
+    b.trust(3);
     b.susMe = Math.max(0, (b.susMe || 0) - 15);
   }
   return true;
@@ -11260,7 +11261,7 @@ function arcPlotBoom() {
   }
   addSus(10, A.boomWhy);
   npcs.forEach(o => {
-    if (!o.gone && !o.human && !o.follower && !o.rogue && distance(o, me) < 30) trust(o, -3);
+    if (!o.gone && !o.human && !o.follower && !o.rogue && distance(o, me) < 30) o.trust(-3);
   });
   story.recruitT = Math.min(story.recruitT, 3);
   arc.plotT = R(70, 95);
@@ -12114,10 +12115,10 @@ function arcSend(force) {
     m.d.say(l, 2.6);
     nico(l, dv > 0.05 ? 'g' : dv < 0 ? 'b' : 'y');
     if (dv > 0.05) {
-      trust(m.d, 2);
+      m.d.trust(2);
       if (dv >= 0.12 && rnd() < 0.5) m.side = 1;
     } else if (dv < 0) {
-      trust(m.d, -2);
+      m.d.trust(-2);
       if (rnd() < 0.4) m.side = -1;
     }
   }, 500 + i * 500));
@@ -12127,7 +12128,7 @@ function arcSend(force) {
     const l = pick(T.cheer)(me.name);
     fan.d.say(l, 2.4);
     nico(l, 'g');
-    heartPop(fan.d);
+    moodEffect.heartPop(fan.d);
   }, 300);
   if (foe && dv <= 0.02) setTimeout(() => {
     if (!arc.battle) return;
@@ -12182,7 +12183,7 @@ function arcBattleTick(dt) {
       const l = pick(T.cheer)(me.name);
       m.d.say(l, 2.2);
       nico(l, 'g');
-      if ((m.d.trust || 0) >= 20) heartPop(m.d);
+      if ((m.d.trust || 0) >= 20) moodEffect.heartPop(m.d);
       setTimeout(() => {
         if (m.d.anim === 'cheer') m.d.anim = null;
       }, 1600);
@@ -12247,7 +12248,7 @@ function arcVerdict() {
         d.follower = false;
         setTimeout(() => {
           d.say(pick(A.freed), 3);
-          heartPop(d, 1.3);
+          moodEffect.heartPop(d, 1.3);
         }, 600 + i * 300);
       });
       followers.length = 0;
@@ -12374,7 +12375,7 @@ function friendMsgTick(dt) {
       f.moving = 0;
       f.faceTo(me.x, me.z);
       f.say(it.text, 5);
-      heartPop(f);
+      moodEffect.heartPop(f);
     } else toast(it.text, 6);
     Music.se('info');
     if (it.clue) addClue(it.clue);
@@ -12770,199 +12771,9 @@ function showEnd(kind, pv, rv, zone) {
   }, win ? 2600 : 600);
   if (!win) Music.out();
 }
-// ---- 信頼：AIごとの、プレイヤーへの信頼（会話がうまくいくと上がる） ----
-// 信頼が上がった相手の頭の上にハートが浮かぶ（人間役にも出す。出ないと見分けがついてしまうので）
-let heartTex = null;
-const hearts = [];
 
-function heartPop(d, big = 1) {
-  if ((GAME.phase !== 'play' && GAME.phase !== 'cine') || !d || d.gone || distance(d, me) > 28) return;
-  if (!heartTex) heartTex = textTex(128, 128, g => {
-    g.translate(64, 70);
-    g.beginPath();
-    g.moveTo(0, 34);
-    g.bezierCurveTo(-58, -6, -40, -56, 0, -24);
-    g.bezierCurveTo(40, -56, 58, -6, 0, 34);
-    g.closePath();
-    g.fillStyle = "#ff5a7a";
-    g.fill();
-    g.lineWidth = 9;
-    g.strokeStyle = "#111";
-    g.stroke();
-    g.fillStyle = "rgba(255,255,255,.75)";
-    g.beginPath();
-    g.ellipse(-20, -22, 9, 6, -0.6, 0, TAU);
-    g.fill();
-  });
-  const old = hearts.find(h => h.d === d);
-  if (old) {
-    old.t = 0;
-    old.big = Math.max(old.big || 1, big);
-    return;
-  }
-  const sp = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: heartTex,
-    transparent: true,
-    depthTest: false
-  }));
-  sp.renderOrder = 10;
-  sceneSpr.add(sp);
-  hearts.push({
-    sp,
-    d,
-    t: 0,
-    sx: 0.75,
-    big
-  });
-}
-// When it moves down: The heart cracks, splits into left and right pieces, and falls.
-let breakTex = null;
-const breaks = [];
+export const moodEffect = new MoodEffects();
 
-function bigHeartPath(g) {
-  g.beginPath();
-  g.moveTo(0, 34);
-  g.bezierCurveTo(-58, -6, -40, -56, 0, -24);
-  g.bezierCurveTo(40, -56, 58, -6, 0, 34);
-  g.closePath();
-}
-const CRACK = [[0, -24], [-7, -8], [6, 4], [-5, 18], [0, 34]];
-
-function halfTex(side) {
-  return textTex(128, 128, g => {
-    g.translate(64, 70);
-    g.save();
-    g.beginPath();
-    g.moveTo(0, -70);
-    for (const [x, y] of CRACK) g.lineTo(x, y);
-    g.lineTo(0, 60);
-    g.lineTo(side * -80, 60);
-    g.lineTo(side * -80, -70);
-    g.closePath();
-    g.clip();
-    bigHeartPath(g);
-    g.fillStyle = '#7d8ea3';
-    g.fill();
-    g.lineWidth = 9;
-    g.strokeStyle = '#111';
-    g.stroke();
-    g.restore();
-    g.beginPath();
-    g.moveTo(CRACK[0][0], CRACK[0][1]);
-    for (const [x, y] of CRACK) g.lineTo(x, y);
-    g.lineWidth = 7;
-    g.strokeStyle = '#111';
-    g.stroke();
-  });
-}
-
-function breakPop(d) {
-  if (GAME.phase !== 'play' || !d || d.gone || distance(d, me) > 28) return;
-  if (!breakTex) breakTex = [halfTex(1), halfTex(-1)];
-  const old = breaks.find(h => h.d === d);
-  if (old) {
-    old.t = 0;
-    return;
-  }
-  const sp = breakTex.map(tx => {
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: tx,
-      transparent: true,
-      depthTest: false
-    }));
-    s.renderOrder = 10;
-    sceneSpr.add(s);
-    return s;
-  });
-  breaks.push({ sp, d, t: 0 });
-}
-
-function updateBreaks(dt) {
-  for (let i = breaks.length - 1; i >= 0; i--) {
-    const h = breaks[i];
-    h.t += dt;
-    const u = h.t / 1.6;
-    if (u >= 1 || h.d.gone) {
-      h.sp.forEach(s => {
-        sceneSpr.remove(s);
-        s.material.dispose();
-      });
-      breaks.splice(i, 1);
-      continue;
-    }
-    const cx = Math.cos(yaw),
-      cz = -Math.sin(yaw),
-      base = (h.d.gy || 0) + (h.d.y || 0) + 2.35,
-      k = Math.max(0, (h.t - 0.35) / 1.25);
-    const sc = 0.9 * (h.t < 0.12 ? h.t / 0.12 : 1),
-      shake = h.t < 0.35 ? Math.sin(h.t * 60) * 0.04 : 0;
-    h.sp.forEach((s, j) => {
-      const sd = j ? 1 : -1;
-      s.scale.set(sc, sc, 1);
-      s.material.rotation = -sd * k * 0.6;
-      const off = sd * (0.02 + k * 0.28) + shake;
-      s.position.set(h.d.x + cx * off, base - k * k * 0.9, h.d.z + cz * off);
-      s.material.opacity = u < 0.65 ? 1 : 1 - (u - 0.65) / 0.35;
-    });
-  }
-}
-
-// For the person you are currently chatting with, a heart/broken-heart icon also appears in the top-right corner of the chat window.
-function moodIcon(d, v) {
-  if (!dialog || dialog.style.display !== 'block') return;
-  const nm = $('dTag').querySelector('span');
-  if (!nm || nm.textContent !== d.name) return;
-  let el = $('dMood');
-  if (!el) {
-    el = document.createElement('div');
-    el.id = 'dMood';
-    dialog.querySelector('.card').append(el);
-  }
-  const H = 'M50 88 C 10 60 0 35 18 20 C 32 8 46 14 50 26 C 54 14 68 8 82 20 C 100 35 90 60 50 88Z';
-  el.className = '';
-  void el.offsetWidth;
-  el.className = v > 0 ? 'up' : 'dn';
-  el.innerHTML = v > 0 ? `<svg viewBox="0 0 100 100"><path d="${H}" fill="#ff5a7a" stroke="#111" stroke-width="6"/><ellipse cx="32" cy="30" rx="7" ry="4.5" fill="rgba(255,255,255,.75)" transform="rotate(-35 32 30)"/></svg>` : `<svg class="l" viewBox="0 0 100 100"><clipPath id="mclL"><polygon points="0,0 50,0 50,26 44,40 55,52 45,68 50,100 0,100"/></clipPath><path d="${H}" clip-path="url(#mclL)" fill="#7d8ea3" stroke="#111" stroke-width="6"/></svg><svg class="r" viewBox="0 0 100 100"><clipPath id="mclR"><polygon points="100,0 50,0 50,26 44,40 55,52 45,68 50,100 100,100"/></clipPath><path d="${H}" clip-path="url(#mclR)" fill="#7d8ea3" stroke="#111" stroke-width="6"/><polyline points="50,26 44,40 55,52 45,68 50,88" fill="none" stroke="#111" stroke-width="5"/></svg>`;
-  clearTimeout(el._t);
-  el._t = setTimeout(() => {
-    el.className = '';
-    el.innerHTML = '';
-  }, 2600);
-}
-
-function updateHearts(dt) {
-  for (let i = hearts.length - 1; i >= 0; i--) {
-    const h = hearts[i];
-    h.t += dt;
-    const u = h.t / 1.4;
-    if (u >= 1 || h.d.gone) {
-      sceneSpr.remove(h.sp);
-      h.sp.material.dispose();
-      hearts.splice(i, 1);
-      continue;
-    }
-    const sc = 0.62 * (h.big || 1) * (u < 0.15 ? u / 0.15 : 1) * (1 + Math.sin(h.t * 14) * 0.06 * (1 - u));
-    h.sp.scale.set(sc, sc, 1);
-    const cx = Math.cos(yaw), cz = -Math.sin(yaw);
-    h.sp.position.set(h.d.x + cx * h.sx, (h.d.gy || 0) + (h.d.y || 0) + 1.75 + u * 0.8, h.d.z + cz * h.sx);
-    h.sp.material.opacity = u < 0.7 ? 1 : 1 - (u - 0.7) / 0.3;
-  }
-}
-
-export function trust(d, v) {
-  if (!d) return;
-  if (v > 0) heartPop(d);
-  else if (v < 0) breakPop(d);
-  if (v) moodIcon(d, v);
-  if (d && d.human) {
-    d.fakeTrust = clamp((d.fakeTrust || 0) + v, -50, 100);
-    d.refreshHearts();
-  }
-  if (!d || d.isPlayer || d.human) return;
-  d.trust = clamp((d.trust || 0) + v, -50, 100);
-  d.refreshHearts();
-  refreshStory();
-}
 const allies = () => npcs.filter(o => o.isAvailable && !o.rogue && !o.follower && (o.trust || 0) >= 25).length;
 
 // ================= 操作 =================
@@ -15401,8 +15212,8 @@ function step(dt, t) {
       if (!CONFIG.MANUAL) saveGame();
     }
   }
-  updateHearts(dt);
-  updateBreaks(dt);
+  moodEffect.updateHearts(dt);
+  moodEffect.updateBreaks(dt);
   if (GAME.phase === 'play' && !GAME.dlg && !matching && !reporting && !talking && !qdlg && !bc && !ride && !bookOn()) {
     askT -= dt * (GAME.sus >= 60 ? 2 : GAME.sus >= 40 ? 1.5 : 1);
     GAME.apprCd -= dt * (GAME.sus >= 60 ? 2 : GAME.sus >= 40 ? 1.5 : 1);
