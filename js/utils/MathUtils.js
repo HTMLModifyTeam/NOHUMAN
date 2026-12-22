@@ -13,6 +13,23 @@ export function clamp(value, min, max) {
 }
 
 /**
+ * Clamps a value to the range [0, 1].
+ * @param {number} value - The value to clamp.
+ * @returns {number} The clamped value.
+ */
+export function clamp01(value) {
+  return clamp(value, 0, 1);
+}
+
+/**
+ * @param {number} t - The input value.
+ * @returns {number}
+ */
+export function smooth(t) {
+  return t * t * (3 - 2 * t);
+}
+
+/**
  * Performs linear interpolation between two values.
  *
  * @param {number} t - The interpolation factor, typically between 0 and 1.

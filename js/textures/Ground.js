@@ -1,12 +1,10 @@
-import { canvasTex, makeCanvas } from '../utils/CanvasUtils.js';
+import { canvasTex, makeCanvas, CANVAS_FONT } from '../utils/CanvasUtils.js';
 import { TAU } from '../utils/MathUtils.js';
 
 const TEXTURE_SIZE = 3840;
 export const WORLD_SIZE = 120;
 const PIXELS_PER_UNIT = TEXTURE_SIZE / WORLD_SIZE;
 const HALF_WORLD = WORLD_SIZE / 2;
-const FONT_FAMILY = '"Arial Black","Segoe UI",sans-serif';
-const FULL_CIRCLE = TAU;
 
 const PX = v => (v + HALF_WORLD) * PIXELS_PER_UNIT;
 const PL = v => v * PIXELS_PER_UNIT;
@@ -116,11 +114,11 @@ function paintTokens(g) {
   g.lineWidth = 6;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.font = `900 ${PL(0.5)}px ${FONT_FAMILY}`;
+  g.font = `900 ${PL(0.5)}px ${CANVAS_FONT}`;
 
   for (const [x, z, bit] of TOKENS) {
     g.beginPath();
-    g.arc(PX(x), PX(z), PL(0.42), 0, FULL_CIRCLE);
+    g.arc(PX(x), PX(z), PL(0.42), 0, TAU);
     g.stroke();
     g.fillText(bit, PX(x), PX(z) + 2);
   }
@@ -130,7 +128,7 @@ function paintFloorLabel(g) {
   g.fillStyle = COLORS.label;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.font = `900 ${PL(1.5)}px ${FONT_FAMILY}`;
+  g.font = `900 ${PL(1.5)}px ${CANVAS_FONT}`;
   g.fillText('AI ONLY', PX(0), PX(13.2));
 }
 

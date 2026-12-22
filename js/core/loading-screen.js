@@ -1,4 +1,4 @@
-import { $ as byId } from './utils/utils.js';
+import { $ as byId } from '../utils/utils.js';
 
 const TIMEOUT_MS = 60_000;
 const FADE_MS = 400;

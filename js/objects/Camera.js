@@ -91,4 +91,10 @@ export default class Camera extends THREE.PerspectiveCamera {
     const { x0, x1, y0, y1 } = this.screenBounds(pts, setV, S.p);
     put(Math.min(90, Math.max(5, 20 * Math.max((x1 - x0) / (0.92 * innerWidth), (y1 - y0) / (0.9 * this.free * innerHeight)))));
   }
+
+  onResize(size) {
+    this.aspect = size;
+    this.fov = this.aspect < 1 ? 82 : 70;
+    this.updateProjectionMatrix();
+  }
 }

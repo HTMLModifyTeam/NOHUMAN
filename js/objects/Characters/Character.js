@@ -11,6 +11,12 @@ const doll = new DollFactory();
 const heartLevel = v => v >= 35 ? 3 : v >= 20 ? 2 : v >= 8 ? 1 : 0;
 
 export default class Character {
+  /**
+   * @param {String} name 
+   * @param {String} fam 
+   * @param {Number} x 
+   * @param {Number} z 
+   */
   constructor(name, fam, x, z) {
     this.name = name;
     this.fam = fam;
@@ -90,6 +96,7 @@ export default class Character {
       console.warn(`Character "${this.name}" tried to say undefined`);
       return;
     }
+  
     const { material } = this.bubble;
     material.map?.dispose();
     material.map = bubbleTexture(this.rogue ? text : String(text));
@@ -116,7 +123,7 @@ export default class Character {
   turnTo(dx, dz, step) {
     this.h += clamp(angDiff(Math.atan2(-dx, -dz), this.h), -step, step);
   }
-  faceTo(x, z, dt) {
+  faceTo(x, z, dt = 1) {
     this.turnTo(x - this.x, z - this.z, 8 * dt);
   }
 

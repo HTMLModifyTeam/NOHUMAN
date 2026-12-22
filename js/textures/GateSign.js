@@ -1,10 +1,7 @@
 import { FONT } from '../data/data.js';
 import { ALL_TX as TX } from '../data/TX.js';
-import { canvasTex, makeCanvas } from '../utils/CanvasUtils.js';
+import { canvasTex, makeCanvas, CANVAS_FONT } from '../utils/CanvasUtils.js';
 import { TAU } from '../utils/MathUtils.js';
-
-// FONT was referenced but never defined in the original; define it here.
-const TITLE_FONT = '"Arial Black","Segoe UI",sans-serif';
 
 const W = 1024, H = 208;
 const SAFE_W = 740;
@@ -104,7 +101,7 @@ export function gateSignTexture() {
   g.textBaseline = 'middle';
 
   const title = 'NO HUMANS ALLOWED';
-  const ts = fitFont(g, title, '900', TITLE_FONT, 84, SAFE_W);
+  const ts = fitFont(g, title, '900', CANVAS_FONT, 84, SAFE_W);
   const ty = 82;
   g.fillStyle = 'rgba(0,0,0,0.22)';
   g.fillText(title, CX + 3, ty + 4);

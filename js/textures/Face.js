@@ -35,9 +35,7 @@ const OVER_FACE = {
     drawShape(g, () => g.ellipse(34, 40, 18, 5, -0.15, 0, TAU), col);
   },
   headphones(g, col) {
-    for (const x of [16, 80]) {
-      drawShape(g, () => g.ellipse(x, 54, 7, 11, 0, 0, TAU), col);
-    }
+    for (const x of [16, 80]) drawShape(g, () => g.ellipse(x, 54, 7, 11, 0, 0, TAU), col);
   },
   antenna(g, col) {
     drawShape(g, () => {

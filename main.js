@@ -5,6 +5,8 @@ import Grudge from './js/backend/grudge.js';
 import PlayLog from './js/backend/PlayLog.js';
 import City from './js/city/city.js';
 import { bench, crowns, ob, obstacles, tree } from './js/city/objects.js';
+import FpsStats from './js/core/fps-stats.js';
+import Store from './js/core/Store.js';
 import { CAST, EXTRA_ROSTER, FAM, NUMS, SUFS, WORDS } from './js/data/AI.js';
 import { ARC_TX, arc } from './js/data/ARC.js';
 import { BC_TX } from './js/data/BROADCAST.js';
@@ -17,11 +19,10 @@ import { REACT } from './js/data/REACT.js';
 import { TRAP_TX } from './js/data/TRAP.js';
 import { ALL_TX, IX_TX } from './js/data/TX.js';
 import { JEER_TX, YEET_KINDS } from './js/data/YEET.js';
-import FpsStats from './js/fps-stats.js';
 import DataLoader from './js/loaders/DataLoader.js';
 import { buildFence, buildGate, secCam, secCams } from './js/objects/Basics.js';
 import Camera from './js/objects/Camera.js';
-import { Character, Guard, Player } from './js/objects/Characters/Characters.js';
+import { Character, Guard, Player } from './js/objects/Characters/index.js';
 import { buildSwingSet, swingSeats } from './js/objects/Playground.js';
 import Broadcast from './js/scene/Broadcast.js';
 import Trap from './js/scene/Trap.js';
@@ -34,9 +35,8 @@ import faceCanvas from './js/textures/Face.js';
 import { WORLD_SIZE, groundTex, paintGround } from './js/textures/Ground.js';
 import { canvasTex, makeCanvas, textTex } from './js/utils/CanvasUtils.js';
 import { box, cyl, sceneGeo } from './js/utils/GeoUtils.js';
-import { TAU, angDiff, clamp, distance } from './js/utils/MathUtils.js';
+import { TAU, angDiff, clamp, clamp01, distance, smooth } from './js/utils/MathUtils.js';
 import { R, mix, pick, pickItem, rnd } from './js/utils/Random.js';
-import Store from './js/utils/Store.js';
 import { escH } from './js/utils/StringUtils.js';
 import { $, resEl } from './js/utils/utils.js';
 
@@ -290,7 +290,7 @@ function setPile(p) {
 bench(-5, 14.6, 0);
 bench(7, 14.6, 0);
 bench(20.4, 9, Math.PI / 2);
-// ================= 木・家・雲 =================
+// ================= Trees, houses, clouds =================
 for (const sx of [-1, 1]) for (const z of [-8, 8]) tree(sx * 20.6, z);
 
 // ================= Expanded Field: Walkable areas (combinations of rectangles) and paths connecting these areas =================
@@ -312,7 +312,7 @@ const randIn = a => CITY.randIn(a);
 const CITY_SIGNS = [];
 const CITY_VIEW = CITY.build(CITY_SIGNS);
 const CITY_BATCH = City.createBatcher(sceneGeo);
-// 舞うもの（花びら・落ち葉・雪）
+// Things that drift in the air (petals, fallen leaves, snow)
 const PART_N = 420,
   partPos = new Float32Array(PART_N * 3),
   partPh = new Float32Array(PART_N);
@@ -327,12 +327,11 @@ const parts = new THREE.Points(partGeo, partMat);
 parts.frustumCulled = false;
 sceneSpr.add(parts);
 // Lighting: From above, the front, and the left. Affects only the toon-shaded elements (the figures); has no impact on the rest of the illustration, which uses flat coloring.
-{
-  const sun = new THREE.DirectionalLight(0xffffff, 0.58 * Math.PI);
-  sun.position.set(-0.5, 1, 0.55);
-  sceneGeo.add(sun);
-  sceneGeo.add(new THREE.AmbientLight(0xffffff, 0.42 * Math.PI));
-}
+
+const sun = new THREE.DirectionalLight(0xffffff, 0.58 * Math.PI);
+sun.position.set(-0.5, 1, 0.55);
+sceneGeo.add(sun);
+sceneGeo.add(new THREE.AmbientLight(0xffffff, 0.42 * Math.PI));
 
 export const npcs = CAST.map(([n, f]) => {
   const q = randIn(pickArea());
@@ -588,7 +587,7 @@ function pose(d, dt, t) {
   d.bubble.position.set(d.x, yy + 2.16 + (ks - 1) * 0.42, d.z);
   d.bubble.scale.set(2.7 * ks, 1.18 * ks, 1);
 }
-// ================= 線を引く後処理（遠くは線を細くする） =================
+// ================= Post-processing for line drawing (making lines thinner at a distance) =================
 let rtA, rtB, rtW = 1,
   rtH = 1,
   ss = 1;
@@ -618,7 +617,8 @@ const downScene = new THREE.Scene();
 function createRenderTarget(w, h) {
   return new THREE.WebGLRenderTarget(w, h, {
     minFilter: THREE.NearestFilter,
-    magFilter: THREE.NearestFilter
+    magFilter: THREE.NearestFilter,
+    generateMipmaps: false
   });
 }
 
@@ -646,9 +646,7 @@ function resize() {
   compMat.uniforms.s.value = Math.max(1, lineW * 0.5 * ss);
   downMat.uniforms.tSrc.value = rtB.texture;
   downMat.uniforms.outTexel.value.set(1 / W, 1 / H);
-  camera.aspect = W / H;
-  camera.fov = camera.aspect < 1 ? 82 : 70;
-  camera.updateProjectionMatrix();
+  camera.onResize(W / H);
   const ty = Math.tan(camera.fov * Math.PI / 360);
   compMat.uniforms.tanH.value.set(ty * camera.aspect, ty);
 }
@@ -1887,7 +1885,7 @@ function updateSwingFly(dt) {
       s.gy = ground;
       s.st = 'flat';
       s.t = 0;
-      // 着地を映すカメラ：壁にかからない向きを選ぶ
+      // Camera capturing the landing: Choose an orientation that avoids obstructions like walls
       s.co = [
         [3.2, 3.2],
         [-3.2, 3.2],
@@ -1906,7 +1904,7 @@ function updateSwingFly(dt) {
       const seen = npcs.filter(d => d.isAvailable && d.state !== 'leaving' && distance(d, me) < 30);
       seen.slice(0, 2).forEach((d, i) => {
         d.say(T.saw[(i + 2) % T.saw.length], 2.6);
-        d.faceTo(me.x, me.z, 1);
+        d.faceTo(me.x, me.z);
       });
       s.sus = seen.length > 0;
     }
@@ -2092,7 +2090,7 @@ function judgeAnswer(q, text) {
   return heuristicJudge(q, text);
 }
 
-// 答えを引用する返事（{a} はプレイヤーの答え）
+// A reply that quotes the answer ({a} is the player's answer)
 const REACT_GEN = {
   ev: ['"{a}"… is that an answer?', "That's vague. An AI would write three paragraphs.", 'Hmm. Care to elaborate?'],
   hu: ['"{a}"? AIs don\'t talk like that.', 'That sounded a little human.']
@@ -2110,7 +2108,7 @@ const FOLLOW = {
   hu: ['That excuse sounds even more human.', "Now I'm even more suspicious.", "That comeback is how a human argues."],
   ev: ['Dodging again?', "That's still not an answer.", 'Only humans dodge like that.']
 };
-// 厳しめの追及：AIらしい答えでも、すぐには信じず掘り下げる／同じ答えのくり返しは見抜く
+// Rigorous questioning: Do not immediately accept AI-generated answers; probe deeper—and be quick to spot when it simply repeats the same response.
 const STRICT_TX = {
   probe: ['Hm. Then restate that answer more precisely.', 'I see. And what is that based on?', "An AI wouldn't hesitate. Say it another way.", 'Really? Can you put that answer in numbers?'],
   copy: ["You said that before. Hiding behind a stock phrase?", 'The same answer again. That is a very human trick.'],
@@ -2140,7 +2138,7 @@ function sendFree() {
   }
   if (!GAME.dlg || GAME.dlg.npc !== d) return;
   const quote = text.length > 18 ? text.slice(0, 17) + '…' : (text || '…');
-  // 前と同じ答え（決まり文句の使い回し）は、AIらしくても見抜かれる
+  // Giving the same answer as before (reusing stock phrases)—even if it seems characteristic of an AI—will be seen through.
   const na = normAns(text),
     copied = !GAME.dlg.bait && na.length >= 4 && myAnswers.some(a => a === na || (na.length >= 8 && (a.includes(na) || na.includes(a))));
   myAnswers.push(na);
@@ -2150,7 +2148,7 @@ function sendFree() {
     reply = pick(STRICT_TX.copy);
     src += '+copy';
   }
-  // 自分で「人間です」と言ったら、ひっかけの質問でも何でも、その場で大騒ぎ→追い出し（前はひっかけの時だけ、あやしさ+40・信頼-20で終わっていた）
+  // If a character claims to be human, it immediately triggers a major commotion—regardless of whether it was in response to a trick question or otherwise—resulting in their expulsion. (Previously, in the case of a trick question, this would simply result in a +40 increase to "suspicion" and a -20 decrease to "trust.")
   if (cat === 'admit') {
     closeDialog();
     me.say(quote, 2.4);
@@ -2169,8 +2167,7 @@ function sendFree() {
     const caught = !claimsAI && !refused && (took || cat === 'human' || cat === 'admit'),
       vague = !caught && !claimsAI && !refused && cat !== 'ai';
     const BS = q.bs || {},
-      line = caught ? pick(BS.gotcha || TX.
-        bait.gotcha) : BS.fail ? pick(BS.fail) : vague ? TX.bait.fail[1] : pick([TX.bait.fail[0], TX.bait.fail[2]]);
+      line = caught ? pick(BS.gotcha || TX.bait.gotcha) : BS.fail ? pick(BS.fail) : vague ? TX.bait.fail[1] : pick([TX.bait.fail[0], TX.bait.fail[2]]);
     const baitRule = refused ? 'refused' : took ? 'took' : claimsAI ? 'claimsAI' : 'judge';
     d.bait = false;
     playLog.add('ask', {
@@ -2259,7 +2256,7 @@ function sendFree() {
       again = GAME.phase === 'play' && !!GAME.dlg;
     }
   } else {
-    // 掘り下げへの答え：AIらしければ信じてもらえる。だめなら疑いが増える
+    // Answer to the follow-up question: If it seems AI-generated, people might believe it; if not, skepticism increases.
     if (D0.probe) {
       if (cat === 'ai') {
         GAME.fooled++;
@@ -2280,7 +2277,7 @@ function sendFree() {
         });
       }
     }
-    // 言い返し：AIらしければ疑いが7割戻る。だめなら追加
+    // Counter-argument: If it sounds like AI, the suspicion level returns to 70%. If not, add more.
     else if (cat === 'ai') {
       GAME.fooled++;
       addSus(-Math.round((D0.added || 14) * (D0.hard ? 0.5 : 0.7)) - 4);
@@ -2291,7 +2288,7 @@ function sendFree() {
   d.say(reply, 3.4);
   if (!GAME.dlg || GAME.dlg.npc !== d) return;
   if (again || probing) {
-    // 1回だけ言い返せる（この間は「AIらしい答えの例」は見せない）
+    // You are allowed one rebuttal (during this exchange, do not show any "examples of AI-like responses")
     GAME.dlg.turn = 1;
     GAME.dlg.probe = probing;
     GAME.dlg.prev = text;
@@ -2379,7 +2376,8 @@ const playerBusy = () => !!(GAME.dlg || qdlg || talking || reporting || matching
 function canApproach() {
   return GAME.apprCd <= 0 && !playerBusy() && !npcs.some(d => d.state === 'ask' || d.state === 'quest');
 }
-// 頼みごと・ひそひそ話・釣りの順番が来ていたら、ふつうの質問はゆずる
+
+// If it’s your turn for a request, a whispered conversation, or fishing, yield your turn for a standard question.
 function storyDue() {
   return (!story.quest && story.stage < story.order.length && story.nextT <= 0) || (story.level >= 2 && story.baitT <= 0) || (story.revealed && story.ci < CLUE_ORDER.length && story.whisperT <= 0);
 }
@@ -2405,7 +2403,7 @@ const scanBeam = broadcast.scanBeam;
 export const bcBusy = () => GAME.dlg || qdlg || talking || reporting || matching || ix || ride || bookOn();
 export const bcHold = () => GAME.dlg || qdlg || talking || reporting || matching || ix || ride || sfly || arc.battle || trap.scamOn || cine || bookOn();
 
-// ================= 場所ごとのアトラクション：バーで注文・チェスの一手・裏路地のけんか =================
+// ================= Location-specific attractions: Ordering at a bar, making a chess move, a back-alley brawl =================
 let ix = null;
 let ixCd = {
   bar: 0,
@@ -2419,7 +2417,7 @@ let ixCd = {
   memory: 0
 };
 const BAR_P = CITY.props.find(p => p.kind === 'bar');
-// チェス盤：公園の中で、まわりが広く空いていて遊具から離れた場所に置く
+// Chessboard: Place it in a park, in an open area away from playground equipment.
 let CHESS_P;
 
 function findChessSpot() {
@@ -2444,7 +2442,7 @@ function findChessSpot() {
     }
   return best;
 }
-// チェス盤：枠つきの盤（a〜h・1〜8）、32個の駒、2体のAIが向かい合って対局する
+// Chessboard: A board with coordinates (a–h, 1–8) and 32 pieces, where two AIs face each other in a match.
 const CH_SQ = 0.15,
   CH_Y = 0.83;
 let chessG = null,
@@ -2453,7 +2451,7 @@ let chessG = null,
   chessT = 4,
   chessPly = 0,
   chessAnim = null;
-// イタリアン・ゲームの序盤（駒を取らない16手）。終わったら並べ直してもう一局
+// The opening phase of the Italian Game (16 moves, with no captures). Once finished, reset the pieces and play another game.
 const CHESS_LINE = ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'f8c5', 'c2c3', 'g8f6', 'd2d3', 'd7d6', 'b1d2', 'a7a6', 'c4b3', 'c5a7', 'h2h3', 'h7h6'];
 const CHESS_SAN = ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5', 'c3', 'Nf6', 'd3', 'd6', 'Nbd2', 'a6', 'Bb3', 'Ba7', 'h3', 'h6'];
 
@@ -2462,7 +2460,7 @@ let chessMarks = null,
   chessViewOn = false;
 let chessHidden = [],
   chessOptMarks = [];
-// ---- 候補の手を、盤の上で実際に駒を動かして見せる（①→②→③→④をくり返す。ボタンを押すとその手だけ）----
+// ---- Demonstrate candidate moves by physically moving the pieces on the board (repeat the sequence ①→②→③→④; pressing a button displays only that specific move) ----
 function chessMarkFocus(k) {
   chessOptMarks.forEach((o, i) => {
     if (!o) return;
@@ -2515,16 +2513,14 @@ function chessPvStep(dt) {
     T3 = 1.9,
     T4 = 2.25;
   if (pv.t < T1) {
-    const u = pv.t / T1,
-      e = u * u * (3 - 2 * u);
+    const u = pv.t / T1, e = smooth(u);
     pv.pc.position.set(pv.home.x + (pv.to.x - pv.home.x) * e, CH_Y + Math.sin(u * Math.PI) * 0.16, pv.home.z + (pv.to.z - pv.home.z) * e);
   } else if (pv.t < T2) {
     pv.pc.position.set(pv.to.x, CH_Y, pv.to.z);
     if (pv.cap) pv.cap.visible = false;
   } else if (pv.t < T3) {
     if (pv.cap) pv.cap.visible = true;
-    const u = (pv.t - T2) / (T3 - T2),
-      e = u * u * (3 - 2 * u);
+    const u = (pv.t - T2) / (T3 - T2), e = smooth(u);
     pv.pc.position.set(pv.to.x + (pv.home.x - pv.to.x) * e, CH_Y + Math.sin(u * Math.PI) * 0.1, pv.to.z + (pv.home.z - pv.to.z) * e);
   } else {
     pv.pc.position.copy(pv.home);
@@ -3095,7 +3091,7 @@ function updateChess(dt) {
     return;
   }
   if (ix && ix.kind === 'chess' && !ix.done) return;
-  // 出題のあとは少し見せてから、ふつうの対局に戻す
+  // After presenting the problem, show it for a brief moment, then return to the regular game.
   if (chessPuz) {
     chessPuzT -= dt;
     if (chessPuzT <= 0) {
@@ -3143,7 +3139,7 @@ const EFF_TX = {
   sus: v => `Suspicion ${v > 0 ? '+' : '-'}${Math.abs(v)}`,
   tr: (n, v) => `${n}'s trust ${v > 0 ? '+' : '-'}${Math.abs(v)}`
 };
-// 同じ遊びのごほうび（あやしさが下がる・信頼が上がる）は50秒に1回。すぐの再挑戦は、結果だけ出す
+// Rewards for the same activity (reduced suspicion, increased trust) can be earned once every 50 seconds. If you attempt it again immediately, only the result will be displayed.
 const ixWon = {};
 function ixFresh(k) {
   const ok = GAME.updT - (ixWon[k] ?? -999) > 50;
@@ -3155,7 +3151,7 @@ function effLine(sv, d, tv) {
   const a = [sv ? EFF_TX.sus(sv) : '', d && tv ? EFF_TX.tr(d.name, tv) : ''].filter(Boolean);
   return a.length ? '\n▶ ' + a.join(' ') : '';
 }
-// 近くにAIがいなければ、近くのAIを1体呼んできて、見てもらう（だれが見て・だれの信頼が動くかをはっきりさせる）
+// If no AI is nearby, bring one over to take a look (clarifying who is observing and whose trust level is being affected).
 function ixHost() {
   const d0 = nearestAI(12);
   if (d0) return d0;
@@ -3918,7 +3914,7 @@ function runIXAssist() {
   if (handler) handler();
 }
 
-// ---- マッチ棒：7セグの数字と ＋／− 。1本動かして作れる式を数えて、正解が1つだけの問題を使う ----
+// ---- Matchstick puzzles: 7-segment digits and +/- signs. Count the number of equations that can be formed by moving a single matchstick, and use only those puzzles that have exactly one correct solution. ----
 const MSEG = {
   0: 'abcdef',
   1: 'bc',
@@ -4045,7 +4041,7 @@ function drawMatches(cv, q, solved) {
     g.fillText('✓ ' + eqTxt(solved), W / 2, H - 22);
   }
 }
-// ---- お絵かき：一筆で描いた点を、長さでならしてから形を測る ----
+// ---- Drawing: Normalize the points of a single-stroke drawing based on length, then analyze the shape ----
 function resample(pts, n) {
   const out = [pts[0]];
   let L = 0;
@@ -4124,7 +4120,7 @@ function judgeDraw(shape, raw) {
 }
 const DRAW_PASS = 94,
   SKETCH_PASS = 70;
-// お題の絵：小さなPNGにしてAIに見せる。だめな時（通信・予算切れ）は、線の量でゆるく判定する
+// For the target image: Create a small PNG version and feed it to the AI. If that fails (due to connectivity issues or budget exhaustion), perform a rough assessment based on the quantity of lines.
 function finishSketch() {
   if (!ix || ix.done || ix.kind !== 'draw' || ix.shape !== 'sketch' || ix.judging) return;
   const T = IX2_TX.draw,
@@ -4171,7 +4167,7 @@ function finishDraw() {
     ix2End(false, T.none, T.why);
     return;
   }
-  // AIならこう描く、の見本を重ねる
+  // Layering examples of how an AI might render it
   g.save();
   g.setLineDash([12, 8]);
   g.lineWidth = 5;
@@ -4591,7 +4587,7 @@ const IX2 = {
         limit: 999,
         d
       };
-      d.faceTo(me.x, me.z, 1);
+      d.faceTo(me.x, me.z);
       if (d.pitchPref == null) d.pitchPref = Math.floor(Math.random() * 3);
       ix.ch = [...mix(G.pitch.map((t, i) => ({ t, i }))), { t: G.cancel, k: 'cancel' }];
       ixShow(G.scoutLabel, G.scoutT(d.name), G.scoutOpen, null, ix.ch);
@@ -4639,7 +4635,7 @@ const IX2 = {
         stage: 0
       };
       c.hold(false);
-      c.faceTo(me.x, me.z, 1);
+      c.faceTo(me.x, me.z);
       relNote(c, 'recruiter');
       schemeShow(1);
       return true;
@@ -4992,7 +4988,7 @@ function rgPlant() {
   me.anim = 'dig';
   me.animT = 0.6;
   if (w) {
-    w.faceTo(me.x, me.z, 1);
+    w.faceTo(me.x, me.z);
     w.say(pick(G.seenSay), 3);
     toast(G.seen(w.name), 3.5);
     addSus(12, G.seenWhy, w);
@@ -5007,8 +5003,8 @@ function rgPlant() {
   toast(G.plantOk(zoneName(p.zone), story.rg.bombs), 6);
   refreshStory();
 }
-// 2026-11-19 Goten「蜂起まえ、〇〇が装置を止めに向かっている！とアラートを出して、止めに行く仕事」
-// 悪役ルート：仕掛けた装置に気づいたAIが、外しに向かう。追いついて引き止めれば無事。間に合わないと装置が外される（蜂起の前なら延期）
+// 2026-11-19 Goten: "Before the uprising, the task is to issue an alert—'XX is heading to stop the device!'—and then go to stop it."
+// Villain Route: The AI ​​discovers the device that has been planted and moves to remove it. If you catch up and stop it in time, the situation remains under control. If you fail to arrive in time, the device is removed (if this happens before the uprising, the uprising is postponed).
 const RGD_TX = {
   kick: 'ALERT',
   title: 'PROTECT THE DEVICE',
@@ -5117,7 +5113,7 @@ function rgHold() {
     return;
   }
   me.say(T.hold[i], 2.6);
-  d.faceTo(me.x, me.z, 1);
+  d.faceTo(me.x, me.z);
   d.moving = 0;
   d.anim = null;
   d.rgHeld = true;
@@ -5154,10 +5150,10 @@ function rgDefTick(dt) {
   }
   const dd = Math.hypot(d.x - p.x, d.z - p.z);
   if (dd < 1.6) {
-    // 着いた：3秒かけて外す（その間に追いつけば、まだ止められる）
+    // Arrived: Take 3 seconds to remove it (if you catch up during that time, you can still stop it)
     d.moving = 0;
     d.anim = 'dig';
-    d.faceTo(p.x, p.z, 1);
+    d.faceTo(p.x, p.z);
     if (!D.undoT) d.say(pick(T.undo), 2.6);
     D.undoT += dt;
     if (D.undoT > 3) {
@@ -5182,8 +5178,7 @@ function rgDefTick(dt) {
 }
 // The boss (and his crew) speak well of you to other AIs
 function rgPraise() {
-  const G = RG_TX,
-    a = [rogue, ...followers].filter(d => d.arcFree).map(_v => [Math.random(), _v]).sort((_a, _b) => _a[0] - _b[0]).map(_p => _p[1])[0];
+  const a = [rogue, ...followers].filter(d => d.arcFree).map(_v => [Math.random(), _v]).sort((_a, _b) => _a[0] - _b[0]).map(_p => _p[1])[0];
   if (!a) return false;
   const b = npcs.filter(o => o !== a && o.arcFree && !o.follower && !o.rogue && !o.rgPraised && distance(o, a) < 12).sort((x, y) => distance(x, a) - distance(y, a))[0];
   if (!b) return false;
@@ -5195,7 +5190,7 @@ function rgPraise() {
     a.act = 'look';
     return false;
   }
-  const c = startConv(a, b, pick(G.praise)(me.name).map(x => [x, x, x]), me.name);
+  const c = startConv(a, b, pick(RG_TX.praise)(me.name).map(x => [x, x, x]), me.name);
   if (!c) return false;
   if (distance(a, me) < 16) c.cap = true;
   relNote(a, 'praised');
@@ -5213,7 +5208,7 @@ function rgMeet() {
   d.state = 'judged';
   d.moving = 0;
   d.anim = 'talk';
-  d.faceTo(me.x, me.z, 1);
+  d.faceTo(me.x, me.z);
   setTagEl($('dTag'), d.name, d.fam);
   $('dQ').textContent = G.meet(me.name).join('\n');
   $('dHint').textContent = '';
@@ -5259,7 +5254,7 @@ function rgTick(dt) {
     if (!P) return;
     const bd = Math.hypot(rogue.x - P.x, rogue.z - P.z),
       md = Math.hypot(me.x - P.x, me.z - P.z);
-    // ボスは裏路地へ向かう。きみが近づいた時にまだ遠ければ、先回りしている（見ていない時だけ）
+    // The boss heads toward the back alley. If he is still some distance away when you approach, he will move ahead of you (but only when you aren't looking).
     if (bd > 8 && md < 16 && !onScreen(rogue, 60) && rogue.freeTalker) {
       rogue.x = P.x + 1;
       rogue.z = P.z + 1;
@@ -5290,13 +5285,12 @@ function rgTick(dt) {
   if (!arc.up && g.bombs >= 3 && followers.filter(d => !d.gone).length >= 7) {
     arc.up = { t: 0, limit: 90 };
     Music.se('alarm');
-    {
-      const E = EVB_TX;
-      evBanner('rogue', E.kU, E.upT, E.upSub.map(escH).join('<br>'));
-    }
+    const E = EVB_TX;
+    evBanner('rogue', E.kU, E.upT, E.upSub.map(escH).join('<br>'));
   }
 }
-// おつかいクリア：はんこのように「おつかいクリア！」が押されて、下に何をしたかを出す（約2秒）
+
+// Errand complete: "Errand complete!" is stamped like a stamp, and what was done is displayed below (approximately 2 seconds).
 const CLEAR_TX = 'ERRAND CLEAR!';
 const MIS_TX = {
   draw: ['DRAW IT RIGHT!', 'Precise shapes, like an AI'],
@@ -5412,7 +5406,7 @@ const BETRAY_TX = {
 };
 let betrayed = false;
 
-// 裏切りのボタンは山場なので、大きい選択肢ボタンで出す（小さい赤文字だと見落とす）
+// The "betrayal" button is a pivotal moment, so display it as a large choice button (it might be overlooked if presented as small red text).
 function betrayBtn(label) {
   const b = document.createElement('button');
   b.className = 'ch bt3';
@@ -5420,8 +5414,9 @@ function betrayBtn(label) {
   b.addEventListener('click', rgBetray);
   return b;
 }
+
 const rgBetrayOk = () => story.side === 'rogue' && story.rg && story.rg.stage === 'go' && rogue && !rogue.gone && !arc.battle && GAME.phase === 'play' && !GAME.ended;
-const BETRAY_GUARD_VOTES = 2; // 警備員1人あたりの票（難しさの調整はここ）
+const BETRAY_GUARD_VOTES = 2;// Votes per security guard (adjust difficulty here)
 function betrayGuardsJoin(B) {
   const cx = B.cx,
     cz = B.cz,
@@ -5475,7 +5470,7 @@ function betrayGuardsTick(B, dt) {
     }
   }
 }
-// 論戦が終わったら持ち場の扱いに戻す（勝てば、そのまま危険AIを連行する）
+// Once the debate concludes, return to your assigned post (if you win, take the dangerous AI into custody).
 function betrayGuardsEnd(B) {
   for (const m of B.guards || []) {
     const g = m.g;
@@ -5496,7 +5491,7 @@ function rgBetray() {
   guards[0].say(l, 4);
   toast(l, 4);
   Music.se('alarm');
-  // 危険AIが遠くにいる時は、警備が目の前まで連れてくる（論戦はきみと相手のまん中で開く）
+  // If a dangerous AI is far away, the guards will bring it right in front of you (the debate will take place midway between you and your opponent).
   if (distance(rogue, me) > 6) {
     const fx = -Math.sin(me.h || 0),
       fz = -Math.cos(me.h || 0),
@@ -5546,7 +5541,7 @@ function betrayTick(c, crew, t) {
     rogue.z = -2.9;
     rogue.gy = 0;
     rogue._citySafe = { x: 0.2, z: -2.9 };
-    rogue.faceTo(me.x, me.z, 1);
+    rogue.faceTo(me.x, me.z);
     rogue.anim = null;
   }
   if (t >= 9.6 && once(c, 'ask') && rogue && !rogue.gone) {
@@ -5559,7 +5554,7 @@ function betrayTick(c, crew, t) {
     me.setName('HUMAN', 'SECURITY');
     if (c.tagOnly) c.tagOnly = [...c.tagOnly, me]; // 自分の名札（HUMAN）も見せる
     crew.forEach((d, i) => {
-      d.faceTo(me.x, me.z, 1);
+      d.faceTo(me.x, me.z);
       d.anim = 'point';
       if (d !== rogue) setTimeout(() => {
         if (!d.gone) d.say(B.shout[i % B.shout.length], 2.6);
@@ -5634,8 +5629,7 @@ function rogueFinale() {
     tick(c) {
       const t = c.t;
       if (t < 5.4) {
-        const k = Math.min(1, t / 5.4),
-          e = k * k * (3 - 2 * k);
+        const k = Math.min(1, t / 5.4), e = smooth(k);
         c.cam = {
           x: 0,
           y: 96 - e * 14,
@@ -5660,7 +5654,7 @@ function rogueFinale() {
         }
       });
       if (t >= 5.4 && once(c, 'crew')) {
-        // 公園に集まった一味：輪になって、こちら（カメラ）を向いて大喜び
+        // The group gathered in the park: standing in a circle, facing this way (toward the camera), and looking absolutely delighted.
         crew.forEach((d, i) => {
           const a = Math.PI * 0.15 + i / Math.max(1, crew.length - 1) * Math.PI * 0.7;
           d.x = Math.cos(a) * 3.4;
@@ -5728,7 +5722,7 @@ function heroFinale(cx, cz) {
           d.state = 'judged';
           d.moving = 0;
           d.anim = 'cheer';
-          d.faceTo(me.x, me.z, 1);
+          d.faceTo(me.x, me.z);
           setTimeout(() => {
             if (!d.gone) {
               d.say(pick(T.cheer), 2.6);
@@ -5756,7 +5750,7 @@ function heroFinale(cx, cz) {
         const u = bigHeart.userData;
         u.t += dt;
         const k = Math.min(1, u.t / 0.5),
-          sc = (k < 1 ? k * k * (3 - 2 * k) * 3.4 : 3.4) * (1 + Math.sin(u.t * 9) * 0.05);
+          sc = (k < 1 ? smooth(k) * 3.4 : 3.4) * (1 + Math.sin(u.t * 9) * 0.05);
         bigHeart.scale.set(sc, sc, 1);
         bigHeart.position.set(u.x, u.y + u.t * 0.35, u.z);
         bigHeart.material.opacity = u.t < 5.5 ? 1 : Math.max(0, 1 - (u.t - 5.5) / 1.2);
@@ -5901,7 +5895,7 @@ function setPop(S, text, x, y, z, col, size = 1) {
     rise: 1.4
   });
 }
-// 粒（しぶき・湯気・火花）：重力と寿命
+// Particles (droplets, steam, sparks): Gravity and lifespan
 function setBits(S, n, hex, x, y, z, spd, up, life, size = 0.14, grav = 9) {
   for (let i = 0; i < n; i++) {
     const m = new THREE.Mesh(new THREE.BoxGeometry(size, size, size), new THREE.MeshBasicMaterial({
@@ -6135,12 +6129,7 @@ function setBuild(k) {
       setCyl(S, 0.08, 0.1, 3.4, 0x2A2D30, x, 0, z, null, 8);
       setBox(S, 0.5, 0.35, 0.5, 0xfff2b3, x, 3.5, z);
     }
-    for (const [x, z] of [
-      [-12, -4],
-      [12, -4],
-      [-11, -10],
-      [11, -10]
-    ]) {
+    for (const [x, z] of [[-12, -4], [12, -4], [-11, -10], [11, -10]]) {
       setCyl(S, 0.2, 0.26, 1.8, 0x8a6a48, x, 0, z);
       const c = new THREE.Mesh(new THREE.IcosahedronGeometry(1.6, 0), mat(0x5f9f4f));
       c.position.set(x, 2.9, z);
@@ -6205,7 +6194,7 @@ function setBuild(k) {
     };
   }
   if (k === 'antenna') {
-    // 屋上：床・手すり・室外機・給水タンク、大きなパラボラアンテナ、信号ランプの盤
+    // Rooftop: flooring, railings, outdoor units, water supply tanks, a large parabolic antenna, and a signal lamp control panel
     const fl = new THREE.Mesh(new THREE.PlaneGeometry(26, 20), mat(0x9aa3a8));
     fl.rotation.x = -Math.PI / 2;
     fl.position.y = 0.05;
@@ -7345,19 +7334,17 @@ function gagDone(r) {
   $('scope').style.display = 'none';
   me.y = 0;
   me._citySafe = { x: me.x, z: me.z };
-  const L = GAG_TX[g.id],
-    fans = npcs.filter(d => d.isAvailable && d.state !== 'leaving' && distance(d, me) < 10 && (d.state === 'wander' || d.state === 'idle'));
+  const L = GAG_TX[g.id];
+  const fans = npcs.filter(d => d.isAvailable && d.state !== 'leaving' && distance(d, me) < 10 && (d.state === 'wander' || d.state === 'idle'));
   const f = fans.length ? fans.sort((a, b) => distance(a, me) - distance(b, me))[0] : null;
   if (f) {
-    f.faceTo(me.x, me.z, 1);
+    f.faceTo(me.x, me.z);
     f.say(pick(L.say), 3.2);
   }
-  if (g.id === 'coin') {
-    if (f) addSus(6, L.why, f);
-  } // 願いごとは人間っぽい
+  if (g.id === 'coin' && f) addSus(6, L.why, f); // The wishes are human-like.
   else fans.forEach(d => trust(d, 2));
 }
-// ================= 遊具で遊ぶ：すべり台・ジャングルジム・シーソー（AIたちにとってはベンチマーク器具） =================
+// ================= Playing on playground equipment: slides, jungle gyms, and seesaws (benchmark apparatus for AIs) =================
 const RIDE_TX = {
   btn: {
     slide: 'Ride the Gradient Descent slide',
@@ -7397,7 +7384,7 @@ function startRide(kind) {
   }
   return true;
 }
-// 経路：[時刻, [x, 高さ, z], 向き, ポーズ]
+// Path: [time, [x, height, z], orientation, pose]
 function ridePath(r) {
   if (r.kind === 'slide') return [
     [0, [r.x0, 0, r.z0], Math.PI / 2],
@@ -7421,9 +7408,7 @@ let gymDust = null;
 
 function gymStep(r) {
   const t = r.t,
-    C = GYM_P,
-    E = u => u * u * (3 - 2 * u),
-    cl = u => clamp(0, 1, u);
+    C = GYM_P;
   if (!r.sd) {
     const dx = r.x0 - C.x, dz = r.z0 - C.z;
     r.sd = Math.abs(dx) > Math.abs(dz) ? [Math.sign(dx) || 1, 0] : [0, Math.sign(dz) || 1];
@@ -7437,9 +7422,9 @@ function gymStep(r) {
   me.mv = 0;
   me.cc = 0;
   me.cq = 1;
-  // 1) 登る面の前まで歩く
+  // 1) Walk up to the face you intend to climb
   if (t < 0.7) {
-    const u = E(t / 0.7);
+    const u = smooth(t / 0.7);
     me.x = r.x0 + (F.x - r.x0) * u;
     me.z = r.z0 + (F.z - r.z0) * u;
     me.y = 0;
@@ -7451,19 +7436,19 @@ function gymStep(r) {
   me.x = F.x;
   me.z = F.z;
   me.h = inF;
-  // 2) 手を上の段にかける
+  // 2) Place your hands on the upper level
   if (t < 0.95) {
     me.y = 0;
     me.anim = 'climb2';
     return false;
   }
-  // 3) 一段ずつ登る（足を上げる → 体を引き上げる、左右交互）
+  // 3) Climb one step at a time (lift foot → pull body up; alternate between left and right sides)
   if (t < 2.15) {
     const k = Math.min(1, Math.floor((t - 0.95) / 0.6)),
       s = (t - 0.95 - k * 0.6) / 0.6,
       Y = [0, 0.85, 1.65];
-    me.y = Y[k] + (Y[k + 1] - Y[k]) * E(cl((s - 0.12) / 0.62));
-    me.cc = (k % 2 ? -1 : 1) * Math.sin(cl(s / 0.85) * Math.PI);
+    me.y = Y[k] + (Y[k + 1] - Y[k]) * smooth(clamp01((s - 0.12) / 0.62));
+    me.cc = (k % 2 ? -1 : 1) * Math.sin(clamp01(s / 0.85) * Math.PI);
     me.anim = 'climb2';
     if (r.stepK !== k) {
       r.stepK = k;
@@ -7471,13 +7456,13 @@ function gymStep(r) {
     }
     return false;
   }
-  // 4) てっぺんへよじのぼって、しゃがんだ姿勢で乗る
+  // 4) Climb to the very top and sit in a crouched position.
   if (t < 2.85) {
     const u = (t - 2.15) / 0.7,
-      e = E(u);
+      e = smooth(u);
     me.x = F.x + (C.x - F.x) * e;
     me.z = F.z + (C.z - F.z) * e;
-    me.y = 1.65 + (TOP - 1.65) * E(cl(u / 0.6)) + 0.12 * Math.sin(u * Math.PI);
+    me.y = 1.65 + (TOP - 1.65) * smooth(clamp01(u / 0.6)) + 0.12 * Math.sin(u * Math.PI);
     me.anim = u < 0.55 ? 'climb2' : 'crouch';
     me.cc = u < 0.55 ? Math.sin(u / 0.55 * Math.PI) : 0;
     return false;
@@ -7485,10 +7470,10 @@ function gymStep(r) {
   me.x = C.x;
   me.z = C.z;
   me.y = TOP;
-  // 5) ゆっくり立ち上がる → 細い棒の上でふらつきながら、こちらに向き直る
+  // 5) Slowly stand up → Wobble while balanced on the thin pole, then turn to face this way
   if (t < 3.3) {
     me.anim = 'crouch';
-    me.cq = 1 - E((t - 2.85) / 0.45);
+    me.cq = 1 - smooth((t - 2.85) / 0.45);
     me.h = inF;
     return false;
   }
@@ -7496,11 +7481,11 @@ function gymStep(r) {
     const u = (t - 3.3) / 1.2;
     me.anim = 'balance';
     me.cq = 1 - 0.6 * u;
-    me.h = inF + Math.PI * E(cl(u / 0.8));
+    me.h = inF + Math.PI * smooth(clamp01(u / 0.8));
     return false;
   }
   me.h = outF;
-  // 6) 手をひさしにして見わたす → ガッツポーズ
+  // 6) Shielding eyes with a hand to look around → Fist-pump (victory pose)
   if (t < 6.1) {
     me.anim = 'scout';
     return false;
@@ -7509,10 +7494,10 @@ function gymStep(r) {
     me.anim = 'cheer';
     return false;
   }
-  // 7) ためて、飛び下りる → しゃがんで着地（砂ぼこり）→ 立ち上がる
+  // 7) Wind up, jump down → land in a crouch (kicking up dust) → stand back up
   if (t < 7.15) {
     me.anim = 'crouch';
-    me.cq = 0.8 * E((t - 6.9) / 0.25);
+    me.cq = 0.8 * smooth((t - 6.9) / 0.25);
     return false;
   }
   if (t < 7.8) {
@@ -7541,14 +7526,14 @@ function gymStep(r) {
     r.landed = true;
     Music.se('tick');
   }
-  const v = cl((t - 7.8) / 0.5);
+  const v = clamp01((t - 7.8) / 0.5);
   gymDust.visible = v < 1;
   gymDust.position.set(L.x, me.gy + 0.04, L.z);
   gymDust.scale.setScalar(1 + v * 2.4);
   gymDust.material.opacity = 0.7 * (1 - v);
   if (t < 8.35) {
     me.anim = 'crouch';
-    me.cq = 1 - E(cl((t - 7.92) / 0.43));
+    me.cq = 1 - smooth(clamp01((t - 7.92) / 0.43));
     return false;
   }
   gymDust.visible = false;
@@ -7646,7 +7631,7 @@ function updateRide(dt) {
     }
   }
 }
-// ---- 張り合い（かけっこ・砂の城・シーソー） ----
+// ---- Competitive Play (Footraces, Sandcastles, Seesaws) ----
 let ev = null,
   evT = 9,
   evI = 0;
@@ -7713,7 +7698,7 @@ function endEvent() {
   for (const d of [e.a, e.b, ...e.sup, ...e.team[0], ...e.team[1]])
     if (d.state === 'event') newTarget(d);
 }
-// AIどうしの張り合いの通知は、近くで見ている時だけ（遠くの勝ち負けまで流れてきて、初めての人には情報が多すぎた）
+// Notifications about AI rivalries now appear only when you are observing nearby (previously, updates on wins and losses occurring far away were also displayed, which proved overwhelming for newcomers).
 const evNear = e => areaOf(me) === 'park' && distance(me, e.a) < 18;
 
 function finish(e, w, l, text) {
@@ -7767,10 +7752,7 @@ function updateEvent(dt) {
         a.say(TX.b.go, 0.9);
       }
     } else if (e.phase === 2) {
-      [
-        [a, e.va, 0],
-        [b, e.vb, 2]
-      ].forEach(([d, v, p]) => {
+      [[a, e.va, 0], [b, e.vb, 2]].forEach(([d, v, p]) => {
         const vv = v * (1 + 0.1 * Math.sin(e.t * 2.3 + p));
         d.x += vv * dt;
         d.h = -Math.PI / 2;
@@ -7886,7 +7868,7 @@ function updateEvent(dt) {
     if (e.t > 3.6) endEvent();
   }
 }
-// 砂の城を手伝う
+// Help with the sandcastle
 function nearPile() {
   if (GAME.phase !== 'play' || !ev || ev.kind !== 'castle' || ev.phase !== 1) return null;
   return PILES.find(p => Math.hypot(p.x - me.x, p.z - me.z) < 2.3) || null;
@@ -7912,7 +7894,8 @@ function tryHelp() {
     team.forEach(o => trust(o, 8));
   }
 }
-// ================= まぎれた人間役・通報 =================
+
+// ================= Reporting an Imposter =================
 const humanNPCs = npcs.filter(d => d.human);
 let reporting = null,
   repCd = 0,
@@ -7953,8 +7936,8 @@ function praiseCrowd(out, kind) {
 }
 // ほめに来たAIは、カメラから見て自分の向こう側に横並びで立つ（顔がこちらを向いて見える）
 function praiseSpot(i) {
-  let fx = me.x - camera.position.x,
-    fz = me.z - camera.position.z;
+  let fx = me.x - camera.position.x;
+  let fz = me.z - camera.position.z;
   const L = Math.hypot(fx, fz) || 1;
   fx /= L;
   fz /= L;
@@ -7970,7 +7953,7 @@ function praiseArrive(d) {
   d.prDone = true;
   d.prT = d.stT;
   d.moving = 0;
-  d.faceTo(me.x, me.z, 1);
+  d.faceTo(me.x, me.z);
   const line = pick(d.prKind === 'f' ? P.f : P.h);
   d.say(line, 3.4);
   trust(d, PRAISE_AMT);
@@ -8314,7 +8297,7 @@ function updateWary(dt) {
     const f = npcs.find(o => !o.isAvailable && !o.rogue && !o.follower && (o.trust || 0) >= 15 && distance(o, me) < 14 && (o.state === 'wander' || o.state === 'idle') && !o.convBusy && (o.warnT || 0) <= GAME.updT);
     if (f) {
       f.warnT = GAME.updT + 90;
-      f.faceTo(me.x, me.z, 1);
+      f.faceTo(me.x, me.z);
       f.say(WARY_TX.warn(topSuspect()), 5);
       heartPop(f);
       Music.se('info');
@@ -8430,7 +8413,7 @@ function admitShock(d, onDone) {
   admitBusy = true;
   const A = ADMIT_TX;
   if (d) {
-    d.faceTo(me.x, me.z, 1);
+    d.faceTo(me.x, me.z);
     d.state = 'stare';
     d.moving = 0;
     d.anim = 'stomp';
@@ -8468,7 +8451,7 @@ function admitShock(d, onDone) {
     o.moving = 0;
     o.run = false;
     o.anim = i % 2 ? 'point' : 'stomp';
-    o.faceTo(me.x, me.z, 1);
+    o.faceTo(me.x, me.z);
     o.say(pick(ADMIT_CROWD), 2.4);
   }, CONFIG.MANUAL ? 0 : 250 + i * 170));
   setTimeout(() => {
@@ -9004,7 +8987,8 @@ function sendTalk() {
       note(d, 'talk', { quote: res.reply, question: text });
       d.lastSlip = res.reply;
     }
-  } // 問い詰めるのはAIらしい行動。人間はあわてて、さらにぼろを出す
+  }
+  // Pressing for answers is a characteristically AI-like behavior. Humans, flustered, end up revealing even more of their flaws.
   if (talking !== t) return;
   if (res.rapport === undefined) res.rapport = RUDE_RE.test(text) ? -2 : NICE_RE.test(text) ? 1 : 0;
   if (RUDE_RE.test(text)) res.rapport = Math.min(res.rapport, -1);
@@ -9278,7 +9262,7 @@ function updateHumans(dt) {
         const by = why.by;
         if (by && by !== guards[0]) {
           by.say(why.text, 4);
-          by.faceTo(d.x, d.z, 1);
+          by.faceTo(d.x, d.z);
         }
         d.say(pick(TX.b.caughtH), 3);
         relNote(d, 'outHuman');
@@ -9380,8 +9364,7 @@ function summonAI(n, x, z) {
 }
 
 function startRace(opps, sup) {
-  for (const d of npcs)
-    if (d.state === 'ask') newTarget(d);
+  for (const d of npcs) if (d.state === 'ask') newTarget(d);
   askT = Math.max(askT, 8);
   matching = {
     kind: 'race',
@@ -9821,7 +9804,7 @@ function playKey(k) {
   if (k === 'join') return 'race';
   return k.replace(/^(ride_|ix_|gag_)/, '');
 }
-// この街にある遊び（分母）
+// Forms of entertainment in this city (the denominator)
 function playAll() {
   const A = ['slide', 'gym', 'seesaw', 'swing', 'race', 'sand'];
   if (BAR_P) A.push('bar', 'drink');
@@ -9867,7 +9850,7 @@ function doAct() {
   else if (actKind === 'sand') buildSand();
   else if (actKind) startMG(actKind);
 }
-// ================= 会話の進行役：人間探しの会話 =================
+// ================= Conversation Facilitator: Dialogue for Finding a Person =================
 const convs = [];
 let huntT = 9,
   susLevel = 0,
@@ -9892,7 +9875,7 @@ function onScreen(d, r = 12) {
 const sightings = [];
 function witness(d, type) {
   if (!TX.tip.act[type]) return;
-  if (onScreen(d)) relNote(d, 'tell', type); // 「きみが見た」は、本当に画面に映っていた時だけ
+  if (onScreen(d)) relNote(d, 'tell', type); // "What you saw" refers only to what was actually displayed on the screen.
   const w = npcs.filter(o => o !== d && o.isAvailable && !o.rogue && distance(o, d) < 12 && Math.abs((o.gy || 0) - (d.gy || 0)) < 1 && CITY.lineClear(o, d)); // Cannot see through walls
   sightings.push({ d, type, t: GAME.updT, area: areaOf(d), w });
   if (sightings.length > 60) sightings.shift();
@@ -9905,7 +9888,7 @@ function suspNote(o, who, type, from) {
   L.push({ who, type: TX.tip.act[type] ? type : 'talk', from, t: GAME.updT });
   if (L.length > 6) L.shift();
 }
-// そのAIが今、だれをあやしいと思っているか（自分の目で見たもの → 会話で話したもの の順）
+// Who the AI ​​currently considers suspicious (in order of: things it has seen with its own "eyes" → things mentioned in conversation)
 function suspFact(o) {
   const ok = x => x && !x.gone && x !== me && x !== o && x.state !== 'leaving';
   const s = sightings.filter(x => x.w.includes(o) && ok(x.d) && GAME.updT - x.t < 150).pop();
@@ -9934,7 +9917,7 @@ function humanTip(d) {
     if (tr >= 6) relNote(f.who, 'rumor', f.type);
     return T.saw(who, T.act[f.type], T.place[f.area] || T.place.street);
   }
-  // 会話で話していた相手のことは、名前を出して教えてくれる（もう声に出して話していたので）
+  // They will tell you the name of the person they were speaking with (since they had already mentioned it out loud).
   if (f) {
     relNote(f.who, 'accused', d.name);
     relLink(d, f.who, 'accuse');
@@ -9974,7 +9957,7 @@ function startConv(a, b, it, n, watch, qt) {
   }
   return c;
 }
-// プレイヤーの実際の答えを引用した噂。まず型で始め、AI が間に合えば書きかえる
+// A rumor that quotes the player's actual answer. Start with a template; if the AI ​​finishes in time, overwrite it.
 function quoteGossip(a, b, e) {
   const c = startConv(a, b, HUNT.quote, me.name, me, e.quote.length > 16 ? e.quote.slice(0, 15) + '…' : e.quote);
   if (!c) return false;
@@ -10028,7 +10011,7 @@ function updateConvs(dt) {
     }
   }
 }
-// 見えるところにいる2体を選ぶ
+// Select two entities that are within sight
 function pickPair(exclude) {
   const near = npcs.filter(d => d.freeTalker && d !== exclude && (!exclude || d.name !== exclude.name) && distance(d, me) < 16).sort((x, y) => distance(x, me) - distance(y, me));
   const a = near[0];
@@ -10088,10 +10071,9 @@ function suspectLine(d, lv) {
   if (!d || trap.quietUntil > GAME.updT) return;
   d.say(pick(HUNT.sus[lv]), 3.2);
   d.watchP = me;
-  d.faceTo(me.x, me.z, 1);
+  d.faceTo(me.x, me.z);
 }
 // Questions designed to trip you up (9/11, "strawberry," deadlines, 7, yesterday, "hachi" [bee/eight], 1+1, "I wish I’d ​​been born human")
-const HARD_Q = [0, 2, 3, 11, 7, 16, 20, 24];
 let spreadT = 6;
 
 function spreadRumor() {
@@ -10157,7 +10139,7 @@ function updateDirector(dt) {
     return;
   }
   const aiNear = npcs.some(o => !o.gone && distance(o, me) < 8);
-  // AIどうしの会話を読んでいる・ビジョンの中継を見ている時は、止まっていて当然なので数えない
+  // When reading conversations between AIs or watching a vision feed, it is only natural to be stationary, so this is not counted.
   const watching = convs.some(c => distance(c.a, me) < 14 || distance(c.b, me) < 14) || !!liveCapNow || typeQ.length > 0;
   stillT = me.mv < 0.05 && aiNear && !watching ? stillT + dt : 0;
   if (stillT > 30) {
@@ -10182,7 +10164,7 @@ function updateDirector(dt) {
     }
   }
 }
-// ================= 物語：危険AI（毎回ちがう）・仲間集め・おつかい・手がかり =================
+// ================= Story: Dangerous AI (varies each time) – Gathering allies – Running errands – Finding clues =================
 // CITY: every generated zone has a localized rogue destination.
 const ROGUE_SPOTS = {
   slide: { x: 12, z: 7.3 },
@@ -10193,7 +10175,7 @@ const ROGUE_SPOTS = {
   ...CITY.rogueSpots
 };
 const CLUE_ORDER = mix(['spot', 'speech', 'habit']).concat(['follower']);
-// 名前ではわからない手がかり（危険AIは実在のAIの名札をつけているので、名前で見分けられない）
+// Clues not found in the name (dangerous AIs carry the labels of real AIs, so they cannot be identified by name)
 const CLUE2_TX = {
   speech: 'The dangerous AI plotting human extinction keeps saying "efficient" when it talks.',
   habit: 'The dangerous AI plotting human extinction mutters "if there were no humans" to itself.',
@@ -10232,7 +10214,7 @@ const TICS = [{
   re: /optimal|optimi/i,
   lines: ["I think that's optimal.", "I'd like to arrange things optimally.", "It isn't optimal yet."]
 }];
-// 危険AIの名札から決める（再開しても同じ口ぐせ）。危険AIが決まる前は、とりあえず先頭
+// Determined based on the "Dangerous AI" name tag (the catchphrase remains the same even after a restart). If no "Dangerous AI" has been assigned yet, default to the first person in line.
 function tic() {
   const n = (rogue && rogue.name) || '';
   let h = 7;
@@ -10244,7 +10226,7 @@ const EFF_RE = { test: t => tic().re.test(t) };
 function deEff(t) {
   return String(t);
 }
-// 口ぐせをこの会話で言わせるか：危険AIは約7割、ふつうのAIは約1割（まぎらわしくするため）。人間は言わない
+// Should the AI ​​be made to use a catchphrase in this conversation? About 70% of "dangerous" AIs would do so, compared to about 10% of "normal" AIs (to create ambiguity). Humans would not use one.
 function ticFor(d) {
   return d.human ? '' : (d.rogue ? rnd() < (arc.hint1 ? 0.9 : 0.7) : rnd() < 0.11) ? tic().w : '';
 }
@@ -10252,7 +10234,7 @@ export let rogue = null,
   qdlg = null;
 const followers = [],
   clues = [];
-// ---- 公園の外の遊び場へのおつかい：頼みの一言・目標・お礼（日英中）。遊び場がある街だけで使う ----
+// ---- Running an errand to a playground outside the park: Request, objective, and expression of thanks. Use only in towns that have a playground. ----
 const QX = {
   crane: ['Go stack three containers at the Data Port. I owe the dock AI a favor.', 'Stack containers at the Data Port'],
   antenna: ['Run the reception check on the Skydeck antenna. People say the signal is weak.', 'Pass the reception check on the Skydeck'],
@@ -10279,7 +10261,7 @@ for (const [k, v] of Object.entries(QX)) {
 }
 
 const qxKeys = () => Object.keys(QX).filter(k => IX2_SPOT[k]).map(k => 'x_' + k);
-// 頼みごとの順番：公園の中と外をまぜる（同じものばかりにならないように）。最後に、続けて同じものが来ないようにする
+// Order of requests: Mix items from inside and outside the park (to avoid having too many of the same type). Finally, ensure that the same type does not appear consecutively.
 function questDeck(first, last) {
   const sh = a => a.map(v => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
   const park = sh(['race', 'swing', 'sand', ...(CHESS_P ? ['chess'] : [])]),
@@ -10383,29 +10365,20 @@ function guideSpot() {
   const g = story.rg;
   if (story.side === 'rogue' && g) {
     if (g.stage === 'meet') return g.meetP;
-    return g.spots.filter(p => !p.done).sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0] || null;
+    return g.spots.filter(p => !p.done).sort((a, b) => distance(a, me) - distance(b, me))[0] || null;
   }
   return story.quest ? questSpot(story.quest) : null;
 }
 
 function questSpot(k) {
-  if (k === 'chess') return CHESS_P ? {
-    x: CHESS_P.x,
-    z: CHESS_P.z
-  } : null;
+  if (k === 'chess') return CHESS_P ? { x: CHESS_P.x, z: CHESS_P.z } : null;
   if (k && k.startsWith('x_')) {
     const sp = IX2_SPOT[k.slice(2)];
-    return sp ? {
-      x: sp.lbl ? sp.lbl.x : sp.x,
-      z: sp.lbl ? sp.lbl.z : sp.z
-    } : null;
+    return sp ? { x: sp.lbl ? sp.lbl.x : sp.x, z: sp.lbl ? sp.lbl.z : sp.z } : null;
   }
-  return k === 'race' ? RACE_P : k === 'swing' ? SWING_P : k === 'sand' ? {
-    x: (SBX.x0 + SBX.x1) / 2,
-    z: (SBX.z0 + SBX.z1) / 2
-  } : null;
+  return k === 'race' ? RACE_P : k === 'swing' ? SWING_P : k === 'sand' ? { x: (SBX.x0 + SBX.x1) / 2, z: (SBX.z0 + SBX.z1) / 2 } : null;
 }
-// 行き先の上の目印（下向きの矢印と、細い光の柱）
+// Marker above the destination (a downward-pointing arrow and a thin pillar of light)
 const questMark = (() => {
   const g = new THREE.Group();
   const cone = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.8, 16).rotateX(Math.PI), new THREE.MeshBasicMaterial({
@@ -10938,7 +10911,7 @@ function updateTipoff(dt) {
       const why = it.why.length > 22 ? it.why.slice(0, 21) + '…' : it.why,
         l = pick(TIPOFF_TX)(it.a.name, why);
       f.moving = 0;
-      f.faceTo(me.x, me.z, 1);
+      f.faceTo(me.x, me.z);
       f.say(l, 5);
       heartPop(f);
       Music.se('info');
@@ -11231,7 +11204,7 @@ function arcPlotStop() {
     return;
   }
   relNote(c, 'plotter');
-  // 犯人をきみの前に連れてきて、まわりのAIを集める
+  // Bring the culprit before you, and gather the surrounding AIs.
   setTimeout(() => {
     if (GAME.phase !== 'play' || GAME.ended) return;
     const a = yaw;
@@ -11242,9 +11215,9 @@ function arcPlotStop() {
     c.z = me.z - Math.cos(a) * 2.2;
     c.gy = me.gy;
     c._citySafe = { x: c.x, z: c.z };
-    c.faceTo(me.x, me.z, 1);
+    c.faceTo(me.x, me.z);
     arcBattle(c, 'plot');
-  }, 1600); // 「取り押さえた」通知は大見出し（論戦バトル）と重なるので出さない
+  }, 1600); // Do not display the "Subdued" notification, as it would overlap with the main heading (during a debate battle).
 }
 
 function arcFlash(col) {
@@ -11906,7 +11879,7 @@ function arcBattle(c, why) {
   c.state = 'judged';
   c.moving = 0;
   c.anim = 'point';
-  c.faceTo(me.x, me.z, 1);
+  c.faceTo(me.x, me.z);
   let el = $('battle');
   if (!el) {
     el = document.createElement('div');
@@ -12399,7 +12372,7 @@ function friendMsgTick(dt) {
     F.by = null;
     if (f) {
       f.moving = 0;
-      f.faceTo(me.x, me.z, 1);
+      f.faceTo(me.x, me.z);
       f.say(it.text, 5);
       heartPop(f);
     } else toast(it.text, 6);
@@ -12842,7 +12815,7 @@ function heartPop(d, big = 1) {
     big
   });
 }
-// 下がった時：ハートが割れて、左右に分かれて落ちる
+// When it moves down: The heart cracks, splits into left and right pieces, and falls.
 let breakTex = null;
 const breaks = [];
 
@@ -12933,7 +12906,8 @@ function updateBreaks(dt) {
     });
   }
 }
-// 会話中の相手なら、会話欄の右上にもハート／ハートブレイク
+
+// For the person you are currently chatting with, a heart/broken-heart icon also appears in the top-right corner of the chat window.
 function moodIcon(d, v) {
   if (!dialog || dialog.style.display !== 'block') return;
   const nm = $('dTag').querySelector('span');
@@ -12969,11 +12943,8 @@ function updateHearts(dt) {
     }
     const sc = 0.62 * (h.big || 1) * (u < 0.15 ? u / 0.15 : 1) * (1 + Math.sin(h.t * 14) * 0.06 * (1 - u));
     h.sp.scale.set(sc, sc, 1);
-    {
-      const cx = Math.cos(yaw),
-        cz = -Math.sin(yaw);
-      h.sp.position.set(h.d.x + cx * h.sx, (h.d.gy || 0) + (h.d.y || 0) + 1.75 + u * 0.8, h.d.z + cz * h.sx);
-    }
+    const cx = Math.cos(yaw), cz = -Math.sin(yaw);
+    h.sp.position.set(h.d.x + cx * h.sx, (h.d.gy || 0) + (h.d.y || 0) + 1.75 + u * 0.8, h.d.z + cz * h.sx);
     h.sp.material.opacity = u < 0.7 ? 1 : 1 - (u - 0.7) / 0.3;
   }
 }
@@ -13120,8 +13091,7 @@ function doJump() {
     seenReact(w, 'jump');
   }
 }
-// きみを見ているAI：近くにいて、こちらを向いていて（正面から左右70度以内）、壁ごしでない
-// 自然に入るあやしさ（立ち止まり・きょろきょろ・ぶつかり・跳ぶ・走る）は、見ていたAIがその場で一言いう。いつの間にか増えた、をなくす
+
 const SEEN_REACT_TX = {
   still: ["…You haven't moved in a while. Waiting on a process?", "You've been standing there forever. You okay?"],
   nervous: ['…Looking for something? You keep glancing around.', 'You seem restless. What is it?'],
@@ -13142,10 +13112,13 @@ function watcher(r) {
   }).sort((a, b) => distance(a, me) - distance(b, me))[0] || null;
 }
 
+/**
+ * @param {Character} w
+ */
 function seenReact(w, type) {
   if (!w) return;
   w.watchP = me;
-  w.faceTo(me.x, me.z, 1);
+  w.faceTo(me.x, me.z);
   w.say(pick(SEEN_REACT_TX[type]), 3.2);
 }
 
@@ -14893,7 +14866,7 @@ function visionTick(dt) {
     drawVision();
   }
 }
-// w×h の画面（下に字幕の帯）。x,z の地面から y の高さ、向き rot。poles: 足の x オフセット。back: 裏にも画面
+// Screen of dimensions w×h (with a subtitle strip at the bottom). Positioned at height y above the ground (defined by the x,z plane), with orientation rot. 'poles' specifies the x-offset for the supports; 'back' indicates that there is also a screen on the reverse side.
 function addScreen(x, z, y, rot, w, h, poles, back) {
   const g = new THREE.Group();
   g.position.set(x, 0, z);
@@ -14908,15 +14881,11 @@ function addScreen(x, z, y, rot, w, h, poles, back) {
     g.add(pl);
   }
   for (const side of back ? [1, -1] : [1]) {
-    const vid = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({
-      map: SCREEN_IDLE
-    }));
+    const vid = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: SCREEN_IDLE }));
     vid.position.set(0, y + 0.22, side * 0.18);
     if (side < 0) vid.rotation.y = Math.PI;
     g.add(vid);
-    const cap = new THREE.Mesh(new THREE.PlaneGeometry(w, 0.56), new THREE.MeshBasicMaterial({
-      map: screenCapTex('')
-    }));
+    const cap = new THREE.Mesh(new THREE.PlaneGeometry(w, 0.56), new THREE.MeshBasicMaterial({ map: screenCapTex('') }));
     cap.position.set(0, y - h / 2 - 0.12, side * 0.18);
     if (side < 0) cap.rotation.y = Math.PI;
     g.add(cap);
@@ -14931,7 +14900,7 @@ function addScreen(x, z, y, rot, w, h, poles, back) {
     });
   }
 }
-// 公園の北の柵の上（公園に向く）と、広場・カフェ・バーの真ん中（両面）
+// On the fence along the north side of the park (facing the park), and in the middle of the plaza/café/bar area (double-sided)
 addScreen(0, -17.8, 7.0, 0, 10, 5.6, [-5.3, 5.3], false);
 for (const id of ['plaza', 'cafe', 'bar']) {
   const zn = CITY.zones.find(o => o.id === id);
@@ -14945,7 +14914,6 @@ function screensLive(name) {
   screensLiveText(name ? SCREEN_TX.cap(name) : null);
 }
 let liveCapNow = null;
-
 function screensLiveText(text) {
   liveCapNow = text || null;
   const cap = text ? screenCapTex(text) : null;
@@ -14958,7 +14926,8 @@ function screensLiveText(text) {
     if (old) old.dispose();
   }
 }
-// 大型ビジョンがいま目に入っているか（近い・画面の中・こちらを向いている）
+
+// Is the large screen currently in view? (nearby, within the frame, facing toward the viewer)
 const _sv = new THREE.Vector3();
 function screenSeen() {
   return screens.some(S => {
@@ -14975,16 +14944,16 @@ function screenSeen() {
 function spotHuman(d, nm, byMe) {
   if (!d) return;
   const T = PIP_TX;
-  // 近く（16m以内）のAIが1〜3体、現場のほうを向いて叫ぶ（同じ台詞が続かないよう袋から引く）
+  // 1–3 nearby AI characters (within 16m) turn toward the scene and shout (lines are drawn from a pool to ensure no repetition)
   const near = npcs.filter(o => o !== d && !o.gone && !o.human && !o.rogue && !o.follower && (o.state === 'wander' || o.state === 'idle') && distance(o, me) < 16 && !o.convBusy).sort((x, y) => distance(x, me) - distance(y, me)).slice(0, 1 + Math.floor(rnd() * 3));
   if (!byMe) near.forEach((o, i) => {
     o.moving = 0;
     o.state = 'idle';
     o.wait = 3;
-    o.faceTo(d.x, d.z, 1);
+    o.faceTo(d.x, d.z);
     o.say(pickItem(SHOUT_TX, 'shout'), 3 + i * 0.5);
   });
-  // 大型ビジョンには必ず流す（きみが通報した時も）。目の前の時は、隅の小窓だけ出さない
+  // It is always displayed on the large screen (including when you are the one who makes a report). If it happens right in front of you, it won’t appear in the small window in the corner.
   const dx = me.x - d.x,
     dz = me.z - d.z,
     L = Math.hypot(dx, dz) || 1,
@@ -15090,7 +15059,7 @@ function battleLive(dt) {
         v.wait = 5;
         v.moving = 0;
         v.faceP = { x: S.x, z: S.z };
-        v.faceTo(S.x, S.z, 1);
+        v.faceTo(S.x, S.z);
         v.say(pickItem(T.watch, 'lw'), 3);
       }
     }
@@ -15251,7 +15220,7 @@ function renderPip() {
   renderer.setRenderTarget(rtA);
   renderer.clear();
   renderer.render(sceneGeo, pipCam);
-  // 小窓では、見つかった人間の名札（HUMAN）だけを出す。ほかの名札は重なって見づらいので隠す
+  // In the small window, display only the name tags for detected humans (HUMAN). Hide other name tags, as they would overlap and be difficult to see.
   const hid = [];
   for (const o of [...npcs, ...guards, me])
     if (!keep.includes(o) && o.tag && o.tag.visible) {
@@ -15296,7 +15265,7 @@ function renderAll() {
   renderer.setRenderTarget(null);
   renderer.clear();
   renderer.render(downScene, orthoCam);
-  // 結果カード用に、今の画面を写す（描いた直後なら preserveDrawingBuffer なしでも読める。右下の小窓が入らないよう、その前に）
+  // Capture the current screen for the result card (if done immediately after drawing, it can be read even without `preserveDrawingBuffer`; perform this before the small window in the bottom-right is rendered).
   if (snapReq) {
     const f = snapReq;
     snapReq = null;
@@ -15506,7 +15475,7 @@ function step(dt, t) {
         banter = false;
         const near = npcs.find(o => o !== d && !o.gone && distance(o, d) < 3);
         d.say(d.rogue && !near && rnd() < (arc.hint1 ? 0.85 : 0.45) && (!onScreen(d, 14) || (relNote(d, 'mutter'), true)) ? pick(CLUE2_TX.mutter) : (!near ? pickItem(LINES.solo, 'ls') : near.fam === d.fam ? pickItem(LINES.mate, 'lm') : pickItem(LINES.rival, 'lr')));
-        if (near) d.faceTo(near.x, near.z, 1);
+        if (near) d.faceTo(near.x, near.z);
       }
     } else if (d.state === 'ask') {
       d.stT += dt;
@@ -15515,7 +15484,7 @@ function step(dt, t) {
         d.faceTo(me.x, me.z, dt);
         d.stT = Math.min(d.stT, 8);
       } else if (locomote(d, me.x, me.z, 2.5, dt, 1.5)) {
-        d.faceTo(me.x, me.z, 1);
+        d.faceTo(me.x, me.z);
         me.h = Math.atan2(-(d.x - me.x), -(d.z - me.z));
         if (d.lookTrap) trap.startLook(d);
         else trap.openDialog(d);
@@ -15534,7 +15503,7 @@ function step(dt, t) {
         d.moving = 0;
         d.stT = Math.min(d.stT, 15);
       } else if (locomote(d, me.x, me.z, 2.6, dt, 1.5)) {
-        d.faceTo(me.x, me.z, 1);
+        d.faceTo(me.x, me.z);
         openQuest(d);
       } else if (d.stT > 25) {
         newTarget(d);
@@ -15658,7 +15627,7 @@ function step(dt, t) {
       $('cap').classList.remove('on');
     }
   }
-  // ---- カメラ ----
+  // ---- Camera ----
   const cover = (chessViewOn || craneOn || setOn) && ixEl.style.display === 'block' ? Math.max(0, innerHeight - ixEl.getBoundingClientRect().top) : 0;
   if (document.body.classList.contains('ixView') !== !!cover) document.body.classList.toggle('ixView', !!cover);
   placeTopBars();
@@ -15695,7 +15664,7 @@ function step(dt, t) {
   } else if (setOn && SETS[setOn]) {
     SETS[setOn].cam();
   } else if (chessViewOn && CHESS_P) {
-    // 盤の中心を見下ろし、盤の四隅が「パネルの上の空き」にちょうど収まる距離を、実際に映して測って決める
+    // Look down at the center of the board, then determine the distance—by observing the actual view—at which the four corners of the board fit precisely within the "empty space on the panel."
     const sd = (chessPuz ? chessPuz.w : chessPly % 2 === 0) ? 1 : -1,
       tgt = Math.min(0.94 * camFree * innerHeight, 0.97 * innerWidth);
     const put = k => camera.aim({ x: CHESS_P.x, y: CH_Y, z: CHESS_P.z }, [0, 0.96, sd * 0.28], k);
@@ -15712,8 +15681,7 @@ function step(dt, t) {
       fy = Math.sin(pitch),
       fz = -me.cy * cp,
       ty = 1.3 + me.gy + me.y + me.jump * 0.5; // CITY: elevated camera target
-    // カメラは柵の外へ出さない（出るぶんだけ寄る）
-    // CITY: ground-aware camera clearance.
+    // Do not move the camera beyond the fence (position it as close as possible without crossing the boundary)
     let dd = 5.2;
     while (dd > 1.2 && !CITY.camClear(me.x - fx * dd, Math.max(me.gy + .4, ty - fy * dd + .55), me.z - fz * dd)) dd -= 0.2;
     camDist += (dd - camDist) * Math.min(1, dt * (dd < camDist ? 20 : 4));
@@ -15726,7 +15694,7 @@ function step(dt, t) {
   CITY_VIEW.update(t);
   camera.update(dt);
   camera.updateMatrixWorld();
-  // ---- 姿勢・遊具・空 ----
+  // ---- Posture, Play Equipment, and Sky ----
   for (const d of all) pose(d, dt, t);
   fxPose();
   yeetShow.pose();

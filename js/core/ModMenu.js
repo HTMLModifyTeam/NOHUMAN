@@ -1,0 +1,5 @@
+class ModMenu {
+  constructor(parameters) {
+    
+  }
+}

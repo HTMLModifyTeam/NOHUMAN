@@ -1,5 +1,5 @@
 import { FAM } from '../data/AI.js';
-import { canvasTex, makeCanvas } from '../utils/CanvasUtils.js';
+import { canvasTex, makeCanvas, CANVAS_FONT } from '../utils/CanvasUtils.js';
 import { TAU } from '../utils/MathUtils.js';
 
 const CANVAS_WIDTH = 512;
@@ -9,8 +9,6 @@ const MAX_TEXT_WIDTH = 390;
 const TAG_PADDING = 100;
 const HEART_SPACING = 38;
 const HEART_MARGIN = 8;
-const FULL_CIRCLE = TAU;
-const FONT_FAMILY = '"Arial Black","Segoe UI",sans-serif';
 const DEFAULT_FAMILY_COLOR = '#8ED6E0';
 
 const COLORS = Object.freeze({
@@ -34,7 +32,7 @@ function heartPath(g, x, y, r) {
   g.closePath();
 }
 
-const toFont = size => `900 ${size}px ${FONT_FAMILY}`;
+const toFont = size => `900 ${size}px ${CANVAS_FONT}`;
 
 function fitText(g, text, maxWidth) {
   let size = BASE_FONT_SIZE;
@@ -46,7 +44,6 @@ function fitText(g, text, maxWidth) {
     g.font = toFont(size);
     width = g.measureText(text).width;
   }
-
   return width;
 }
 
@@ -60,7 +57,7 @@ function fillRoundRect(g, color, x, y, w, h, radius) {
 function drawFamilyBadge(g, color, x, y) {
   g.fillStyle = color;
   g.beginPath();
-  g.arc(x, y, 15, 0, FULL_CIRCLE);
+  g.arc(x, y, 15, 0, TAU);
   g.fill();
   g.lineWidth = 6;
   g.strokeStyle = COLORS.ink;

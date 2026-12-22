@@ -49,6 +49,8 @@ const Q_UNKNOWN = name => {
   };
 };
 
+const HARD_Q = [0, 2, 3, 11, 7, 16, 20, 24];
+
 // Evasive language (phrases often used by AI)
 const ESC_RE = {
   policy: /cannot answer|can'?t answer|unable to (answer|help with)|not able to answer|against (my|our|the) polic/i,

@@ -33,9 +33,6 @@ export default class Broadcast {
   #jumpBtn = $('jump');
 
   constructor(env) {
-    this.playLog = playLog;
-    this.trap = trap;
-
     this.current = null;
     this.visible = null;
     this.sweepQueue = null;
