@@ -242,7 +242,7 @@ export default class Trap {
     Music.se('bad');
     if (d && !d.gone) {
       d.susMe = Math.max(d.susMe || 0, 60);
-      d.trust(-12);
+      d.adjustTrust(-12);
       d.faceTo(me.x, me.z, 1);
       d.say(line, 3.6);
       d.anim = 'look';
@@ -253,7 +253,7 @@ export default class Trap {
   passed(d, line) {
     addSus(-4);
     if (d && !d.gone) {
-      d.trust(5);
+      d.adjustTrust(5);
       if (distance(d, me) < 30) d.say(line, 3);
     }
     Music.se('ok');
@@ -720,7 +720,7 @@ export default class Trap {
       if (n === 0) {
         GAME.fooled++;
         addSus(-3);
-        d.trust(4);
+        d.adjustTrust(4);
         d.susMe = Math.max(0, (d.susMe || 0) - 10);
         Music.se('ok');
         if (k === 'wait') {
@@ -760,13 +760,13 @@ export default class Trap {
       if (ok && sec <= H.lim + 0.5) {
         GAME.fooled++;
         addSus(-8);
-        d.trust(10);
+        d.adjustTrust(10);
         this.dlgTrapReply(d, pick(HQ.ok));
         return true;
       }
       if (ok) {
         addSus(8, HQ.why, d);
-        d.trust(-3);
+        d.adjustTrust(-3);
         this.dlgTrapReply(d, pick(HQ.slow(sec.toFixed(1))));
         return true;
       }
@@ -778,7 +778,7 @@ export default class Trap {
 
   caughtDlg(d, v, line, why, hint) {
     addSus(v, why, d);
-    d.trust(-8);
+    d.adjustTrust(-8);
     d.susMe = Math.max(d.susMe || 0, 40);
     Music.se('bad');
     const h = hint && !this.escHintShown ? (this.escHintShown = true, HQ.escHint) : '';

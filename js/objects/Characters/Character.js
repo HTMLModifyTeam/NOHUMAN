@@ -137,9 +137,11 @@ export default class Character {
   }
 
   /**
-   * @param {number} v 
+   * Adjusts the character's trust and updates related mood effects,
+   * heart indicators, and story progression.
+   * @param {number} v - The amount to increase or decrease trust.
    */
-  trust(v) {
+  adjustTrust(v) {
     if (v > 0) moodEffect.heartPop(d);
     else if (v < 0) moodEffect.breakPop(d);
     if (v) moodEffect.moodIcon(d, v);

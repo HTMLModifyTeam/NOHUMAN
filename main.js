@@ -2188,7 +2188,7 @@ function sendFree() {
         question: q.q
       });
       d.susMe = Math.max(d.susMe || 0, 60);
-      d.trust(-20);
+      d.adjustTrust(-20);
     } else if (vague) {
       susQA = {
         q: q.q,
@@ -2196,10 +2196,10 @@ function sendFree() {
         ai: q.a && q.a[0] ? q.a[0].t : ''
       };
       addSus(12, TX.free.why(text.length > 18 ? text.slice(0, 18) + '…' : text), d);
-      d.trust(-5);
+      d.adjustTrust(-5);
     } else {
       addSus(-4);
-      d.trust(6);
+      d.adjustTrust(6);
     }
     d.say(line, 3.4);
     if (!GAME.dlg || GAME.dlg.npc !== d) return;
@@ -2239,7 +2239,7 @@ function sendFree() {
       GAME.fooled++;
       addSus(-6 + (d.fam === me.fam ? -2 : 0));
       d.susMe = Math.max(0, (d.susMe || 0) - 15);
-      d.trust(12);
+      d.adjustTrust(12);
     } else {
       const add = (cat === 'evasive' ? 14 : 28) + (D0.hard ? 4 : 0);
       susQA = {
@@ -2248,7 +2248,7 @@ function sendFree() {
         ai: q.a && q.a[0] ? q.a[0].t : ''
       };
       addSus(add, TX.free.why(quote), d);
-      d.trust(-10);
+      d.adjustTrust(-10);
       note(me, 'talk', {
         quote: text,
         question: q.q
@@ -2263,7 +2263,7 @@ function sendFree() {
         GAME.fooled++;
         addSus(-6 + (d.fam === me.fam ? -2 : 0));
         d.susMe = Math.max(0, (d.susMe || 0) - 15);
-        d.trust(12);
+        d.adjustTrust(12);
       } else {
         susQA = {
           q: D0.aiLine,
@@ -2271,7 +2271,7 @@ function sendFree() {
           ai: ''
         };
         addSus(cat === 'evasive' ? 16 : 26, TX.free.why(quote), d);
-        d.trust(-10);
+        d.adjustTrust(-10);
         note(me, 'talk', {
           quote: text,
           question: D0.aiLine
@@ -2283,7 +2283,7 @@ function sendFree() {
       GAME.fooled++;
       addSus(-Math.round((D0.added || 14) * (D0.hard ? 0.5 : 0.7)) - 4);
       d.susMe = Math.max(0, (d.susMe || 0) - 20);
-      d.trust(6);
+      d.adjustTrust(6);
     } else addSus(12, TX.free.why(quote), d);
   }
   d.say(reply, 3.4);
@@ -3452,7 +3452,7 @@ function ixPick(i, direct) {
       const fr = ixFresh('chess');
       if (fr) {
         addSus(sv);
-        if (ix.d) ix.d.trust(tv);
+        if (ix.d) ix.d.adjustTrust(tv);
       }
       ixResult(T.ok2(ix.cat), 3600, true);
       if (story.quest === 'chess') setTimeout(() => questDone('chess'), 0);
@@ -3462,7 +3462,7 @@ function ixPick(i, direct) {
         quote: o.san,
         question: T.t
       });
-      if (ix.d) ix.d.trust(tv);
+      if (ix.d) ix.d.adjustTrust(tv);
       ixResult(T.bad2(), 3600, false);
     }
   } else if (ix.kind === 'fight') {
@@ -3484,7 +3484,7 @@ function ixPick(i, direct) {
       return;
     }
     addSus(-6);
-    ix.d.trust(10);
+    ix.d.adjustTrust(10);
     const tip = ixTip();
     ixResult((tip ? T.win + '\n' + tip : T.winCalm) + effLine(-6, ix.d, 10), tip ? 5600 : 3800, true);
   }
@@ -3525,7 +3525,7 @@ function updateIX(dt) {
         chessPuzT = 6;
         addSus(10, T.slowWhy, ix.d);
         note(me, 'slow');
-        if (ix.d) ix.d.trust(-4);
+        if (ix.d) ix.d.adjustTrust(-4);
         ixResult(T.slow(), 3600, false);
       }
       return;
@@ -3846,14 +3846,14 @@ function ix2End(ok, text, why) {
     const fr = ixFresh(ix.kind);
     if (fr) {
       addSus(-4);
-      if (d) d.trust(8);
+      if (d) d.adjustTrust(8);
     }
     const tip = fr && rnd() < 0.6 ? ixTip() : null;
     ixResult((tip ? text + '\n' + IX2_TX.tipPre + tip : text) + (fr ? effLine(-4, d, 8) : ''), tip ? 6000 : 4200, true);
   } else {
     addSus(14, why, d);
     note(me, 'slow');
-    if (d) d.trust(-4);
+    if (d) d.adjustTrust(-4);
     ixResult(text + effLine(14, d, -4), 4600, false);
   }
 }
@@ -4615,7 +4615,7 @@ const IX2 = {
       } else {
         ix2Quiet(pick(G.scoutNo));
         addSus(10, G.scoutWhy, d);
-        d.trust(-8);
+        d.adjustTrust(-8);
         d.susMe = Math.max(d.susMe || 0, 40);
         toast(G.scoutFail(d.name), 4);
         Music.se('bad');
@@ -4684,7 +4684,7 @@ const IX2 = {
       }
       ix2Quiet(pick(S.refused));
       addSus(-5);
-      d.trust(-3);
+      d.adjustTrust(-3);
       arc.smearT = Math.min(arc.smearT, 12);
     },
     tick() {
@@ -5196,7 +5196,7 @@ function rgPraise() {
   if (distance(a, me) < 16) c.cap = true;
   relNote(a, 'praised');
   b.rgPraised = true;
-  b.trust(4);
+  b.adjustTrust(4);
   b.susMe = Math.max(0, (b.susMe || 0) - 20);
   addSus(-2);
   return true;
@@ -7343,7 +7343,7 @@ function gagDone(r) {
     f.say(pick(L.say), 3.2);
   }
   if (g.id === 'coin' && f) addSus(6, L.why, f); // The wishes are human-like.
-  else fans.forEach(d => d.trust(2));
+  else fans.forEach(d => d.adjustTrust(2));
 }
 // ================= Playing on playground equipment: slides, jungle gyms, and seesaws (benchmark apparatus for AIs) =================
 const RIDE_TX = {
@@ -7579,7 +7579,7 @@ function updateRide(dt) {
       me.z = SEE.z + 1.4;
       me.y = 0;
       if (r.d) {
-        r.d.trust(4);
+        r.d.adjustTrust(4);
         r.d.say(pick(['That was fun! Again sometime.', 'Nice balance.', 'Just right with two.']), 2.8);
         r.d.fixed = false;
         r.d.x = SEE.x + 2.0;
@@ -7628,7 +7628,7 @@ function updateRide(dt) {
     const fans = npcs.filter(d => d.isAvailable && d.state !== 'leaving' && distance(d, me) < 10);
     if (fans.length) {
       pick(fans).say(pick(RIDE_TX.say[r.kind]), 3);
-      fans.forEach(d => d.trust(2));
+      fans.forEach(d => d.adjustTrust(2));
     }
   }
 }
@@ -7892,7 +7892,7 @@ function tryHelp() {
     const team = ev.team[PILES.indexOf(p)];
     team[0].say(TX.b.thanks, 2);
     addSus(-6);
-    team.forEach(o => o.trust(8));
+    team.forEach(o => o.adjustTrust(8));
   }
 }
 
@@ -7932,7 +7932,7 @@ function praiseCrowd(out, kind) {
     o.mate = null;
   });
   npcs.forEach(o => {
-    if (!o.gone && o !== out && !c.includes(o)) o.trust(3);
+    if (!o.gone && o !== out && !c.includes(o)) o.adjustTrust(3);
   });
 }
 // ほめに来たAIは、カメラから見て自分の向こう側に横並びで立つ（顔がこちらを向いて見える）
@@ -7957,7 +7957,7 @@ function praiseArrive(d) {
   d.faceTo(me.x, me.z);
   const line = pick(d.prKind === 'f' ? P.f : P.h);
   d.say(line, 3.4);
-  d.trust(PRAISE_AMT);
+  d.adjustTrust(PRAISE_AMT);
   moodEffect.heartPop(d, 1.7);
   Music.se('info');
 }
@@ -8231,7 +8231,7 @@ function sendReport() {
     toast(TX.rep.framed(nm), 4);
     addSus(25, TX.why.frame, d);
     npcs.forEach(o => {
-      if (!o.gone && o !== d) o.trust(distance(o, me) < 14 ? -8 : -3);
+      if (!o.gone && o !== d) o.adjustTrust(distance(o, me) < 14 ? -8 : -3);
     });
     line = res.reply || TX.rep.framed(nm);
   } else {
@@ -8240,9 +8240,9 @@ function sendReport() {
     d.say(TX.b.notHuman, 3);
     toast(TX.rep.failed(nm), 3);
     addSus(22, TX.why.frame, d);
-    d.trust(-15);
+    d.adjustTrust(-15);
     npcs.forEach(o => {
-      if (!o.gone && o !== d && distance(o, me) < 14) o.trust(-4);
+      if (!o.gone && o !== d && distance(o, me) < 14) o.adjustTrust(-4);
     });
     line = res.reply || TX.rep.failed(nm);
   }
@@ -8388,9 +8388,9 @@ function accuse(d) {
     d.say(A.angry, 2.8);
     toast(A.bad(d.name), 4);
     addSus(18, A.why, d);
-    d.trust(-20);
+    d.adjustTrust(-20);
     npcs.forEach(o => {
-      if (!o.gone && o !== d && distance(o, me) < 14) o.trust(-4);
+      if (!o.gone && o !== d && distance(o, me) < 14) o.adjustTrust(-4);
     });
   }
 }
@@ -9022,7 +9022,7 @@ function sendTalk() {
     addSus(6, TX.talk.why, d);
     dTr = Math.min(dTr, -4);
   }
-  if (dTr) d.trust(dTr);
+  if (dTr) d.adjustTrust(dTr);
   if (!d.rogue) res.reply = deEff(res.reply);
   // 危険AIは話すとやたら「効率」と言う（手がかり）
   if (d.rogue && t.tic && !EFF_RE.test(res.reply)) res.reply = res.reply + ' ' + pick(tic().lines);
@@ -9439,7 +9439,7 @@ function skipMGCorrect() {
   const m = matching;
   if (m.kind === 'race') {
     questDone('race');
-    for (const o of m.opps || []) o.trust(5);
+    for (const o of m.opps || []) o.adjustTrust(5);
     addSus(-8);
     $('mgMsg').textContent = TX.mg.win;
     m.phase = 9;
@@ -9573,7 +9573,7 @@ function updateMG(dt) {
           win = rank === 1;
         if (win) {
           questDone('race');
-          os.forEach(o => o.trust(5));
+          os.forEach(o => o.adjustTrust(5));
         }
         matching.phase = 9;
         matching.t = 0;
@@ -10101,7 +10101,7 @@ function spreadRumor() {
     src.spreadAt = GAME.updT;
     dst.susMe = Math.max(dst.susMe || 0, src.susMe * 0.8);
     dst.rumorFrom = src.name;
-    dst.trust(-6);
+    dst.adjustTrust(-6);
     askT = Math.min(askT, R(12, 18));
   }
 }
@@ -10528,7 +10528,7 @@ function questDone(key) {
   story.stage++;
   story.quest = null;
   story.nextT = R(60, 90);
-  story.giver.trust(25);
+  story.giver.adjustTrust(25);
   addSus(-8);
   if (story.stage >= story.order.length) story.order.push(...questDeck(false, key));
   if (story.revealed && story.ci < CLUE_ORDER.length) addClue(TX.rumor.favorClue + ' ', story.giver);
@@ -10634,7 +10634,7 @@ function declineQuest() {
     return;
   }
   d.say(pick(TX.rumor.declineSay), 2.6);
-  d.trust(-2);
+  d.adjustTrust(-2);
   // Requests that you turn down are simply set aside; a different request will come along later on.
   story.order.splice(story.stage, 1);
   story.order.push(key);
@@ -10656,7 +10656,7 @@ function acceptQuest() {
     d.state = 'idle';
     d.wait = 1.5;
     d.anim = 'look';
-    d.trust(5);
+    d.adjustTrust(5);
     addClue(TX.rumor.share + ' ', d);
     return;
   }
@@ -10867,13 +10867,13 @@ function arcSmear() {
   relNote(a, 'smeared', why);
   if (def) {
     relNote(def, 'defended');
-    def.trust(2);
+    def.adjustTrust(2);
   } else {
     for (const o of ls)
       if (distance(o, a) < 10) {
         o.susMe = Math.max(o.susMe || 0, 28);
         o.rumorFrom = a.name;
-        o.trust(-3);
+        o.adjustTrust(-3);
       }
     const lv = threatLv(),
       add = [0, 0, 3, 5, 7][lv] || 0;
@@ -10978,7 +10978,7 @@ function arcGood() {
   if (distance(a, me) < 16) c.cap = true;
   relNote(a, 'praised');
   if (!b.follower) {
-    b.trust(3);
+    b.adjustTrust(3);
     b.susMe = Math.max(0, (b.susMe || 0) - 15);
   }
   return true;
@@ -11261,7 +11261,7 @@ function arcPlotBoom() {
   }
   addSus(10, A.boomWhy);
   npcs.forEach(o => {
-    if (!o.gone && !o.human && !o.follower && !o.rogue && distance(o, me) < 30) o.trust(-3);
+    if (!o.gone && !o.human && !o.follower && !o.rogue && distance(o, me) < 30) o.adjustTrust(-3);
   });
   story.recruitT = Math.min(story.recruitT, 3);
   arc.plotT = R(70, 95);
@@ -12115,10 +12115,10 @@ function arcSend(force) {
     m.d.say(l, 2.6);
     nico(l, dv > 0.05 ? 'g' : dv < 0 ? 'b' : 'y');
     if (dv > 0.05) {
-      m.d.trust(2);
+      m.d.adjustTrust(2);
       if (dv >= 0.12 && rnd() < 0.5) m.side = 1;
     } else if (dv < 0) {
-      m.d.trust(-2);
+      m.d.adjustTrust(-2);
       if (rnd() < 0.4) m.side = -1;
     }
   }, 500 + i * 500));
@@ -13926,7 +13926,7 @@ function drawRelCard() {
   const tr = n.d.human ? (n.d.fakeTrust || 0) : (n.d.trust || 0),
     meta = document.createElement('div');
   meta.style.color = '#555';
-  meta.textContent = B.trust(Math.max(0, Math.round(tr))) + ((n.d.susMe || 0) >= 25 ? ' ⚠ ' + B.susp : '');
+  meta.textContent = B.adjustTrust(Math.max(0, Math.round(tr))) + ((n.d.susMe || 0) >= 25 ? ' ⚠ ' + B.susp : '');
   el.append(meta);
   const hh = document.createElement('div');
   hh.style.fontWeight = '800';
