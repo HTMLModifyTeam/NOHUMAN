@@ -15213,7 +15213,7 @@ function step(dt, t) {
     }
   }
   moodEffect.updateHearts(dt, yaw);
-  moodEffect.updateBreaks(dt);
+  moodEffect.updateBreaks(dt, yaw);
   if (GAME.phase === 'play' && !GAME.dlg && !matching && !reporting && !talking && !qdlg && !bc && !ride && !bookOn()) {
     askT -= dt * (GAME.sus >= 60 ? 2 : GAME.sus >= 40 ? 1.5 : 1);
     GAME.apprCd -= dt * (GAME.sus >= 60 ? 2 : GAME.sus >= 40 ? 1.5 : 1);

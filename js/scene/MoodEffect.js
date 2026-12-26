@@ -148,7 +148,7 @@ export default class MoodEffects {
    * Animates and expires broken hearts.
    * @param {number} dt Seconds since the last frame.
    */
-  updateBreaks(dt) {
+  updateBreaks(dt, yaw) {
     const rightX = Math.cos(yaw);
     const rightZ = -Math.sin(yaw);
     const delay = MoodEffects.#CRACK_DELAY;
