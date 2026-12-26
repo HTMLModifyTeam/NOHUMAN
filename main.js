@@ -15212,7 +15212,7 @@ function step(dt, t) {
       if (!CONFIG.MANUAL) saveGame();
     }
   }
-  moodEffect.updateHearts(dt);
+  moodEffect.updateHearts(dt, yaw);
   moodEffect.updateBreaks(dt);
   if (GAME.phase === 'play' && !GAME.dlg && !matching && !reporting && !talking && !qdlg && !bc && !ride && !bookOn()) {
     askT -= dt * (GAME.sus >= 60 ? 2 : GAME.sus >= 40 ? 1.5 : 1);

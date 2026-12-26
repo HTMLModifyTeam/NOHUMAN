@@ -118,7 +118,7 @@ export default class MoodEffects {
    * Animates and expires hearts.
    * @param {number} dt Seconds since the last frame.
    */
-  updateHearts(dt) {
+  updateHearts(dt, yaw) {
     const rightX = Math.cos(yaw);
     const rightZ = -Math.sin(yaw);
     const offset = MoodEffects.#HEART_SIDE_OFFSET;
